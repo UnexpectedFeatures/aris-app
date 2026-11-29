@@ -8,6 +8,7 @@ import { signInWithGoogle } from "@/services/authService";
 import { apiClient } from "@/services/apiClient";
 import { invoke } from "@tauri-apps/api/core";
 import { UpdateBadge } from "@/components/UpdateBadge";
+import MeetSessionHost from "@/components/MeetSessionHost";
 
 type MainOTAFile = {
   name: string;
@@ -152,7 +153,8 @@ export default function DesktopApp() {
     sessionStorage.setItem("aris-google-id-token", idToken);
     sessionStorage.setItem("aris-google-email", session.user.email);
     localStorage.setItem("aris-last-oauth-email", session.user.email);
-    const destination = session.user.role === "administrator" ? "/admin" : "/prof";
+    const destination =
+      session.user.role === "administrator" ? "/admin" : "/prof";
     await desktopRouter.navigate(destination);
     setUser(session.user);
   };
@@ -173,6 +175,7 @@ export default function DesktopApp() {
   return (
     <>
       <UpdateBadge />
+      <MeetSessionHost />
       <AuthContext.Provider value={{ signOut, user }}>
         {otaStatus === "checking" && (
           <div className="fixed bottom-4 right-4 z-100 rounded-xl bg-[#18251c] px-4 py-3 text-[12px] text-white shadow-lg">

@@ -1,7 +1,6 @@
 /* eslint-disable no-empty */
 import { useState, useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import {
   Video,
   VideoOff,
@@ -34,20 +33,20 @@ import {
 import {
   saveMeetingToDb,
   fetchMeetingsFromDb,
-  updateMeetingAuthOut,
 } from "@/services/meetingService";
-import {
-  queueMeetTeachingLoadAutofill,
-  parseCourseString,
-  formatTime12,
-  getDayAbbrev,
-  type MinimalCourseInfo,
-} from "@/services/meetAutofillService";
+import { type MinimalCourseInfo } from "@/services/meetAutofillService";
 import { loadResource } from "@/services/dataSource";
 import { supabase } from "@/services/supabase";
-import { authenticatorApi } from "@/services/rustMiddleware";
 import { useAuthenticator } from "@/services/useAuthenticator";
-import { toBridgeError } from "@/data/types";
+import {
+  buildMeetUrl,
+  cleanMeetCode,
+  endMeet,
+  notify,
+  openInAppMeet,
+  startMeet,
+  useMeetSession,
+} from "@/stores/meetSessionStore";
 
 /* ─── Types ────────────────────────────────────────────────────────────────── */
 
@@ -75,59 +74,7 @@ export type MeetSession = {
   authOut?: boolean;
 };
 
-type VerifyPurpose = "in" | "out";
-type VerifyState = {
-  open: boolean;
-  purpose: VerifyPurpose;
-  phase: "idle" | "scanning" | "failed";
-  error: string | null;
-};
-
-const SCAN_TEXT: Record<string, string> = {
-  no_match: "Fingerprint not recognised.",
-  scan_timeout: "No finger detected in time.",
-  sensor_unavailable: "Fingerprint sensor is not connected.",
-  busy: "The authenticator is busy with another operation.",
-};
-
 /* ─── Helpers ──────────────────────────────────────────────────────────────── */
-
-function buildMeetUrl(codeOrUrl: string, accountEmail?: string): string {
-  let target = codeOrUrl.trim();
-  if (!target.startsWith("http://") && !target.startsWith("https://")) {
-    target = `https://meet.google.com/${target}`;
-  }
-  try {
-    const parsed = new URL(target);
-    if (accountEmail && accountEmail.includes("@")) {
-      parsed.searchParams.set("authuser", accountEmail.trim());
-      parsed.searchParams.set("login_hint", accountEmail.trim());
-    }
-    return parsed.toString();
-  } catch {
-    return target;
-  }
-}
-
-async function openInAppMeet(url: string, title?: string, hostName?: string) {
-  try {
-    await invoke("open_in_app_meet", {
-      url,
-      title: title ?? "ARIS — Google Meet",
-      hostName: hostName || undefined,
-    });
-  } catch (err) {
-    console.warn("Tauri in-app window invoke error:", err);
-  }
-}
-
-async function closeInAppMeet() {
-  try {
-    await invoke("close_in_app_meet");
-  } catch (err) {
-    console.warn("Tauri close in-app window invoke error:", err);
-  }
-}
 
 /** Call Google Meet REST API via Tauri backend (bypasses CORS) to create a real meeting space */
 async function createMeetSpaceViaApi(
@@ -155,19 +102,6 @@ function generateRandomCode(): string {
   return `${part(3)}-${part(4)}-${part(3)}`;
 }
 
-function cleanMeetCode(input: string): string {
-  if (!input) return "";
-  const match = input.match(/([a-z]{3}-[a-z]{4}-[a-z]{3})/i);
-  if (match) return match[1].toLowerCase();
-
-  let clean = input.trim().replace(/^https?:\/\/meet\.google\.com\//i, "");
-  clean = clean
-    .split("?")[0]
-    .replace(/[^a-zA-Z-]/g, "")
-    .toLowerCase();
-  return clean;
-}
-
 function formatDuration(seconds: number): string {
   const mins = Math.floor(seconds / 60);
   const secs = seconds % 60;
@@ -188,9 +122,7 @@ function parseManilaDateTime(
   timeValue?: string | null,
 ): Date | null {
   const dateMatch = dateValue?.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  const timeMatch = timeValue?.match(
-    /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/,
-  );
+  const timeMatch = timeValue?.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
   if (!dateMatch || !timeMatch) return null;
 
   const [, year, month, day] = dateMatch;
@@ -255,10 +187,7 @@ function findMeetingConflict(
   excludeMeetingId?: string,
 ): MeetSession | undefined {
   return meetings.find((meeting) => {
-    if (
-      meeting.id === excludeMeetingId ||
-      meeting.cancelled
-    ) {
+    if (meeting.id === excludeMeetingId || meeting.cancelled) {
       return false;
     }
 
@@ -372,21 +301,13 @@ function getScheduledMeetingStatus(
   const dateMatch = meetingDate.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (dateMatch) {
     const [, year, month, day] = dateMatch;
-    const meetingDay = new Date(
-      Number(year),
-      Number(month) - 1,
-      Number(day),
-    );
+    const meetingDay = new Date(Number(year), Number(month) - 1, Number(day));
     if (
       meetingDay.getFullYear() === Number(year) &&
       meetingDay.getMonth() === Number(month) - 1 &&
       meetingDay.getDate() === Number(day)
     ) {
-      const today = new Date(
-        now.getFullYear(),
-        now.getMonth(),
-        now.getDate(),
-      );
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       return meetingDay < today ? pastStatus : "Upcoming";
     }
   }
@@ -427,12 +348,7 @@ function getMeetingBadgeStatus(
   return meeting.status;
 }
 
-type MeetingFilter =
-  | "All"
-  | "Upcoming"
-  | "Ongoing"
-  | "Completed"
-  | "Missed";
+type MeetingFilter = "All" | "Upcoming" | "Ongoing" | "Completed" | "Missed";
 
 type MeetingsHistoryModalProps = {
   isOpen: boolean;
@@ -455,8 +371,7 @@ function getMeetingDate(meeting: MeetSession): Date | null {
     if (!Number.isNaN(scheduledDate.getTime())) return scheduledDate;
   }
 
-  const date =
-    meeting.date === "Today" ? new Date() : new Date(meeting.date);
+  const date = meeting.date === "Today" ? new Date() : new Date(meeting.date);
   if (Number.isNaN(date.getTime())) return null;
 
   const timeMatch = meeting.time.match(
@@ -552,7 +467,9 @@ function MeetingsHistoryModal({
     .filter(
       (meeting) =>
         !query ||
-        `${meeting.title} ${meeting.course}`.toLocaleLowerCase().includes(query),
+        `${meeting.title} ${meeting.course}`
+          .toLocaleLowerCase()
+          .includes(query),
     )
     .sort((a, b) => {
       const direction =
@@ -695,6 +612,15 @@ function MeetingsHistoryModal({
 export default function ProfMeet() {
   const { user } = useAuth();
 
+  // Active call, fingerprint modal, transcript and toasts live in
+  // meetSessionStore so they survive navigating away from this page.
+  const {
+    activeCall,
+    verify,
+    transcript: liveTranscript,
+    meetingsVersion,
+  } = useMeetSession();
+
   // Authenticator (USB fingerprint device)
   const auth = useAuthenticator();
   const { status: authStatus } = auth;
@@ -747,7 +673,6 @@ export default function ProfMeet() {
   // Join by code state
   const [joinInput, setJoinInput] = useState("");
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Courses for Teaching Load allocation
   const [availableCourses, setAvailableCourses] = useState<MinimalCourseInfo[]>(
@@ -791,32 +716,18 @@ export default function ProfMeet() {
     };
   }, [user.email]);
 
-  // Active call state
-  const [activeCall, setActiveCall] = useState<{
-    id: string;
-    title: string;
-    course: string;
-    code: string;
-    url: string;
-    startedAt: number;
-    elapsedSeconds: number;
-    authIn: boolean;
-  } | null>(null);
-
-  const activeCallRef = useRef(activeCall);
-  activeCallRef.current = activeCall;
-
-  const isEndingCallRef = useRef(false);
-
-  // Fingerprint verification modal state
-  const [verify, setVerify] = useState<VerifyState>({
-    open: false,
-    purpose: "in",
-    phase: "idle",
-    error: null,
-  });
-  const verifyResolveRef = useRef<((ts: string | null) => void) | null>(null);
-  const scanIdRef = useRef(0);
+  // Elapsed timer for the active call (derived from startedAt)
+  const hasActiveCall = Boolean(activeCall);
+  const [tickNow, setTickNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!hasActiveCall) return;
+    setTickNow(Date.now());
+    const interval = setInterval(() => setTickNow(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, [hasActiveCall]);
+  const elapsedSeconds = activeCall
+    ? Math.max(0, Math.floor((tickNow - activeCall.startedAt) / 1000))
+    : 0;
 
   // Hardware AV Test state
   const [isAvTesting, setIsAvTesting] = useState(false);
@@ -824,15 +735,6 @@ export default function ProfMeet() {
   const [micOn, setMicOn] = useState(true);
   const [audioLevel, setAudioLevel] = useState(0);
   const [avError, setAvError] = useState<string | null>(null);
-
-  // Live Meet Caption & Transcript State
-  const [liveTranscript, setLiveTranscript] = useState<
-    { who: string; text: string; t: string }[]
-  >([]);
-  const liveTranscriptRef = useRef<{ who: string; text: string; t: string }[]>(
-    [],
-  );
-  liveTranscriptRef.current = liveTranscript;
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -853,9 +755,10 @@ export default function ProfMeet() {
   const [schedNotes, setSchedNotes] = useState("");
   const [schedCustomCode, setSchedCustomCode] = useState("");
   const selectedCourseUnits = getCourseUnits(schedCourse, availableCourses);
-  const computedCourseEnd = selectedCourseUnits === null
-    ? null
-    : computeCourseEndTime(schedStartTime, selectedCourseUnits);
+  const computedCourseEnd =
+    selectedCourseUnits === null
+      ? null
+      : computeCourseEndTime(schedStartTime, selectedCourseUnits);
   const computedEndTime = computedCourseEnd?.endTime ?? null;
   const crossesMidnight = computedCourseEnd?.crossesMidnight ?? false;
 
@@ -865,179 +768,11 @@ export default function ProfMeet() {
 
   useEffect(() => {
     if (isScheduleOpen && crossesMidnight) {
-      setToastMessage(
-        "Course duration crosses midnight. Choose an earlier start time.",
-      );
+      notify("Course duration crosses midnight. Choose an earlier start time.");
     }
   }, [isScheduleOpen, schedCourse, schedStartTime, crossesMidnight]);
 
-  /* ─── Fingerprint verification ───────────────────────────────────────────── */
-
-  const runScan = async () => {
-    const id = ++scanIdRef.current;
-    setVerify((v) => ({ ...v, phase: "scanning", error: null }));
-    try {
-      await authenticatorApi.send("match", { timeoutMs: 10000 });
-      if (id !== scanIdRef.current) return;
-      const ts = new Date().toISOString();
-      const resolve = verifyResolveRef.current;
-      verifyResolveRef.current = null;
-      setVerify((v) => ({ ...v, open: false, phase: "idle", error: null }));
-      resolve?.(ts);
-    } catch (e) {
-      if (id !== scanIdRef.current) return;
-      const err = toBridgeError(e);
-      setVerify((v) => ({
-        ...v,
-        phase: "failed",
-        error: SCAN_TEXT[err.code] ?? err.message,
-      }));
-    }
-  };
-
-  /** Opens the verify modal and auto-starts a scan. Resolves with an ISO timestamp, or null if cancelled/skipped. */
-  const requestVerify = (purpose: VerifyPurpose) =>
-    new Promise<string | null>((resolve) => {
-      verifyResolveRef.current = resolve;
-      setVerify({ open: true, purpose, phase: "idle", error: null });
-      void runScan();
-    });
-
-  const cancelVerify = () => {
-    scanIdRef.current++; // invalidate any in-flight scan
-    void authenticatorApi.send("cancel").catch(() => {});
-    const resolve = verifyResolveRef.current;
-    verifyResolveRef.current = null;
-    setVerify((v) => ({ ...v, open: false, phase: "idle", error: null }));
-    resolve?.(null);
-  };
-
   /* ─── Effects ────────────────────────────────────────────────────────────── */
-
-  // Live Timer & dynamic meeting code detection for active call
-  useEffect(() => {
-    if (!activeCall) return;
-    const interval = setInterval(async () => {
-      setActiveCall((prev) =>
-        prev
-          ? {
-              ...prev,
-              elapsedSeconds: Math.floor((Date.now() - prev.startedAt) / 1000),
-            }
-          : null,
-      );
-
-      // Periodically check if Google has allocated the real room code
-      const currentCall = activeCallRef.current;
-      if (
-        currentCall &&
-        (!currentCall.code ||
-          currentCall.code === "Connecting..." ||
-          !currentCall.code.includes("-"))
-      ) {
-        try {
-          const detected = await invoke<string | null>("get_in_app_meet_code");
-          if (detected && detected.includes("-")) {
-            const clean = cleanMeetCode(detected);
-            if (clean) {
-              setActiveCall((prev) =>
-                prev && prev.code !== clean
-                  ? {
-                      ...prev,
-                      code: clean,
-                      url: buildMeetUrl(clean, oauthEmail),
-                    }
-                  : prev,
-              );
-            }
-          }
-        } catch {
-          // non-blocking
-        }
-      }
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [Boolean(activeCall), oauthEmail]);
-
-  // Listen for real Google Meet code captured from WebView2
-  useEffect(() => {
-    let unlisten: (() => void) | undefined;
-    let isCancelled = false;
-
-    listen<string>("meet-code-detected", (event) => {
-      const realCode = cleanMeetCode(event.payload || "");
-      if (!realCode) return;
-
-      setActiveCall((prev) => {
-        if (!prev) return null;
-        if (prev.code === realCode) return prev;
-        return {
-          ...prev,
-          code: realCode,
-          url: buildMeetUrl(realCode, oauthEmail),
-        };
-      });
-
-      setToastMessage(`Google Meet room confirmed: ${realCode}`);
-    }).then((fn) => {
-      if (isCancelled) {
-        fn();
-      } else {
-        unlisten = fn;
-      }
-    });
-
-    return () => {
-      isCancelled = true;
-      if (unlisten) unlisten();
-    };
-  }, [oauthEmail]);
-
-  // Listen for real-time live caption chunks captured from Google Meet WebView
-  useEffect(() => {
-    let unlisten: (() => void) | undefined;
-    let isCancelled = false;
-
-    listen<{ who: string; text: string; t: string }>(
-      "meet-transcript-chunk",
-      (event) => {
-        if (!event.payload || !event.payload.text) return;
-        console.log(
-          `%c[ARIS FRONTEND] 🎙️ CAPTION RECEIVED: [${event.payload.t}] ${event.payload.who}: ${event.payload.text}`,
-          "color: #16a34a; font-weight: bold;",
-        );
-        setLiveTranscript((prev) => {
-          const last = prev[prev.length - 1];
-          if (
-            last &&
-            last.who === event.payload.who &&
-            last.text === event.payload.text
-          ) {
-            return prev;
-          }
-          return [...prev, event.payload];
-        });
-      },
-    ).then((fn) => {
-      if (isCancelled) {
-        fn();
-      } else {
-        unlisten = fn;
-      }
-    });
-
-    return () => {
-      isCancelled = true;
-      if (unlisten) unlisten();
-    };
-  }, []);
-
-  // Toast auto-dismiss
-  useEffect(() => {
-    if (!toastMessage) return;
-    const timer = setTimeout(() => setToastMessage(null), 3500);
-    return () => clearTimeout(timer);
-  }, [toastMessage]);
 
   // Clean up AV stream on unmount
   useEffect(() => {
@@ -1107,11 +842,13 @@ export default function ProfMeet() {
         const cancelled =
           r.status?.toLowerCase() === "cancelled" ||
           r.status?.toLowerCase() === "canceled";
-        const fallbackStatus = (r.status === "scheduled"
-          ? "Upcoming"
-          : r.status === "in_progress"
-            ? "In Progress"
-            : "Completed") as MeetSession["status"];
+        const fallbackStatus = (
+          r.status === "scheduled"
+            ? "Upcoming"
+            : r.status === "in_progress"
+              ? "In Progress"
+              : "Completed"
+        ) as MeetSession["status"];
 
         return {
           id: r.id,
@@ -1160,9 +897,11 @@ export default function ProfMeet() {
     }
   };
 
+  // Load on mount, and again whenever the store saves/updates a meeting
+  // (including when the call was ended while this page was unmounted).
   useEffect(() => {
     void loadDbMeetings();
-  }, []);
+  }, [meetingsVersion]);
 
   useEffect(() => {
     const interval = setInterval(() => setStatusClock(Date.now()), 60_000);
@@ -1269,292 +1008,45 @@ export default function ProfMeet() {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedCode(text);
-      setToastMessage(`${label} copied to clipboard!`);
+      notify(`${label} copied to clipboard!`);
       setTimeout(() => setCopiedCode(null), 2500);
     } catch {
-      setToastMessage("Copied!");
+      notify("Copied!");
     }
   };
 
+  const meetHost = { name: oauthName, email: oauthEmail, user };
+
   const handleStartInstant = async () => {
-    if (activeCallRef.current || verify.open) return;
-
-    const verifiedAt = await requestVerify("in");
-    if (!verifiedAt) return;
-
-    isEndingCallRef.current = false;
-    setLiveTranscript([]);
-    void invoke("clear_in_app_meet_transcript").catch(() => {});
-    const url = buildMeetUrl("new", oauthEmail);
-    const windowTitle = `ARIS Google Meet — ${oauthName} (${oauthEmail})`;
-
-    // Launch inside ARIS native in-app window with the captured OAuth account
-    await openInAppMeet(url, windowTitle, oauthName);
-
-    const courseForMeeting =
-      instantCourse || (availableCourses[0]?.code ?? "Online Class");
-    const courseCodeOnly = courseForMeeting.split(/[·\-–]/)[0].trim();
-
-    setActiveCall({
-      id: "instant-" + Date.now(),
-      title: `${courseCodeOnly} Online Class Session`,
-      course: courseForMeeting,
-      code: "Connecting...",
-      url,
-      startedAt: Date.now(),
-      elapsedSeconds: 0,
-      authIn: true,
+    await startMeet({
+      mode: "instant",
+      course: instantCourse || (availableCourses[0]?.code ?? "Online Class"),
+      host: meetHost,
+      courses: availableCourses,
     });
-
-    setToastMessage(
-      `Verified. Google Meet connecting for ${courseForMeeting}...`,
-    );
   };
 
   const handleJoinWithCode = async (customCode?: string) => {
     const raw = customCode ?? joinInput;
     const clean = cleanMeetCode(raw);
     if (!clean) {
-      setToastMessage("Please enter a valid meeting code or link.");
+      notify("Please enter a valid meeting code or link.");
       return;
     }
 
-    if (activeCallRef.current || verify.open) return;
-
-    const verifiedAt = await requestVerify("in");
-    if (!verifiedAt) return;
-
-    isEndingCallRef.current = false;
-    setLiveTranscript([]);
-    void invoke("clear_in_app_meet_transcript").catch(() => {});
-    const url = buildMeetUrl(clean, oauthEmail);
-    const windowTitle = `ARIS Meeting (${clean}) — ${oauthEmail}`;
-
-    await openInAppMeet(url, windowTitle, oauthName);
-
-    setActiveCall({
-      id: "join-" + Date.now(),
-      title: `Meeting (${clean})`,
-      course: instantCourse || (availableCourses[0]?.code ?? "Online Class"),
+    const started = await startMeet({
+      mode: "join",
       code: clean,
-      url,
-      startedAt: Date.now(),
-      elapsedSeconds: 0,
-      authIn: true,
+      course: instantCourse || (availableCourses[0]?.code ?? "Online Class"),
+      host: meetHost,
+      courses: availableCourses,
     });
-
-    setJoinInput("");
-    setToastMessage(`Joined meet.google.com/${clean} as ${oauthEmail}`);
+    if (started) setJoinInput("");
   };
-
-  const handleEndActiveCall = async () => {
-    if (isEndingCallRef.current) return;
-    const currentCall = activeCallRef.current;
-    if (!currentCall) return;
-
-    // Immediately acquire lock & clear active call state so no duplicate triggers can execute
-    isEndingCallRef.current = true;
-    activeCallRef.current = null;
-    setActiveCall(null);
-
-    // Capture the end time now so the verification wait is not counted in the duration
-    const endedAtMs = Date.now();
-
-    try {
-      // Check if we can capture the final real room code before destroying window
-      let realCode = currentCall.code;
-      if (
-        !realCode ||
-        realCode === "Connecting..." ||
-        !realCode.includes("-")
-      ) {
-        try {
-          const detected = await invoke<string | null>("get_in_app_meet_code");
-          if (detected) {
-            const clean = cleanMeetCode(detected);
-            if (clean) realCode = clean;
-          }
-        } catch {}
-      }
-
-      // Close in-app meeting window
-      await closeInAppMeet();
-
-      // Retrieve full captured transcript from Tauri backend
-      let finalTranscript: { who: string; text: string; t: string }[] = [];
-      try {
-        finalTranscript = await invoke<
-          { who: string; text: string; t: string }[]
-        >("get_in_app_meet_transcript");
-      } catch {
-        finalTranscript = liveTranscriptRef.current;
-      }
-      if (!finalTranscript || finalTranscript.length === 0) {
-        finalTranscript = liveTranscriptRef.current;
-      }
-
-      const participants = Array.from(
-        new Set(
-          [oauthName, ...finalTranscript.map((t) => t.who)].filter(Boolean),
-        ),
-      );
-      const transcriptSource = finalTranscript
-        .map((t) => `${t.t} - ${t.who}: ${t.text}`)
-        .join("\n");
-      const wordCount = transcriptSource
-        ? transcriptSource.split(/\s+/).filter(Boolean).length
-        : 0;
-
-      const durationSeconds = currentCall.elapsedSeconds;
-      const durationMinutes = Math.max(1, Math.ceil(durationSeconds / 60));
-      const startedAtDate = new Date(currentCall.startedAt);
-      const endedAtDate = new Date(endedAtMs);
-
-      const realUrl = buildMeetUrl(realCode, oauthEmail);
-
-      // Parse course & section info for Teaching Load autofill
-      const rawCourse =
-        currentCall.course ||
-        instantCourse ||
-        (availableCourses[0]?.code ?? "");
-      const parsedCourse = parseCourseString(rawCourse, availableCourses);
-      const meetingDay = getDayAbbrev(startedAtDate);
-      const meetingTime = `${formatTime12(startedAtDate)} – ${formatTime12(endedAtDate)}`;
-      const meetingDateStr = new Intl.DateTimeFormat("en-CA", {
-        timeZone: "Asia/Manila",
-      }).format(startedAtDate);
-      const autofillTopic =
-        currentCall.title &&
-        !currentCall.title.startsWith("Instant Class") &&
-        !currentCall.title.startsWith("Meeting (")
-          ? currentCall.title.trim().toUpperCase()
-          : `${parsedCourse.courseCode} ONLINE CLASS LECTURE & DISCUSSION`;
-      const autofillTask = "Lecture and Discussion, Activity";
-
-      console.log(
-        "\n================== [ARIS FRONTEND] 🏁 SAVING MEETING & QUEUING TEACHING LOAD ==================",
-      );
-      console.log("Meeting Code:", realCode);
-      console.log("Allocated Course:", parsedCourse);
-      console.log("Held Date:", meetingDateStr);
-      console.log("Meeting Time:", meetingTime);
-      console.log("Total Transcript Lines:", finalTranscript.length);
-      console.log(
-        "============================================================================================\n",
-      );
-
-      // Auto-queue teaching load autofill for Submit page (scoped to authenticated professor)
-      queueMeetTeachingLoadAutofill(
-        {
-          id: `meet_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-          meetingId: currentCall.id,
-          userEmail: user?.email || oauthEmail,
-          userId: user?.id,
-          courseCode: parsedCourse.courseCode,
-          courseTitle: parsedCourse.courseTitle,
-          section: parsedCourse.section,
-          units: parsedCourse.units,
-          meetingDate: meetingDateStr,
-          meetingDay,
-          meetingTime,
-          meetingCode: realCode,
-          durationMinutes,
-          topics: autofillTopic,
-          tasks: autofillTask,
-          campus: "CONGRESS",
-          createdAt: new Date().toISOString(),
-        },
-        user?.email || oauthEmail,
-      );
-
-      // Save to backend first (auth_out is attached afterwards) so the record
-      // exists even if verification is skipped or the app closes mid-scan.
-      let savedId: string | undefined;
-      try {
-        const saved = await saveMeetingToDb({
-          title: currentCall.title,
-          name: currentCall.title,
-          course: `${parsedCourse.courseCode} · ${parsedCourse.section}`,
-          meeting_code: realCode,
-          meeting_url: realUrl,
-          started_at: startedAtDate.toISOString(),
-          ended_at: endedAtDate.toISOString(),
-          duration_seconds: durationSeconds,
-          duration_minutes: durationMinutes,
-          start_time: startedAtDate.toTimeString().split(" ")[0],
-          end_time: endedAtDate.toTimeString().split(" ")[0],
-          meeting_date: meetingDateStr,
-          status: finalTranscript.length > 0 ? "summarized" : "completed",
-          user_email: oauthEmail,
-          professor_id: user?.id,
-          info: `Google Meet hosted by ${oauthName} (${oauthEmail})`,
-          transcript: finalTranscript.length > 0 ? finalTranscript : undefined,
-          transcript_source: transcriptSource || undefined,
-          participants: participants.length > 0 ? participants : undefined,
-          word_count: wordCount > 0 ? wordCount : undefined,
-          auth_in: currentCall.authIn,
-        });
-        savedId = saved?.id;
-      } catch (err) {
-        console.warn("DB save meeting failed:", err);
-      }
-
-      await loadDbMeetings();
-
-      // Time-out verification. Skipping leaves auth_out empty; the history row
-      // then shows a "Verify Time Out" fail-safe button.
-      let timedOut = false;
-      if (savedId && currentCall.authIn) {
-        const authOut = await requestVerify("out");
-        if (authOut) {
-          try {
-            await updateMeetingAuthOut(savedId);
-            timedOut = true;
-          } catch (err) {
-            console.warn("auth_out save failed:", err);
-          }
-          await loadDbMeetings();
-        }
-      }
-
-      setToastMessage(
-        timedOut
-          ? `Call ended (${realCode}). Time out verified.`
-          : currentCall.authIn
-            ? `Call ended (${realCode}). Time out not verified.`
-            : `Call ended (${realCode}). Auto-added ${parsedCourse.courseCode} to Teaching Load on Submit page!`,
-      );
-    } finally {
-      isEndingCallRef.current = false;
-    }
-  };
-
-  // Automatically end the active session in ARIS when Google Meet window is closed or call ends
-  useEffect(() => {
-    let unlisten: (() => void) | undefined;
-    let isCancelled = false;
-
-    listen("meet-session-ended", () => {
-      if (activeCallRef.current && !isEndingCallRef.current) {
-        void handleEndActiveCall();
-      }
-    }).then((fn) => {
-      if (isCancelled) {
-        fn();
-      } else {
-        unlisten = fn;
-      }
-    });
-
-    return () => {
-      isCancelled = true;
-      if (unlisten) unlisten();
-    };
-  }, []);
 
   const handleScheduleSubmit = async () => {
     if (!schedTitle.trim()) {
-      setToastMessage("Please provide a title for the meeting.");
+      notify("Please provide a title for the meeting.");
       return;
     }
 
@@ -1563,13 +1055,11 @@ export default function ProfMeet() {
         ? null
         : computeCourseEndTime(schedStartTime, selectedCourseUnits);
     if (selectedCourseUnits !== null && !courseEnd) {
-      setToastMessage("Enter a valid start time.");
+      notify("Enter a valid start time.");
       return;
     }
     if (courseEnd?.crossesMidnight) {
-      setToastMessage(
-        "Course duration crosses midnight. Choose an earlier start time.",
-      );
+      notify("Course duration crosses midnight. Choose an earlier start time.");
       return;
     }
 
@@ -1577,11 +1067,11 @@ export default function ProfMeet() {
     const newStart = parseManilaDateTime(schedDate, schedStartTime);
     const newEnd = parseManilaDateTime(schedDate, endTime);
     if (!newStart || !newEnd) {
-      setToastMessage("Enter a valid meeting date and time.");
+      notify("Enter a valid meeting date and time.");
       return;
     }
     if (newEnd <= newStart) {
-      setToastMessage("End time must be after start time.");
+      notify("End time must be after start time.");
       return;
     }
 
@@ -1589,7 +1079,7 @@ export default function ProfMeet() {
     if (conflict) {
       const conflictRange = getMeetingScheduleRange(conflict);
       if (conflictRange) {
-        setToastMessage(
+        notify(
           `This time conflicts with "${conflict.title}" (${formatManilaTime(
             conflictRange.start,
           )} – ${formatManilaTime(conflictRange.end)}).`,
@@ -1650,7 +1140,7 @@ export default function ProfMeet() {
     setSchedTitle("");
     setSchedNotes("");
     setSchedCustomCode("");
-    setToastMessage(
+    notify(
       `Scheduled "${newSession.title}" (code: ${code}) and saved to database!`,
     );
   };
@@ -1668,30 +1158,18 @@ export default function ProfMeet() {
         (meeting) =>
           meeting.status === "Upcoming" || meeting.status === "In Progress",
       )
-      .sort(
-        (a, b) => getScheduledTimestamp(a) - getScheduledTimestamp(b),
-      ),
+      .sort((a, b) => getScheduledTimestamp(a) - getScheduledTimestamp(b)),
     ...meetings
       .filter(
         (meeting) =>
           meeting.status === "Completed" || meeting.status === "Missed",
       )
-      .sort(
-        (a, b) => getScheduledTimestamp(b) - getScheduledTimestamp(a),
-      )
+      .sort((a, b) => getScheduledTimestamp(b) - getScheduledTimestamp(a))
       .slice(0, 3),
   ].slice(0, 4);
 
   return (
     <div className="pb-6">
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-2xl bg-[#0d1a10] px-4 py-3 text-[13px] font-medium text-white shadow-xl animate-fade-in border border-[#2b4c33]">
-          <Check className="h-4 w-4 text-[#4cd964]" />
-          <span>{toastMessage}</span>
-        </div>
-      )}
-
       {/* Header */}
       <PageTitle
         title="Google Meet"
@@ -1736,7 +1214,7 @@ export default function ProfMeet() {
                     className="font-mono font-semibold"
                     style={{ color: "#111c14" }}
                   >
-                    {formatDuration(activeCall.elapsedSeconds)}
+                    {formatDuration(elapsedSeconds)}
                   </span>
                 </p>
               </div>
@@ -1779,7 +1257,7 @@ export default function ProfMeet() {
 
               <button
                 type="button"
-                onClick={handleEndActiveCall}
+                onClick={() => void endMeet()}
                 className="flex items-center gap-1.5 rounded-xl bg-[#c0392b] px-3.5 py-1.5 text-[12.5px] font-semibold text-white transition hover:bg-[#a93226]"
               >
                 <PhoneOff className="h-3.5 w-3.5" />
@@ -2451,61 +1929,6 @@ export default function ProfMeet() {
         meetings={meetings}
         now={statusNow}
       />
-
-      {/* Fingerprint Verification Modal */}
-      <Modal
-        isOpen={verify.open}
-        onClose={cancelVerify}
-        title={
-          verify.purpose === "in" ? "Verify to Launch Meet" : "Verify Time Out"
-        }
-        actions={
-          <div className="flex items-center justify-end gap-2 w-full">
-            <GhostButton onClick={cancelVerify}>
-              {verify.purpose === "in" ? "Cancel" : "Skip for now"}
-            </GhostButton>
-            {verify.phase === "failed" && (
-              <PrimaryButton onClick={() => void runScan()}>
-                <Fingerprint className="h-4 w-4" />
-                Try again
-              </PrimaryButton>
-            )}
-          </div>
-        }
-      >
-        <div className="flex flex-col items-center gap-3 py-4 text-center">
-          <div
-            className={`flex h-16 w-16 items-center justify-center rounded-full ${
-              verify.phase === "failed" ? "bg-red-50" : "bg-[#f0f7f2]"
-            }`}
-          >
-            <Fingerprint
-              className={`h-8 w-8 ${
-                verify.phase === "failed"
-                  ? "text-red-600"
-                  : verify.phase === "scanning"
-                    ? "animate-pulse text-[#3a7d4e]"
-                    : "text-[#3a7d4e]"
-              }`}
-            />
-          </div>
-          {verify.phase === "failed" ? (
-            <p className="text-[13px] text-red-700">{verify.error}</p>
-          ) : (
-            <p
-              className="text-[13px] font-semibold text-[#111c14]"
-              aria-live="polite"
-            >
-              Place your finger on the authenticator…
-            </p>
-          )}
-          <p className="text-[12px] text-[#8fa394]">
-            {verify.purpose === "in"
-              ? "Verification is required before the meeting can start."
-              : "The meeting has ended. Verify to record your time out."}
-          </p>
-        </div>
-      </Modal>
 
       {/* Schedule Meeting Modal */}
       <Modal
