@@ -18,6 +18,7 @@ import {
   type MeetingSummaryItem as MeetingSummary,
   type AiSummaryResult,
 } from "@/services/meetingService";
+import { saveFile } from "@/services/arExportServices";
 import { RefreshCw, Video, Sparkles, Loader2 } from "lucide-react";
 
 /* ─── Helpers ──────────────────────────────────────────────────────────────── */
@@ -26,6 +27,111 @@ function durationInHours(duration: string) {
   const hours = Number(duration.match(/(\d+)h/)?.[1] ?? 0);
   const minutes = Number(duration.match(/(\d+)m/)?.[1] ?? 0);
   return hours + minutes / 60;
+}
+
+/* ─── Export ───────────────────────────────────────────────────────────────── */
+
+type ExportFormat = "csv" | "xlsx" | "pdf";
+
+const EXPORT_HEADERS = [
+  "Title",
+  "Meeting Code",
+  "Course",
+  "Date",
+  "Time",
+  "Duration",
+  "Transcript",
+  "Status",
+  "Participants",
+  "Overview",
+];
+
+const toExportRow = (m: MeetingSummary): string[] => [
+  m.title ?? "",
+  m.meeting_code ?? "",
+  m.course ?? "",
+  m.date ?? "",
+  m.time ?? "",
+  m.duration ?? "",
+  m.words ?? "",
+  m.status ?? "",
+  (m.participants ?? []).join(", "),
+  m.overview ?? "",
+];
+
+async function exportMeetings(
+  format: ExportFormat,
+  meetings: MeetingSummary[],
+) {
+  const body = meetings.map(toExportRow);
+  const stamp = new Date().toISOString().slice(0, 10);
+  const base = `meeting-summaries-${stamp}`;
+
+  if (format === "csv") {
+    const esc = (v: string) => `"${String(v).replace(/"/g, '""')}"`;
+    const csv = [EXPORT_HEADERS, ...body]
+      .map((row) => row.map(esc).join(","))
+      .join("\r\n");
+    // BOM so Excel reads UTF-8 correctly
+    await saveFile(
+      new TextEncoder().encode("\uFEFF" + csv),
+      `${base}.csv`,
+      "CSV",
+      "text/csv;charset=utf-8",
+    );
+    return;
+  }
+
+  if (format === "xlsx") {
+    const XLSX = await import("xlsx");
+    const ws = XLSX.utils.aoa_to_sheet([EXPORT_HEADERS, ...body]);
+    ws["!cols"] = EXPORT_HEADERS.map((h, i) => ({
+      // Cap width so long overviews don't create a huge column
+      wch: Math.min(
+        60,
+        Math.max(h.length, ...body.map((r) => String(r[i]).length)) + 2,
+      ),
+    }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Meeting Summaries");
+    const out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+    await saveFile(
+      new Uint8Array(out),
+      `${base}.xlsx`,
+      "Excel Workbook",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+    return;
+  }
+
+  const { jsPDF } = await import("jspdf");
+  const autoTable = (await import("jspdf-autotable")).default;
+  const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
+  doc.setFontSize(16);
+  doc.text("Meeting Summaries", 40, 40);
+  doc.setFontSize(10);
+  doc.setTextColor(120);
+  doc.text(
+    `Generated ${stamp} · ${meetings.length} meeting${meetings.length === 1 ? "" : "s"}`,
+    40,
+    58,
+  );
+  autoTable(doc, {
+    startY: 72,
+    head: [EXPORT_HEADERS],
+    body,
+    styles: { fontSize: 8, cellPadding: 5, overflow: "linebreak" },
+    headStyles: { fillColor: [47, 112, 67] },
+    alternateRowStyles: { fillColor: [250, 251, 250] },
+    columnStyles: { 9: { cellWidth: 200 } }, // Overview
+    margin: { left: 40, right: 40 },
+  });
+  await saveFile(
+    new Uint8Array(doc.output("arraybuffer")),
+    `${base}.pdf`,
+    "PDF",
+    "application/pdf",
+  );
 }
 
 /* ─── Detail modal components ──────────────────────────────────────────────── */
@@ -180,10 +286,7 @@ function AiSummaryView({
   if (aiLoading) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 py-12">
-        <Loader2
-          className="w-8 h-8 animate-spin"
-          style={{ color: BRAND }}
-        />
+        <Loader2 className="w-8 h-8 animate-spin" style={{ color: BRAND }} />
         <p className="text-[13px] font-semibold" style={{ color: "#111c14" }}>
           Summarizing with AI…
         </p>
@@ -315,19 +418,26 @@ function TranscriptView({ m }: { m: MeetingSummary }) {
 export default function ProfSummaries() {
   const [meetings, setMeetings] = useState<MeetingSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [open, setOpen] = useState<{
     id: string;
     tab: "Summary" | "Full Transcript" | "AI Summary";
   } | null>(null);
 
   // Per-meeting AI state keyed by meeting id
-  const [aiResults, setAiResults] = useState<Record<string, AiSummaryResult>>({});
+  const [aiResults, setAiResults] = useState<Record<string, AiSummaryResult>>(
+    {},
+  );
   const [aiLoading, setAiLoading] = useState<Record<string, boolean>>({});
   const [aiErrors, setAiErrors] = useState<Record<string, string>>({});
 
   const handleAiSummarize = async (m: MeetingSummary) => {
     if (m.transcript.length === 0) {
-      setAiErrors((e) => ({ ...e, [m.id]: "No transcript available to summarize." }));
+      setAiErrors((e) => ({
+        ...e,
+        [m.id]: "No transcript available to summarize.",
+      }));
       return;
     }
     setAiErrors((e) => ({ ...e, [m.id]: "" }));
@@ -361,6 +471,23 @@ export default function ProfSummaries() {
     void loadSummaries();
   }, []);
 
+  // Exports every meeting currently listed on the page
+  const handleExport = async (format: ExportFormat) => {
+    setExportOpen(false);
+    if (meetings.length === 0 || exporting) return;
+    setExporting(true);
+    try {
+      await exportMeetings(format, meetings);
+    } catch (err) {
+      console.error(`Export (${format}) failed`, err);
+      window.alert(
+        `Could not export ${format.toUpperCase()}. Please try again.`,
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const active = meetings.find((m) => m.id === open?.id) ?? null;
 
   return (
@@ -370,7 +497,11 @@ export default function ProfSummaries() {
         subtitle="Google Meet recordings are transcribed and logged from PostgreSQL."
         action={
           <div className="flex items-center gap-2">
-            <GhostButton onClick={() => { if (!loading) void loadSummaries(); }}>
+            <GhostButton
+              onClick={() => {
+                if (!loading) void loadSummaries();
+              }}
+            >
               <RefreshCw
                 className={`w-4 h-4 text-[#3a7d4e] ${
                   loading ? "animate-spin" : ""
@@ -378,18 +509,58 @@ export default function ProfSummaries() {
               />
               Sync DB
             </GhostButton>
-            <GhostButton>
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                className="w-4 h-4"
-              >
-                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" />
-              </svg>
-              Export
-            </GhostButton>
+            <div className="relative">
+              <GhostButton onClick={() => setExportOpen((o) => !o)}>
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  className={`w-4 h-4 ${exporting ? "animate-pulse" : ""}`}
+                >
+                  <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" />
+                </svg>
+                {exporting ? "Exporting..." : "Export"}
+              </GhostButton>
+              {exportOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-20"
+                    onClick={() => setExportOpen(false)}
+                  />
+                  <div
+                    className="absolute right-0 mt-1.5 w-44 z-30 rounded-xl border bg-white shadow-lg overflow-hidden"
+                    style={{ borderColor: "#eef1ef" }}
+                  >
+                    <p
+                      className="px-3 pt-2.5 pb-1 text-[10.5px] uppercase tracking-wide font-semibold"
+                      style={{ color: "#b6c3ba" }}
+                    >
+                      {meetings.length} meeting
+                      {meetings.length === 1 ? "" : "s"}
+                    </p>
+                    {(
+                      [
+                        ["csv", "CSV (.csv)"],
+                        ["xlsx", "Excel (.xlsx)"],
+                        ["pdf", "PDF (.pdf)"],
+                      ] as [ExportFormat, string][]
+                    ).map(([fmt, label]) => (
+                      <button
+                        key={fmt}
+                        type="button"
+                        disabled={meetings.length === 0}
+                        onClick={() => handleExport(fmt)}
+                        className="w-full text-left px-3 py-2 text-[12.5px] hover:bg-[#fafbfa] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                        style={{ color: "#3d4a41" }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         }
       />
@@ -401,7 +572,8 @@ export default function ProfSummaries() {
           [
             "Summarized",
             String(
-              meetings.filter((meeting) => meeting.status === "Summarized").length
+              meetings.filter((meeting) => meeting.status === "Summarized")
+                .length,
             ),
           ],
           [
@@ -409,7 +581,7 @@ export default function ProfSummaries() {
             meetings
               .reduce(
                 (hours, meeting) => hours + durationInHours(meeting.duration),
-                0
+                0,
               )
               .toFixed(1),
           ],
@@ -435,7 +607,8 @@ export default function ProfSummaries() {
             No meeting summaries found
           </p>
           <p className="text-[12px] mt-1" style={{ color: "#8fa394" }}>
-            Google Meet sessions conducted on ARIS will appear here automatically with their room code, duration, and time in/out.
+            Google Meet sessions conducted on ARIS will appear here
+            automatically with their room code, duration, and time in/out.
           </p>
         </Card>
       ) : (
@@ -493,7 +666,9 @@ export default function ProfSummaries() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <GhostButton
-                    onClick={() => setOpen({ id: m.id, tab: "Full Transcript" })}
+                    onClick={() =>
+                      setOpen({ id: m.id, tab: "Full Transcript" })
+                    }
                   >
                     <svg
                       viewBox="0 0 24 24"

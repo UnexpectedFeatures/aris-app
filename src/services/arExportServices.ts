@@ -69,7 +69,7 @@ type ParaOpts = RunOpts & {
 };
 
 const para = (text: string, o: ParaOpts = {}) =>
-  `<w:p><w:pPr>${o.pageBreakBefore ? "<w:pageBreakBefore/>" : ""}<w:spacing w:before="0" w:after="${o.after ?? 120}"/>${
+  `<w:p><w:pPr>${o.pageBreakBefore ? "<w:pageBreakBefore/>" : ""}<w:spacing w:before="0" w:after="${o.after ?? 120}" w:line="276" w:lineRule="auto"/><w:ind w:left="0" w:right="0" w:firstLine="0"/>${
     o.align ? `<w:jc w:val="${o.align}"/>` : ""
   }</w:pPr>${o.runs ?? run(text, o)}</w:p>`;
 
@@ -90,10 +90,15 @@ type CellOpts = {
   size?: number;
 };
 
+const CELL_PAD_V = 100; // top/bottom padding (dxa, 20 dxa = 1pt)
+const CELL_PAD_H = 160; // left/right padding (dxa)
+
+const cellMar = `<w:tcMar><w:top w:w="${CELL_PAD_V}" w:type="dxa"/><w:left w:w="${CELL_PAD_H}" w:type="dxa"/><w:bottom w:w="${CELL_PAD_V}" w:type="dxa"/><w:right w:w="${CELL_PAD_H}" w:type="dxa"/></w:tcMar>`;
+
 const cell = (text: string, o: CellOpts) =>
   `<w:tc><w:tcPr><w:tcW w:w="${o.w}" w:type="dxa"/>${
     o.span ? `<w:gridSpan w:val="${o.span}"/>` : ""
-  }${o.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>` : ""}<w:vAlign w:val="center"/></w:tcPr>${para(
+  }${o.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>` : ""}${cellMar}<w:vAlign w:val="center"/></w:tcPr>${para(
     text,
     {
       bold: o.bold,
@@ -121,7 +126,7 @@ const table = (grid: number[], rows: string[]) =>
     .map(border)
     .join(
       "",
-    )}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${grid
+    )}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="${CELL_PAD_V}" w:type="dxa"/><w:left w:w="${CELL_PAD_H}" w:type="dxa"/><w:bottom w:w="${CELL_PAD_V}" w:type="dxa"/><w:right w:w="${CELL_PAD_H}" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${grid
     .map((w) => `<w:gridCol w:w="${w}"/>`)
     .join("")}</w:tblGrid>${rows.join("")}</w:tbl>`;
 
@@ -308,7 +313,7 @@ export async function buildArDocx(
   return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
 }
 
-/* ───────────── Export helpers ───────────── */
+/* ───────────── Save / export helpers ───────────── */
 
 export function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
@@ -325,12 +330,38 @@ export function safeFileName(value: string) {
   return value.replace(/[^a-zA-Z0-9._-]+/g, "_").replace(/^_+|_+$/g, "");
 }
 
-export function exportDocx(bytes: Uint8Array, baseName: string) {
-  downloadBlob(
-    new Blob([bytes as BlobPart], {
-      type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    }),
+/**
+ * Tauri's webview ignores <a download>, so use the native "Save as" dialog
+ * (Windows Explorer) there and fall back to a normal browser download
+ * everywhere else. Resolves without writing if the user cancels.
+ */
+export async function saveFile(
+  bytes: Uint8Array,
+  filename: string,
+  filterName: string,
+  mime: string,
+) {
+  if ("__TAURI_INTERNALS__" in window) {
+    const { save } = await import("@tauri-apps/plugin-dialog");
+    const { writeFile } = await import("@tauri-apps/plugin-fs");
+    const ext = filename.split(".").pop() as string;
+    const path = await save({
+      defaultPath: filename,
+      filters: [{ name: filterName, extensions: [ext] }],
+    });
+    if (!path) return; // user cancelled
+    await writeFile(path, bytes);
+    return;
+  }
+  downloadBlob(new Blob([bytes as BlobPart], { type: mime }), filename);
+}
+
+export async function exportDocx(bytes: Uint8Array, baseName: string) {
+  await saveFile(
+    bytes,
     `${baseName}.docx`,
+    "Word Document",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   );
 }
 
@@ -366,7 +397,14 @@ export async function exportPdf(container: HTMLElement, baseName: string) {
     else pdf.addPage([w, h], orientation);
     pdf.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, w, h);
   }
-  pdf?.save(`${baseName}.pdf`);
+  if (!pdf) return;
+
+  await saveFile(
+    new Uint8Array(pdf.output("arraybuffer")),
+    `${baseName}.pdf`,
+    "PDF",
+    "application/pdf",
+  );
 }
 
 /** PNG export: single page → .png, multiple pages → .zip of PNGs. */
@@ -382,13 +420,20 @@ export async function exportImages(container: HTMLElement, baseName: string) {
     blobs.push(blob);
   }
   if (blobs.length === 1) {
-    downloadBlob(blobs[0], `${baseName}.png`);
+    await saveFile(
+      new Uint8Array(await blobs[0].arrayBuffer()),
+      `${baseName}.png`,
+      "PNG Image",
+      "image/png",
+    );
     return;
   }
   const zip = new JSZip();
   blobs.forEach((b, i) => zip.file(`${baseName}_page${i + 1}.png`, b));
-  downloadBlob(
-    await zip.generateAsync({ type: "blob" }),
+  await saveFile(
+    await zip.generateAsync({ type: "uint8array" }),
     `${baseName}_pages.zip`,
+    "ZIP Archive",
+    "application/zip",
   );
 }

@@ -1147,6 +1147,11 @@ export default function ProfSubmit() {
   const [isExporting, setIsExporting] = useState(false);
   const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
   const pdfRef = useRef<HTMLDivElement | null>(null);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [previewBytes, setPreviewBytes] = useState<Uint8Array | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const templateRef = useRef<Uint8Array | null>(null);
+  const previewRef = useRef<HTMLDivElement | null>(null);
   const [showDuplicateModal, setShowDuplicateModal] = useState(false);
   const [duplicatePeriod, setDuplicatePeriod] = useState<string | null>(null);
   const [modalAnimate, setModalAnimate] = useState(false);
@@ -2086,6 +2091,56 @@ export default function ProfSubmit() {
       setPdfBytes(null);
       setIsExporting(false);
     }
+  };
+
+  /* ── 7. Live preview (template + the tables added above, same as export) ── */
+  useEffect(() => {
+    if (!isPreviewOpen) return;
+    let cancelled = false;
+    setPreviewLoading(true);
+
+    (async () => {
+      try {
+        if (!templateRef.current) {
+          templateRef.current = (await fetchMainArFormat()).bytes;
+        }
+        const out = await buildArDocx(templateRef.current.slice(), {
+          period: revisionPeriod ?? period,
+          facultyName,
+          facultyNumber,
+          college,
+          notes,
+          courses,
+        });
+        if (!cancelled) setPreviewBytes(out);
+      } catch (err) {
+        if (cancelled) return;
+        setSubmitError(
+          err instanceof Error ? err.message : "Unable to build preview",
+        );
+        setIsPreviewOpen(false);
+      } finally {
+        if (!cancelled) setPreviewLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    isPreviewOpen,
+    courses,
+    notes,
+    period,
+    revisionPeriod,
+    facultyName,
+    facultyNumber,
+    college,
+  ]);
+
+  const closePreview = () => {
+    setIsPreviewOpen(false);
+    setPreviewBytes(null);
   };
 
   const selectedPeriodSubmitted = !isRevision && submittedPeriods.has(period);
@@ -3497,6 +3552,15 @@ export default function ProfSubmit() {
         </div>
 
         <div className="flex items-center gap-3">
+          <button
+            type="button"
+            disabled={isExporting}
+            onClick={() => setIsPreviewOpen(true)}
+            className="px-4 py-2.5 rounded-xl border text-[13px] font-semibold transition-all hover:bg-[#f7f9f8] active:scale-[0.98] disabled:opacity-50"
+            style={{ borderColor: "#cad5cc", color: "#3d4a41" }}
+          >
+            Preview
+          </button>
           {(["docx", "pdf"] as const).map((kind) => (
             <button
               key={kind}
@@ -3585,6 +3649,63 @@ export default function ProfSubmit() {
           </button>
         </div>
       </div>
+
+      {/* ── PREVIEW MODAL: template + appended AR tables ── */}
+      {isPreviewOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closePreview();
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label="Export preview"
+            onKeyDown={(e) => e.key === "Escape" && closePreview()}
+            className="flex max-h-[92vh] w-full max-w-[960px] flex-col rounded-2xl border border-[#cad5cc] bg-white shadow-2xl"
+          >
+            <header className="flex items-center justify-between border-b border-[#eef2ef] px-5 py-3.5">
+              <div>
+                <h3 className="text-[15px] font-bold text-[#111c14]">
+                  Export Preview
+                </h3>
+                <p className="text-[11.5px] text-[#718576]">
+                  AR format template with your course tables on the last page.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closePreview}
+                className="text-gray-400 hover:text-gray-700 text-[20px] leading-none"
+              >
+                ✕
+              </button>
+            </header>
+            <div className="flex-1 overflow-auto bg-[#f0f2f0] p-4">
+              {previewLoading && !previewBytes && (
+                <p className="py-10 text-center text-[12.5px] text-gray-500">
+                  Building preview…
+                </p>
+              )}
+              <DocxViewer
+                bytes={previewBytes}
+                containerRef={previewRef}
+                onError={(e) => setSubmitError(e.message)}
+              />
+            </div>
+            <footer className="flex justify-end gap-2 border-t border-[#eef2ef] px-5 py-3">
+              <button
+                type="button"
+                onClick={closePreview}
+                className="px-4 py-2 rounded-xl text-[12px] font-semibold text-gray-600 hover:bg-gray-100"
+              >
+                Close
+              </button>
+            </footer>
+          </section>
+        </div>
+      )}
 
       {/* Off-screen render target used to capture the PDF export */}
       {pdfBytes && (

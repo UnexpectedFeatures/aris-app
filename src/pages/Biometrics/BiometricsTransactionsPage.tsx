@@ -14,16 +14,154 @@ import Pager, {
   card,
   input as inputCls,
 } from "../../components/theme";
+import { saveFile } from "../../services/arExportServices";
+
+/* ─── Export ───────────────────────────────────────────────────────────────── */
+
+type ExportFormat = "csv" | "xlsx" | "pdf";
+type TransactionRecord = ReturnType<
+  typeof useTransactionsStore
+>["records"][number];
+
+const EXPORT_HEADERS = [
+  "Date",
+  "Time",
+  "Employee",
+  "Employee Code",
+  "Verify",
+  "Area",
+  "State",
+  "Terminal",
+];
+
+const toExportRow = (r: TransactionRecord): string[] => {
+  const { date, time } = formatPunch(r.punch_time);
+  return [
+    date,
+    time,
+    fullName(r),
+    String(r.emp_code ?? ""),
+    r.verify_type_display ?? "",
+    r.area_alias ?? "",
+    r.punch_state_display ?? "",
+    r.terminal_sn ?? "",
+  ];
+};
+
+async function exportTransactions(
+  format: ExportFormat,
+  records: TransactionRecord[],
+  filters: TransactionFilters,
+  pageInfo: { page: number; totalPages: number },
+) {
+  const body = records.map(toExportRow);
+  const stamp = new Date().toISOString().slice(0, 10);
+  const range =
+    filters.start_date && filters.end_date
+      ? `_${filters.start_date}_to_${filters.end_date}`
+      : "";
+  const base = `biometric-transactions${range}-${stamp}`;
+
+  if (format === "csv") {
+    const esc = (v: string) => `"${String(v).replace(/"/g, '""')}"`;
+    const csv = [EXPORT_HEADERS, ...body]
+      .map((row) => row.map(esc).join(","))
+      .join("\r\n");
+    // BOM so Excel reads UTF-8 correctly
+    await saveFile(
+      new TextEncoder().encode("\uFEFF" + csv),
+      `${base}.csv`,
+      "CSV",
+      "text/csv;charset=utf-8",
+    );
+    return;
+  }
+
+  if (format === "xlsx") {
+    const XLSX = await import("xlsx");
+    const ws = XLSX.utils.aoa_to_sheet([EXPORT_HEADERS, ...body]);
+    ws["!cols"] = EXPORT_HEADERS.map((h, i) => ({
+      wch: Math.max(h.length, ...body.map((r) => String(r[i]).length)) + 2,
+    }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Transactions");
+    const out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+    await saveFile(
+      new Uint8Array(out),
+      `${base}.xlsx`,
+      "Excel Workbook",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+    return;
+  }
+
+  const { jsPDF } = await import("jspdf");
+  const autoTable = (await import("jspdf-autotable")).default;
+  const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
+  doc.setFontSize(16);
+  doc.text("Biometric Transactions", 40, 40);
+  doc.setFontSize(10);
+  doc.setTextColor(120);
+  doc.text(
+    [
+      filters.start_date && filters.end_date
+        ? `${filters.start_date} to ${filters.end_date}`
+        : "All dates",
+      `Generated ${stamp} · ${records.length} record${records.length === 1 ? "" : "s"} · Page ${pageInfo.page} of ${pageInfo.totalPages}`,
+    ].join(" · "),
+    40,
+    58,
+  );
+  autoTable(doc, {
+    startY: 72,
+    head: [EXPORT_HEADERS],
+    body,
+    styles: { fontSize: 9, cellPadding: 5 },
+    headStyles: { fillColor: [47, 112, 67] },
+    alternateRowStyles: { fillColor: [250, 251, 250] },
+    margin: { left: 40, right: 40 },
+  });
+  await saveFile(
+    new Uint8Array(doc.output("arraybuffer")),
+    `${base}.pdf`,
+    "PDF",
+    "application/pdf",
+  );
+}
+
+/* ─── Page ─────────────────────────────────────────────────────────────────── */
 
 export default function BiometricsTransactionsPage() {
   const s = useTransactionsStore();
   const [draft, setDraft] = useState<TransactionFilters>(s.filters);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     void loadTransactions(1);
   }, []);
 
   const hasFilters = !!(s.filters.start_date || s.filters.end_date);
+
+  // Exports exactly the rows the table is showing (current page + filters)
+  const handleExport = async (format: ExportFormat) => {
+    setExportOpen(false);
+    if (!s.records.length || exporting) return;
+    setExporting(true);
+    try {
+      await exportTransactions(format, s.records, s.filters, {
+        page: s.page,
+        totalPages: s.totalPages,
+      });
+    } catch (err) {
+      console.error(`Export (${format}) failed`, err);
+      window.alert(
+        `Could not export ${format.toUpperCase()}. Please try again.`,
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <div className="pb-8">
@@ -40,13 +178,62 @@ export default function BiometricsTransactionsPage() {
               Raw punch logs from the authenticator terminal.
             </p>
           </div>
-          <button
-            className={btn}
-            disabled={s.loading}
-            onClick={() => void loadTransactions()}
-          >
-            {s.loading ? "Loading…" : "Refresh"}
-          </button>
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <button
+                type="button"
+                className={btn}
+                disabled={s.loading || exporting || !s.records.length}
+                onClick={() => setExportOpen((o) => !o)}
+              >
+                {exporting ? "Exporting…" : "Export"}
+              </button>
+              {exportOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-20"
+                    onClick={() => setExportOpen(false)}
+                  />
+                  <div
+                    className="absolute right-0 z-30 mt-1.5 w-44 overflow-hidden rounded-xl border bg-white shadow-lg"
+                    style={{ borderColor: "#eef1ef" }}
+                  >
+                    <p
+                      className="px-3 pb-1 pt-2.5 text-[10.5px] font-semibold uppercase tracking-wide"
+                      style={{ color: "#b6c3ba" }}
+                    >
+                      {s.records.length} record
+                      {s.records.length === 1 ? "" : "s"}
+                    </p>
+                    {(
+                      [
+                        ["csv", "CSV (.csv)"],
+                        ["xlsx", "Excel (.xlsx)"],
+                        ["pdf", "PDF (.pdf)"],
+                      ] as [ExportFormat, string][]
+                    ).map(([fmt, label]) => (
+                      <button
+                        key={fmt}
+                        type="button"
+                        onClick={() => void handleExport(fmt)}
+                        className="w-full cursor-pointer px-3 py-2 text-left text-[12.5px] hover:bg-[#fafbfa]"
+                        style={{ color: "#3d4a41" }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+            <button
+              className={btn}
+              disabled={s.loading}
+              onClick={() => void loadTransactions()}
+            >
+              {s.loading ? "Loading…" : "Refresh"}
+            </button>
+          </div>
         </div>
 
         <section className={`${card}`}>
@@ -160,7 +347,7 @@ export default function BiometricsTransactionsPage() {
                 {!s.records.length && !s.loading && (
                   <tr>
                     <td
-                      colSpan={6}
+                      colSpan={7}
                       className="px-5 py-10 text-center text-[13px] text-[#8FA394]"
                     >
                       No transactions.

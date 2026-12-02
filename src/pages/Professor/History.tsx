@@ -254,7 +254,7 @@ function getRoutingStages(submission: LatestSubmission): RoutingStage[] {
     const activeIdx = curStageIdx >= 0 ? curStageIdx : 0;
 
     const dynamicStages: RoutingStage[] = snapshotStages.map((stg: any, i: number) => {
-      let state: StageState = "pending";
+      let state: StageState;
       if (isApproved) {
         state = "done";
       } else if (i < activeIdx) {

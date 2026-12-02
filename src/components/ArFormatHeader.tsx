@@ -20,6 +20,7 @@ const formatSize = (size: number | null) =>
 /** Small collapsible header (collapsed by default) for managing the AR format .docx. */
 export default function ArFormatHeader() {
   const [open, setOpen] = useState(false);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [files, setFiles] = useState<ArFormatFile[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -85,6 +86,7 @@ export default function ArFormatHeader() {
       setError(err instanceof Error ? err.message : "Unable to load file");
       setViewName(null);
     } finally {
+      setIsPreviewOpen(true)
       setViewLoading(false);
     }
   };
@@ -92,6 +94,7 @@ export default function ArFormatHeader() {
   const closeView = () => {
     setViewName(null);
     setViewBytes(null);
+    setIsPreviewOpen(false)
   };
 
   const small =
@@ -197,6 +200,7 @@ export default function ArFormatHeader() {
                     <button
                       type="button"
                       onClick={() => handleView(f)}
+                      disabled={isPreviewOpen}
                       className={`${small} border-[#cad5cc] text-[#3d4a41] hover:bg-[#f7f9f8]`}
                     >
                       View
