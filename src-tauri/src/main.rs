@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    accomplishment_report_and_information_system_lib::run()
+  app_lib::run();
 }

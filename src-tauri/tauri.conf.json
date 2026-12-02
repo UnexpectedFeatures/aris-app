@@ -1,34 +1,35 @@
 {
-  "$schema": "https://schema.tauri.app/config/2",
-  "productName": "accomplishment-report-and-information-system",
-  "version": "0.1.0",
-  "identifier": "com.unexpected-features.aris",
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "ARIS",
+  "version": "1.3.2",
+  "identifier": "com.aris.desktop",
   "build": {
-    "beforeDevCommand": "npm run dev",
-    "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm run build",
-    "frontendDist": "../dist"
+    "frontendDist": "../dist/desktop",
+    "devUrl": "http://localhost:1420/desktop.html",
+    "beforeDevCommand": "npm run desktop:dev",
+    "beforeBuildCommand": "npm run desktop:build"
   },
   "app": {
     "windows": [
       {
-        "title": "ARIS",
-        "width": 1280,
-        "height": 720,
-        "maximized": true
+        "title": "ARIS Desktop",
+        "url": "desktop.html",
+        "width": 800,
+        "height": 600,
+        "maximized": true,
+        "resizable": true,
+        "minimizable": false,
+        "fullscreen": false
       }
     ],
     "security": {
       "csp": null
-    },
-    "trayIcon": {
-      "iconPath": "icons/icon.png",
-      "iconAsTemplate": true
     }
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "deb", "appimage"],
+    "targets": ["nsis", "msi"],
+    "createUpdaterArtifacts": true,
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -36,19 +37,16 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "publisher": "Unexpected Features"
+    "android": {
+      "debugApplicationIdSuffix": ".debug"
+    }
   },
   "plugins": {
-    "deep-link": {
-      "schemes": ["aris"]
-    },
     "updater": {
-      "active": true,
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDBEMkQyNzI2OUY5MkU0NzQKUldSMDVKS2ZKaWN0RGQySEE1MC9jZUtkWGhRb0gyeTRNWnRpaE1pMEd6aTZMQTRwN2xpUjNqdkgK",
       "endpoints": [
-        "https://github.com/UnexpectedFeatures/ARIS-App/releases/latest.json"
-      ],
-      "dialog": true,
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhEQkIwOUUwMDIyMDFBMjEKUldRaEdpQUM0QW03alJ2N3RONGpEMEtiMFR3MlFQajBzTWRHK3QxRWdLbENSdWs1blRmMzhXNkEK"
+        "https://github.com/UnexpectedFeatures/aris-app/releases/latest/download/latest.json"
+      ]
     }
   }
 }
