@@ -1,0 +1,394 @@
+import JSZip from "jszip";
+
+export type ArExportRow = {
+  code: string;
+  section: string;
+  units: number | string;
+  days: string;
+  time: string;
+  campus: string;
+};
+
+export type ArExportCourse = {
+  code: string;
+  title: string;
+  units: number | string;
+  datesHeld: string;
+  topics: string;
+  tasks: string;
+  rows: ArExportRow[];
+};
+
+export type ArExportData = {
+  period: string;
+  facultyName: string;
+  facultyNumber: string;
+  college: string;
+  notes?: string;
+  courses: ArExportCourse[];
+};
+
+/* ───────────── WordprocessingML helpers ───────────── */
+
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+const esc = (value: unknown) =>
+  String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+type RunOpts = { bold?: boolean; size?: number };
+
+const run = (text: string, o: RunOpts = {}) => {
+  const sz = o.size
+    ? `<w:sz w:val="${o.size * 2}"/><w:szCs w:val="${o.size * 2}"/>`
+    : "";
+  return `<w:r><w:rPr>${o.bold ? "<w:b/>" : ""}${sz}</w:rPr><w:t xml:space="preserve">${esc(text)}</w:t></w:r>`;
+};
+
+type ParaOpts = RunOpts & {
+  align?: "left" | "center" | "right";
+  pageBreakBefore?: boolean;
+  after?: number;
+  runs?: string;
+};
+
+const para = (text: string, o: ParaOpts = {}) =>
+  `<w:p><w:pPr>${o.pageBreakBefore ? "<w:pageBreakBefore/>" : ""}<w:spacing w:before="0" w:after="${o.after ?? 120}"/>${
+    o.align ? `<w:jc w:val="${o.align}"/>` : ""
+  }</w:pPr>${o.runs ?? run(text, o)}</w:p>`;
+
+const labelPara = (label: string, value: string) =>
+  para("", {
+    after: 60,
+    runs:
+      run(`${label}: `, { bold: true, size: 11 }) +
+      run(value || "—", { size: 11 }),
+  });
+
+type CellOpts = {
+  w: number;
+  bold?: boolean;
+  span?: number;
+  fill?: string;
+  align?: "left" | "center";
+  size?: number;
+};
+
+const cell = (text: string, o: CellOpts) =>
+  `<w:tc><w:tcPr><w:tcW w:w="${o.w}" w:type="dxa"/>${
+    o.span ? `<w:gridSpan w:val="${o.span}"/>` : ""
+  }${o.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>` : ""}<w:vAlign w:val="center"/></w:tcPr>${para(
+    text,
+    {
+      bold: o.bold,
+      size: o.size ?? 10,
+      align: o.align,
+      after: 0,
+    },
+  )}</w:tc>`;
+
+const row = (cells: string[]) =>
+  `<w:tr><w:trPr><w:cantSplit/></w:trPr>${cells.join("")}</w:tr>`;
+
+const border = (side: string) =>
+  `<w:${side} w:val="single" w:sz="8" w:space="0" w:color="000000"/>`;
+
+const table = (grid: number[], rows: string[]) =>
+  `<w:tbl><w:tblPr><w:tblW w:w="${grid.reduce((a, b) => a + b, 0)}" w:type="dxa"/><w:tblBorders>${[
+    "top",
+    "left",
+    "bottom",
+    "right",
+    "insideH",
+    "insideV",
+  ]
+    .map(border)
+    .join(
+      "",
+    )}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="100" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${grid
+    .map((w) => `<w:gridCol w:w="${w}"/>`)
+    .join("")}</w:tblGrid>${rows.join("")}</w:tbl>`;
+
+const spacer = () => para("", { after: 120 });
+
+const splitGrid = (total: number, ratios: number[]) => {
+  const widths = ratios.map((r) => Math.floor(total * r));
+  widths[widths.length - 1] += total - widths.reduce((a, b) => a + b, 0);
+  return widths;
+};
+
+function formatHeldDates(value: string) {
+  const dates = value
+    .split(",")
+    .map((d) => d.trim())
+    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .map((d) => {
+      const [y, m, day] = d.split("-").map(Number);
+      return `${MONTHS[m - 1]} ${day}, ${y}`;
+    });
+  return dates.join("; ");
+}
+
+/** Reads the printable width (dxa) of the template's last section. */
+function readContentWidth(xml: string): number {
+  const idx = xml.lastIndexOf("<w:sectPr");
+  if (idx === -1) return 9360;
+  const sect = xml.slice(idx);
+  const pageW = Number(/<w:pgSz[^>]*w:w="(\d+)"/.exec(sect)?.[1]);
+  const left = Number(/<w:pgMar[^>]*w:left="(\d+)"/.exec(sect)?.[1]);
+  const right = Number(/<w:pgMar[^>]*w:right="(\d+)"/.exec(sect)?.[1]);
+  if (!pageW || Number.isNaN(left) || Number.isNaN(right)) return 9360;
+  const width = pageW - left - right;
+  return width > 3000 ? width : 9360;
+}
+
+/* ───────────── The appended page ───────────── */
+
+function buildArPage(data: ArExportData, width: number): string {
+  const out: string[] = [];
+
+  out.push(
+    para("ACCOMPLISHMENT REPORT", {
+      bold: true,
+      size: 14,
+      align: "center",
+      pageBreakBefore: true,
+      after: 60,
+    }),
+    para(data.period, { bold: true, size: 11, align: "center", after: 200 }),
+    labelPara("Faculty Name", data.facultyName),
+    labelPara("Faculty #", data.facultyNumber),
+    labelPara("College / Department", data.college),
+  );
+
+  const scheduleGrid = splitGrid(width, [0.12, 0.3, 0.08, 0.16, 0.22, 0.12]);
+  const headers = [
+    "Code",
+    "Program, Year & Section",
+    "Units",
+    "Days",
+    "Time",
+    "Campus",
+  ];
+  const labelGrid = splitGrid(width, [0.3, 0.7]);
+
+  data.courses.forEach((course, idx) => {
+    out.push(spacer());
+
+    const rows: string[] = [
+      row([
+        cell(`COURSE ${idx + 1}`, {
+          w: scheduleGrid[0] + scheduleGrid[1],
+          span: 2,
+          bold: true,
+          align: "center",
+          fill: "F2F4F3",
+          size: 11,
+        }),
+        cell(course.title.toUpperCase(), {
+          w: width - scheduleGrid[0] - scheduleGrid[1],
+          span: 4,
+          bold: true,
+          size: 11,
+        }),
+      ]),
+      row(
+        headers.map((h, i) =>
+          cell(h, {
+            w: scheduleGrid[i],
+            bold: true,
+            align: "center",
+            fill: "F2F4F3",
+          }),
+        ),
+      ),
+      ...(course.rows.length
+        ? course.rows.map((r) =>
+            row(
+              [
+                r.code,
+                r.section,
+                String(r.units),
+                r.days,
+                r.time,
+                r.campus,
+              ].map((v, i) => cell(v, { w: scheduleGrid[i], align: "center" })),
+            ),
+          )
+        : [
+            row([
+              cell("No class section schedule.", {
+                w: width,
+                span: 6,
+                align: "center",
+              }),
+            ]),
+          ]),
+      row([
+        cell(`Classes held: ${formatHeldDates(course.datesHeld) || "—"}`, {
+          w: width,
+          span: 6,
+          fill: "F2F4F3",
+        }),
+      ]),
+    ];
+    out.push(table(scheduleGrid, rows));
+
+    out.push(spacer());
+    out.push(
+      table(labelGrid, [
+        row([
+          cell("Topics Discussed", {
+            w: labelGrid[0],
+            bold: true,
+            fill: "F2F4F3",
+          }),
+          cell(course.topics, { w: labelGrid[1] }),
+        ]),
+        row([
+          cell("Task/Activity Description", {
+            w: labelGrid[0],
+            bold: true,
+            fill: "F2F4F3",
+          }),
+          cell(course.tasks, { w: labelGrid[1] }),
+        ]),
+      ]),
+    );
+  });
+
+  if (data.notes?.trim()) {
+    out.push(spacer(), labelPara("Remarks & Notes", data.notes.trim()));
+  }
+  out.push(para("", { after: 0 }));
+
+  return out.join("");
+}
+
+/**
+ * Returns the template docx with the AR details appended as a NEW page
+ * (page-break + generated content before the body-level <w:sectPr>).
+ * The template's own content/tables are not touched.
+ */
+export async function buildArDocx(
+  template: Uint8Array,
+  data: ArExportData,
+): Promise<Uint8Array> {
+  const zip = await JSZip.loadAsync(template);
+  const entry = zip.file("word/document.xml");
+  if (!entry) throw new Error("The AR format is not a valid .docx file");
+
+  const xml = await entry.async("string");
+  const page = buildArPage(data, readContentWidth(xml));
+
+  const bodyEnd = xml.lastIndexOf("</w:body>");
+  if (bodyEnd === -1) throw new Error("The AR format has no document body");
+
+  let at = xml.lastIndexOf("<w:sectPr");
+  // A sectPr nested inside a paragraph is not the body-level one.
+  if (at === -1 || xml.slice(at, bodyEnd).includes("</w:p>")) at = bodyEnd;
+
+  zip.file("word/document.xml", xml.slice(0, at) + page + xml.slice(at));
+  return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+}
+
+/* ───────────── Export helpers ───────────── */
+
+export function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function safeFileName(value: string) {
+  return value.replace(/[^a-zA-Z0-9._-]+/g, "_").replace(/^_+|_+$/g, "");
+}
+
+export function exportDocx(bytes: Uint8Array, baseName: string) {
+  downloadBlob(
+    new Blob([bytes as BlobPart], {
+      type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    }),
+    `${baseName}.docx`,
+  );
+}
+
+function getPages(container: HTMLElement) {
+  const pages = Array.from(
+    container.querySelectorAll<HTMLElement>("section.docx"),
+  );
+  if (pages.length === 0) throw new Error("Nothing rendered to export yet");
+  return pages;
+}
+
+async function renderPage(page: HTMLElement) {
+  const { default: html2canvas } = await import("html2canvas");
+  return html2canvas(page, {
+    scale: 2,
+    backgroundColor: "#ffffff",
+    useCORS: true,
+  });
+}
+
+/** Image-based PDF: one PDF page per rendered docx page. */
+export async function exportPdf(container: HTMLElement, baseName: string) {
+  const pages = getPages(container);
+  const { jsPDF } = await import("jspdf");
+  let pdf: InstanceType<typeof jsPDF> | null = null;
+
+  for (const page of pages) {
+    const canvas = await renderPage(page);
+    const w = (canvas.width / 2) * 0.75; // css px → pt
+    const h = (canvas.height / 2) * 0.75;
+    const orientation = w > h ? "l" : "p";
+    if (!pdf) pdf = new jsPDF({ orientation, unit: "pt", format: [w, h] });
+    else pdf.addPage([w, h], orientation);
+    pdf.addImage(canvas.toDataURL("image/jpeg", 0.95), "JPEG", 0, 0, w, h);
+  }
+  pdf?.save(`${baseName}.pdf`);
+}
+
+/** PNG export: single page → .png, multiple pages → .zip of PNGs. */
+export async function exportImages(container: HTMLElement, baseName: string) {
+  const pages = getPages(container);
+  const blobs: Blob[] = [];
+  for (const page of pages) {
+    const canvas = await renderPage(page);
+    const blob = await new Promise<Blob | null>((res) =>
+      canvas.toBlob(res, "image/png"),
+    );
+    if (!blob) throw new Error("Unable to render page image");
+    blobs.push(blob);
+  }
+  if (blobs.length === 1) {
+    downloadBlob(blobs[0], `${baseName}.png`);
+    return;
+  }
+  const zip = new JSZip();
+  blobs.forEach((b, i) => zip.file(`${baseName}_page${i + 1}.png`, b));
+  downloadBlob(
+    await zip.generateAsync({ type: "blob" }),
+    `${baseName}_pages.zip`,
+  );
+}

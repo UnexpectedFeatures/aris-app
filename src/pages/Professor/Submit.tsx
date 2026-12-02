@@ -16,6 +16,15 @@ import {
   type MeetTeachingLoadAutofill,
 } from "@/services/meetAutofillService";
 import { fetchMeetingsFromDb } from "@/services/meetingService";
+import ArFormatHeader from "@/components/ArFormatHeader";
+import DocxViewer from "@/components/DocxViewer";
+import { fetchMainArFormat } from "@/services/arFormatService";
+import {
+  buildArDocx,
+  exportDocx,
+  exportPdf,
+  safeFileName,
+} from "@/services/arExportServices";
 
 const MANILA_TIME_ZONE = "Asia/Manila";
 const MONTH_NAMES = [
@@ -49,7 +58,9 @@ function getManilaDateParts(value: string | Date): ManilaDateParts | null {
           month: Number(monthText),
           day: Number(dayText),
         };
-        const check = new Date(Date.UTC(parts.year, parts.month - 1, parts.day));
+        const check = new Date(
+          Date.UTC(parts.year, parts.month - 1, parts.day),
+        );
         if (
           check.getUTCFullYear() === parts.year &&
           check.getUTCMonth() === parts.month - 1 &&
@@ -77,7 +88,10 @@ function getManilaDateParts(value: string | Date): ManilaDateParts | null {
   return { year: part("year"), month: part("month"), day: part("day") };
 }
 
-function parsePeriodLabel(value: string, defaultYear?: number): PeriodParts | null {
+function parsePeriodLabel(
+  value: string,
+  defaultYear?: number,
+): PeriodParts | null {
   const match = value.match(
     /^([A-Za-z]+)(?:\s+(\d{4}))?(?:\s+(I|II))?(?:\s+\([^)]*\))?$/i,
   );
@@ -88,7 +102,7 @@ function parsePeriodLabel(value: string, defaultYear?: number): PeriodParts | nu
   if (month < 0) return null;
   const year = match[2]
     ? Number(match[2])
-    : defaultYear ?? getManilaDateParts(new Date())?.year;
+    : (defaultYear ?? getManilaDateParts(new Date())?.year);
   if (!year) return null;
 
   let half: PeriodCycle | undefined = undefined;
@@ -114,8 +128,7 @@ function getPeriodDateRange(periodLabel: string) {
     Date.UTC(period.year, period.month, 0),
   ).getUTCDate();
   const firstDay = period.half === "II" ? 16 : 1;
-  const lastDay =
-    period.half === "I" ? 15 : lastDayOfMonth;
+  const lastDay = period.half === "I" ? 15 : lastDayOfMonth;
   const toDateKey = (day: number) =>
     `${period.year}-${String(period.month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 
@@ -252,15 +265,13 @@ const CLASS_ROW_DEFAULT_HOURS: Record<number, number[]> = {
 
 function sortScheduleDays(days: string[]) {
   const dayOrder = DAYS_OPTIONS.map((day) => day.value);
-  return [...days].sort(
-    (a, b) => dayOrder.indexOf(a) - dayOrder.indexOf(b),
-  );
+  return [...days].sort((a, b) => dayOrder.indexOf(a) - dayOrder.indexOf(b));
 }
 
 function getDefaultClassRowHours(units: string): number[] | null {
   const numericUnits = Number(units);
   return Number.isInteger(numericUnits)
-    ? CLASS_ROW_DEFAULT_HOURS[numericUnits] ?? null
+    ? (CLASS_ROW_DEFAULT_HOURS[numericUnits] ?? null)
     : null;
 }
 
@@ -301,9 +312,7 @@ function getClassRowDurationMinutes(time?: DayTimeDraft): number | null {
   return end - start;
 }
 
-function recomputeClassRowDefaultEnds(
-  draft: ClassRowDraft,
-): ClassRowDraft {
+function recomputeClassRowDefaultEnds(draft: ClassRowDraft): ClassRowDraft {
   const defaultHours = getDefaultClassRowHours(draft.units);
   if (!defaultHours) return draft;
 
@@ -407,11 +416,7 @@ function getClassRowScheduleIssue(draft: ClassRowDraft): string | null {
   let totalMinutes = 0;
   for (const day of sortScheduleDays(draft.days)) {
     const time = draft.dayTimes[day];
-    if (
-      !time ||
-      !isValidTimeValue(time.start) ||
-      !isValidTimeValue(time.end)
-    ) {
+    if (!time || !isValidTimeValue(time.start) || !isValidTimeValue(time.end)) {
       return "Enter valid start and end times for each selected day.";
     }
 
@@ -444,9 +449,7 @@ function getClassRowDurationSummary(draft: ClassRowDraft) {
     0,
   );
   const formatHours = (minutes: number | null) =>
-    minutes === null
-      ? "—"
-      : String(Number((minutes / 60).toFixed(2)));
+    minutes === null ? "—" : String(Number((minutes / 60).toFixed(2)));
   return {
     total: formatHours(totalMinutes),
     breakdown: dayDurations.map(formatHours).join(" + ") || "—",
@@ -478,8 +481,15 @@ function parseTimeRange(value: string) {
   );
   if (!match) return { start: "", end: "" };
 
-  const [, startHourText, startMinute, startMeridiem, endHourText, endMinute, endMeridiem] =
-    match;
+  const [
+    ,
+    startHourText,
+    startMinute,
+    startMeridiem,
+    endHourText,
+    endMinute,
+    endMeridiem,
+  ] = match;
   const endHour = Number(endHourText);
   let startPeriod = startMeridiem?.toUpperCase() ?? endMeridiem?.toUpperCase();
   const endPeriod = endMeridiem?.toUpperCase() ?? startMeridiem?.toUpperCase();
@@ -492,7 +502,11 @@ function parseTimeRange(value: string) {
       : endPeriod;
   }
 
-  const to24Hour = (hourText: string, minuteText: string, meridiem?: string) => {
+  const to24Hour = (
+    hourText: string,
+    minuteText: string,
+    meridiem?: string,
+  ) => {
     let hour = Number(hourText);
     if (meridiem) {
       if (hour < 1 || hour > 12) return "";
@@ -722,8 +736,7 @@ export function parseTablesToCourseBlocks(
       code,
       title: title || fullTitle,
       units: rows[0]?.units ?? 3,
-      datesHeld:
-        tbl.datesHeld || tbl.meta || "",
+      datesHeld: tbl.datesHeld || tbl.meta || "",
       topics: tbl.topics || defaultTopics || "",
       tasks: tbl.tasks || defaultTasks || "",
       rows:
@@ -955,7 +968,9 @@ export default function ProfSubmit() {
           const rawDate = m.meeting_date || m.started_at || m.created_at || "";
           const dateParts = getManilaDateParts(rawDate);
           const meetingDate = dateParts
-            ? new Date(Date.UTC(dateParts.year, dateParts.month - 1, dateParts.day))
+            ? new Date(
+                Date.UTC(dateParts.year, dateParts.month - 1, dateParts.day),
+              )
             : new Date(Number.NaN);
           const meetDateStr = dateParts
             ? `${dateParts.year}-${String(dateParts.month).padStart(2, "0")}-${String(dateParts.day).padStart(2, "0")}`
@@ -991,7 +1006,9 @@ export default function ProfSubmit() {
             meetingTime,
             meetingCode: m.meeting_code || `MEET-${m.id}`,
             durationMinutes: m.duration_minutes ?? 0,
-            topics: m.info || `${parsed.courseCode} ONLINE CLASS LECTURE & DISCUSSION`,
+            topics:
+              m.info ||
+              `${parsed.courseCode} ONLINE CLASS LECTURE & DISCUSSION`,
             tasks: "Lecture and Discussion, Activity",
             campus: m.campus || "CONGRESS",
             createdAt: m.created_at || new Date().toISOString(),
@@ -1091,7 +1108,7 @@ export default function ProfSubmit() {
   useEffect(() => {
     if (monthsLoading) return;
 
-    const activePeriod = isRevision ? revisionPeriod ?? period : period;
+    const activePeriod = isRevision ? (revisionPeriod ?? period) : period;
     const dateRange = getPeriodDateRange(activePeriod);
     if (!dateRange) return;
 
@@ -1127,6 +1144,9 @@ export default function ProfSubmit() {
   const [uploadedFile, setUploadedFile] = useState<string | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
+  const pdfRef = useRef<HTMLDivElement | null>(null);
   const [showDuplicateModal, setShowDuplicateModal] = useState(false);
   const [duplicatePeriod, setDuplicatePeriod] = useState<string | null>(null);
   const [modalAnimate, setModalAnimate] = useState(false);
@@ -1437,12 +1457,11 @@ export default function ProfSubmit() {
       });
 
       // Convert DB meetings into MeetTeachingLoadAutofill
-      const dbAutofillItems: MeetTeachingLoadAutofill[] = completedForPeriod.map(
-        (m) => {
+      const dbAutofillItems: MeetTeachingLoadAutofill[] =
+        completedForPeriod.map((m) => {
           const courseRaw = m.course || m.name || "";
           const parsed = parseCourseString(courseRaw, availableCourses);
-          const rawDate =
-            m.meeting_date || m.started_at || m.created_at || "";
+          const rawDate = m.meeting_date || m.started_at || m.created_at || "";
           const dateParts = getManilaDateParts(rawDate);
           const meetingDate = dateParts
             ? new Date(
@@ -1452,9 +1471,7 @@ export default function ProfSubmit() {
           const meetDateStr = dateParts
             ? `${dateParts.year}-${String(dateParts.month).padStart(2, "0")}-${String(dateParts.day).padStart(2, "0")}`
             : "";
-          let startTime = m.start_time
-            ? formatMeetingClock(m.start_time)
-            : "";
+          let startTime = m.start_time ? formatMeetingClock(m.start_time) : "";
           let endTime = m.end_time ? formatMeetingClock(m.end_time) : "";
           if (!startTime && m.started_at) {
             const sDate = new Date(m.started_at);
@@ -1496,8 +1513,7 @@ export default function ProfSubmit() {
             campus: m.campus || "CONGRESS",
             createdAt: m.created_at || new Date().toISOString(),
           };
-        },
-      );
+        });
 
       // Deduplicate pending + db items by meetingCode & meetingDate
       const allItemsForPeriod = [...pendingForPeriod];
@@ -1816,9 +1832,9 @@ export default function ProfSubmit() {
         const existing = parsePeriodLabel(label);
         return Boolean(
           existing &&
-            existing.month === selected.month &&
-            existing.year === selected.year &&
-            existing.half === selected.half,
+          existing.month === selected.month &&
+          existing.year === selected.year &&
+          existing.half === selected.half,
         );
       });
 
@@ -2035,10 +2051,39 @@ export default function ProfSubmit() {
       }
     }
   };
+  const handleExport = async (kind: "docx" | "pdf") => {
+    setIsExporting(true);
+    setSubmitError(null);
+    try {
+      const { bytes } = await fetchMainArFormat();
+      const exportPeriod = revisionPeriod ?? period;
+      const out = await buildArDocx(bytes, {
+        period: exportPeriod,
+        facultyName,
+        facultyNumber,
+        college,
+        notes,
+        courses,
+      });
+      const base = safeFileName(`AR_${facultyName}_${exportPeriod}`);
 
-  const selectedPeriodSubmitted =
-    !isRevision && submittedPeriods.has(period);
-  const activeHeldDatePeriod = isRevision ? revisionPeriod ?? period : period;
+      if (kind === "docx") {
+        exportDocx(out, base);
+      } else {
+        setPdfBytes(out);
+        await new Promise((r) => setTimeout(r, 800)); // wait for DocxViewer to render
+        if (!pdfRef.current) throw new Error("Preview not ready");
+        await exportPdf(pdfRef.current, base);
+      }
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : "Export failed");
+    } finally {
+      setPdfBytes(null);
+      setIsExporting(false);
+    }
+  };
+  const selectedPeriodSubmitted = !isRevision && submittedPeriods.has(period);
+  const activeHeldDatePeriod = isRevision ? (revisionPeriod ?? period) : period;
   const heldDateRange = getPeriodDateRange(activeHeldDatePeriod);
   const heldDateRangeText = heldDateRange
     ? formatPeriodDateRange(heldDateRange)
@@ -2161,9 +2206,7 @@ export default function ProfSubmit() {
       )}
 
       {showDuplicateModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm bg-black/40"
-        >
+        <div className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm bg-black/40">
           <div
             className={`bg-white rounded-xl p-6 max-w-md w-full shadow-2xl transition-all duration-300 ease-out ${modalAnimate ? "scale-100 opacity-100" : "scale-95 opacity-0"}`}
             style={{}}
@@ -2181,8 +2224,7 @@ export default function ProfSubmit() {
                 onClick={() => setShowDuplicateModal(false)}
                 className="w-full rounded-xl px-5 py-2.5 text-[13px] font-bold text-white transition-all active:scale-[0.98]"
                 style={{
-                  background:
-                    "linear-gradient(135deg,#009668 0%,#00b87a 100%)",
+                  background: "linear-gradient(135deg,#009668 0%,#00b87a 100%)",
                 }}
               >
                 OK
@@ -2192,6 +2234,7 @@ export default function ProfSubmit() {
         </div>
       )}
 
+      <ArFormatHeader />
       <form
         id="submit-form"
         onSubmit={handleSubmit}
@@ -2270,7 +2313,10 @@ export default function ProfSubmit() {
                 disabled
                 value={facultyName}
                 onChange={(e) => setFacultyName(e.target.value)}
-                className={inputCls + " uppercase disabled:cursor-not-allowed disabled:opacity-70"}
+                className={
+                  inputCls +
+                  " uppercase disabled:cursor-not-allowed disabled:opacity-70"
+                }
                 style={inputStyle}
               />
             </div>
@@ -2282,7 +2328,9 @@ export default function ProfSubmit() {
                 disabled
                 value={facultyNumber}
                 onChange={(e) => setFacultyNumber(e.target.value)}
-                className={inputCls + " disabled:cursor-not-allowed disabled:opacity-70"}
+                className={
+                  inputCls + " disabled:cursor-not-allowed disabled:opacity-70"
+                }
                 style={inputStyle}
               />
             </div>
@@ -2293,7 +2341,10 @@ export default function ProfSubmit() {
                 disabled
                 value={college}
                 onChange={(e) => setCollege(e.target.value)}
-                className={inputCls + " uppercase disabled:cursor-not-allowed disabled:opacity-70"}
+                className={
+                  inputCls +
+                  " uppercase disabled:cursor-not-allowed disabled:opacity-70"
+                }
                 style={inputStyle}
               />
             </div>
@@ -2423,14 +2474,23 @@ export default function ProfSubmit() {
           {courses.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[#a3d9bc] bg-[#fafbfa] p-8 text-center">
               <div className="w-12 h-12 mx-auto mb-3 rounded-2xl bg-[#eaf4ee] flex items-center justify-center text-[#009668]">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-6 h-6">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  className="w-6 h-6"
+                >
                   <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
                   <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
                 </svg>
               </div>
-              <h4 className="text-[14px] font-bold text-[#111c14]">No Teaching Load Courses Added</h4>
+              <h4 className="text-[14px] font-bold text-[#111c14]">
+                No Teaching Load Courses Added
+              </h4>
               <p className="text-[12.5px] text-[#718576] mt-1 max-w-md mx-auto">
-                Add an assigned course subject block below or auto-fill completed sessions from Google Meet.
+                Add an assigned course subject block below or auto-fill
+                completed sessions from Google Meet.
               </p>
               <div className="mt-4 flex items-center justify-center gap-2.5">
                 <button
@@ -2446,7 +2506,8 @@ export default function ProfSubmit() {
                   onClick={() => setIsAddCourseModalOpen(true)}
                   className="px-4 py-2 rounded-xl text-[12px] font-bold text-white transition-all shadow-sm"
                   style={{
-                    background: "linear-gradient(135deg, #009668 0%, #00b87a 100%)",
+                    background:
+                      "linear-gradient(135deg, #009668 0%, #00b87a 100%)",
                   }}
                 >
                   Add Course ({unaddedCourses.length} available)
@@ -2455,418 +2516,422 @@ export default function ProfSubmit() {
             </div>
           ) : (
             courses.map((course, idx) => (
-            <div
-              key={course.id}
-              className="bg-white rounded-2xl border p-6 transition-all"
-              style={{
-                borderColor: "#a3d9bc",
-                boxShadow: "0 2px 8px 0 rgba(0,30,15,0.06)",
-              }}
-            >
-              {/* Course Top Bar */}
-              <div className="flex items-center justify-between pb-4 border-b border-[#eef2ef] mb-5">
-                <div className="flex items-center gap-3">
-                  <span className="w-7 h-7 rounded-lg bg-[#009668] text-white text-[12px] font-black flex items-center justify-center">
-                    0{idx + 3}
-                  </span>
-                  <div>
-                    <h4 className="text-[14px] font-bold text-[#111c14] tracking-wide">
-                      COURSE {idx + 1} · {course.code}
-                    </h4>
-                    <p className="text-[11.5px] text-[#718576]">
-                      {course.units} Units · {course.rows.length} class section
-                      {course.rows.length === 1 ? "" : "s"}
-                    </p>
+              <div
+                key={course.id}
+                className="bg-white rounded-2xl border p-6 transition-all"
+                style={{
+                  borderColor: "#a3d9bc",
+                  boxShadow: "0 2px 8px 0 rgba(0,30,15,0.06)",
+                }}
+              >
+                {/* Course Top Bar */}
+                <div className="flex items-center justify-between pb-4 border-b border-[#eef2ef] mb-5">
+                  <div className="flex items-center gap-3">
+                    <span className="w-7 h-7 rounded-lg bg-[#009668] text-white text-[12px] font-black flex items-center justify-center">
+                      0{idx + 3}
+                    </span>
+                    <div>
+                      <h4 className="text-[14px] font-bold text-[#111c14] tracking-wide">
+                        COURSE {idx + 1} · {course.code}
+                      </h4>
+                      <p className="text-[11.5px] text-[#718576]">
+                        {course.units} Units · {course.rows.length} class
+                        section
+                        {course.rows.length === 1 ? "" : "s"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-[#f0faf5] px-2.5 py-1.5 text-[11px] font-bold text-[#009668]">
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        className="h-3.5 w-3.5"
+                      >
+                        <path d="M12 20h9" />
+                        <path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" />
+                      </svg>
+                      Editable
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => openClassRowModal(course.id)}
+                      className="px-3 py-1.5 rounded-lg text-[12px] font-bold border border-[#009668] text-[#009668] hover:bg-[#f0faf5] transition-colors flex items-center gap-1.5"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.4"
+                        className="w-3.5 h-3.5"
+                      >
+                        <line x1="12" y1="5" x2="12" y2="19" />
+                        <line x1="5" y1="12" x2="19" y2="12" />
+                      </svg>
+                      Add Class Row
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCourse(course.id)}
+                      className="p-1.5 rounded-lg border border-red-200 text-red-500 hover:bg-red-50 hover:border-red-300 transition-colors"
+                      title="Remove Course"
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        className="w-4 h-4"
+                      >
+                        <path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                    </button>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-lg bg-[#f0faf5] px-2.5 py-1.5 text-[11px] font-bold text-[#009668]">
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      className="h-3.5 w-3.5"
-                    >
-                      <path d="M12 20h9" />
-                      <path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" />
-                    </svg>
-                    Editable
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => openClassRowModal(course.id)}
-                    className="px-3 py-1.5 rounded-lg text-[12px] font-bold border border-[#009668] text-[#009668] hover:bg-[#f0faf5] transition-colors flex items-center gap-1.5"
+                {/* ── Table 1: Official Header & Schedule Grid (Photo Format) ── */}
+                <div className="overflow-x-auto">
+                  <table
+                    className="w-full border-collapse"
+                    style={{
+                      border: "1.5px solid #111c14",
+                      fontFamily: "'Inter', system-ui, sans-serif",
+                    }}
                   >
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.4"
-                      className="w-3.5 h-3.5"
-                    >
-                      <line x1="12" y1="5" x2="12" y2="19" />
-                      <line x1="5" y1="12" x2="19" y2="12" />
-                    </svg>
-                    Add Class Row
-                  </button>
+                    <tbody>
+                      {/* Top Row: COURSE [N] | [COURSE TITLE] */}
+                      <tr>
+                        <td
+                          style={{ border: "1.5px solid #111c14" }}
+                          className="w-40 sm:w-44 px-4 py-3.5 text-center font-black text-[13px] tracking-wider uppercase bg-[#fafbfa] text-[#111c14]"
+                        >
+                          COURSE {idx + 1}
+                        </td>
+                        <td
+                          colSpan={5}
+                          style={{ border: "1.5px solid #111c14" }}
+                          className="px-4 py-3.5 font-bold text-[13.5px] sm:text-[14px] tracking-wide uppercase bg-white text-[#111c14]"
+                        >
+                          {course.title}
+                        </td>
+                      </tr>
 
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteCourse(course.id)}
-                    className="p-1.5 rounded-lg border border-red-200 text-red-500 hover:bg-red-50 hover:border-red-300 transition-colors"
-                    title="Remove Course"
-                  >
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      className="w-4 h-4"
-                    >
-                      <path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
+                      {/* Column Headers Row */}
+                      <tr className="bg-[#fafbfa]">
+                        <th
+                          style={{ border: "1px solid #111c14" }}
+                          className="w-24 px-3 py-2.5 text-center text-[12px] font-bold text-[#111c14]"
+                        >
+                          Code
+                        </th>
+                        <th
+                          style={{ border: "1px solid #111c14" }}
+                          className="px-3 py-2.5 text-center text-[12px] font-bold text-[#111c14]"
+                        >
+                          Program, Year &amp; Section
+                        </th>
+                        <th
+                          style={{ border: "1px solid #111c14" }}
+                          className="w-20 px-3 py-2.5 text-center text-[12px] font-bold text-[#111c14]"
+                        >
+                          Units
+                        </th>
+                        <th
+                          style={{ border: "1px solid #111c14" }}
+                          className="w-32 px-3 py-2.5 text-center text-[12px] font-bold text-[#111c14]"
+                        >
+                          Days
+                        </th>
+                        <th
+                          style={{ border: "1px solid #111c14" }}
+                          className="px-3 py-2.5 text-center text-[12px] font-bold text-[#111c14]"
+                        >
+                          Time
+                        </th>
+                        <th
+                          style={{ border: "1px solid #111c14" }}
+                          className="w-32 px-3 py-2.5 text-center text-[12px] font-bold text-[#111c14]"
+                        >
+                          Campus
+                        </th>
+                      </tr>
 
-              {/* ── Table 1: Official Header & Schedule Grid (Photo Format) ── */}
-              <div className="overflow-x-auto">
-                <table
-                  className="w-full border-collapse"
-                  style={{
-                    border: "1.5px solid #111c14",
-                    fontFamily: "'Inter', system-ui, sans-serif",
-                  }}
-                >
-                  <tbody>
-                    {/* Top Row: COURSE [N] | [COURSE TITLE] */}
-                    <tr>
-                      <td
-                        style={{ border: "1.5px solid #111c14" }}
-                        className="w-40 sm:w-44 px-4 py-3.5 text-center font-black text-[13px] tracking-wider uppercase bg-[#fafbfa] text-[#111c14]"
-                      >
-                        COURSE {idx + 1}
-                      </td>
-                      <td
-                        colSpan={5}
-                        style={{ border: "1.5px solid #111c14" }}
-                        className="px-4 py-3.5 font-bold text-[13.5px] sm:text-[14px] tracking-wide uppercase bg-white text-[#111c14]"
-                      >
-                        {course.title}
-                      </td>
-                    </tr>
+                      {/* Data Rows */}
+                      {course.rows.length === 0 ? (
+                        <tr>
+                          <td
+                            colSpan={6}
+                            style={{ border: "1px solid #111c14" }}
+                            className="text-center py-6 text-[12.5px] text-gray-500 bg-[#fefefe]"
+                          >
+                            No class section schedule added yet. Click &quot;Add
+                            Class Row&quot; above to add one.
+                          </td>
+                        </tr>
+                      ) : (
+                        course.rows.map((row) => (
+                          <tr
+                            key={row.id}
+                            className="group hover:bg-[#fbfcfb] transition-colors"
+                          >
+                            <td
+                              style={{ border: "1px solid #111c14" }}
+                              className="px-3 py-3 text-center text-[12.5px] font-bold text-[#111c14]"
+                            >
+                              {row.code}
+                            </td>
+                            <td
+                              style={{ border: "1px solid #111c14" }}
+                              className="px-3 py-3 text-center text-[12.5px] font-semibold text-[#111c14]"
+                            >
+                              {row.section}
+                            </td>
+                            <td
+                              style={{ border: "1px solid #111c14" }}
+                              className="px-3 py-3 text-center text-[12.5px] font-semibold text-[#111c14]"
+                            >
+                              {row.units}
+                            </td>
+                            <td
+                              style={{ border: "1px solid #111c14" }}
+                              className="px-3 py-3 text-center text-[12.5px] font-bold text-[#111c14] tracking-wide"
+                            >
+                              {row.days}
+                            </td>
+                            <td
+                              style={{ border: "1px solid #111c14" }}
+                              className="px-3 py-3 text-center text-[12px] font-medium text-[#111c14]"
+                            >
+                              {row.time}
+                            </td>
+                            <td
+                              style={{ border: "1px solid #111c14" }}
+                              className="px-3 py-3 text-center text-[12.5px] font-bold uppercase text-[#111c14]"
+                            >
+                              <div className="flex items-center justify-center gap-1.5">
+                                <span>{row.campus}</span>
+                                <div className="ml-1 flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      openClassRowModal(course.id, row)
+                                    }
+                                    className="rounded p-0.5 text-[#009668] hover:bg-[#eaf4ee]"
+                                    title="Edit row"
+                                  >
+                                    <svg
+                                      viewBox="0 0 24 24"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      strokeWidth="2"
+                                      className="w-3.5 h-3.5"
+                                    >
+                                      <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
+                                      <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
+                                    </svg>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleDeleteRow(course.id, row.id)
+                                    }
+                                    className="rounded p-0.5 text-gray-400 hover:bg-red-50 hover:text-red-500"
+                                    title="Remove row"
+                                  >
+                                    <svg
+                                      viewBox="0 0 24 24"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      strokeWidth="2"
+                                      className="w-3.5 h-3.5"
+                                    >
+                                      <line x1="18" y1="6" x2="6" y2="18" />
+                                      <line x1="6" y1="6" x2="18" y2="18" />
+                                    </svg>
+                                  </button>
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        ))
+                      )}
 
-                    {/* Column Headers Row */}
-                    <tr className="bg-[#fafbfa]">
-                      <th
-                        style={{ border: "1px solid #111c14" }}
-                        className="w-24 px-3 py-2.5 text-center text-[12px] font-bold text-[#111c14]"
-                      >
-                        Code
-                      </th>
-                      <th
-                        style={{ border: "1px solid #111c14" }}
-                        className="px-3 py-2.5 text-center text-[12px] font-bold text-[#111c14]"
-                      >
-                        Program, Year &amp; Section
-                      </th>
-                      <th
-                        style={{ border: "1px solid #111c14" }}
-                        className="w-20 px-3 py-2.5 text-center text-[12px] font-bold text-[#111c14]"
-                      >
-                        Units
-                      </th>
-                      <th
-                        style={{ border: "1px solid #111c14" }}
-                        className="w-32 px-3 py-2.5 text-center text-[12px] font-bold text-[#111c14]"
-                      >
-                        Days
-                      </th>
-                      <th
-                        style={{ border: "1px solid #111c14" }}
-                        className="px-3 py-2.5 text-center text-[12px] font-bold text-[#111c14]"
-                      >
-                        Time
-                      </th>
-                      <th
-                        style={{ border: "1px solid #111c14" }}
-                        className="w-32 px-3 py-2.5 text-center text-[12px] font-bold text-[#111c14]"
-                      >
-                        Campus
-                      </th>
-                    </tr>
-
-                    {/* Data Rows */}
-                    {course.rows.length === 0 ? (
+                      {/* Classes held Row (Full width span) */}
                       <tr>
                         <td
                           colSpan={6}
-                          style={{ border: "1px solid #111c14" }}
-                          className="text-center py-6 text-[12.5px] text-gray-500 bg-[#fefefe]"
+                          style={{ border: "1.5px solid #111c14" }}
+                          className="px-4 py-3 bg-[#fafbfa]"
                         >
-                          No class section schedule added yet. Click &quot;Add
-                          Class Row&quot; above to add one.
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-[12.5px] text-[#111c14] whitespace-nowrap">
+                              Classes held:
+                            </span>
+                            <input
+                              type="date"
+                              value=""
+                              min={heldDateRange?.min}
+                              max={heldDateRange?.max}
+                              aria-label={`Add a class date for ${course.code}`}
+                              onChange={(e) => {
+                                const selectedDate = e.currentTarget.value;
+                                if (!selectedDate) return;
+                                if (
+                                  !heldDateRange ||
+                                  selectedDate < heldDateRange.min ||
+                                  selectedDate > heldDateRange.max
+                                ) {
+                                  setHeldDateErrors((current) => ({
+                                    ...current,
+                                    [course.id]: heldDateRange
+                                      ? `Only dates from ${heldDateRangeText} can be added for this period.`
+                                      : "The selected reporting period is invalid.",
+                                  }));
+                                  return;
+                                }
+
+                                setHeldDateErrors((current) => {
+                                  const next = { ...current };
+                                  delete next[course.id];
+                                  return next;
+                                });
+                                updateCourseField(
+                                  course.id,
+                                  "datesHeld",
+                                  [
+                                    ...new Set([
+                                      ...getHeldDates(course.datesHeld),
+                                      selectedDate,
+                                    ]),
+                                  ]
+                                    .sort()
+                                    .join(","),
+                                );
+                              }}
+                              className="h-11 rounded-xl border border-[#e8eeea] bg-[#fafbfa] px-3.5 text-[12.5px] font-semibold text-[#111c14] outline-none transition-colors focus:border-[#009668] focus:bg-white"
+                            />
+                            <span className="text-[11.5px] font-medium text-[#718576]">
+                              Select each date from the calendar
+                              {heldDateRange && (
+                                <span className="block">
+                                  Allowed: {heldDateRangeText}
+                                </span>
+                              )}
+                              {heldDateErrors[course.id] && (
+                                <span className="block text-red-600">
+                                  {heldDateErrors[course.id]}
+                                </span>
+                              )}
+                            </span>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {getHeldDates(course.datesHeld).map((date) => (
+                                <span
+                                  key={date}
+                                  className="inline-flex items-center gap-1 rounded-md border border-[#a3d9bc] bg-[#f0faf5] px-2 py-1 text-[11.5px] font-semibold text-[#007a55]"
+                                >
+                                  {formatHeldDate(date)}
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      updateCourseField(
+                                        course.id,
+                                        "datesHeld",
+                                        getHeldDates(course.datesHeld)
+                                          .filter(
+                                            (heldDate) => heldDate !== date,
+                                          )
+                                          .join(","),
+                                      )
+                                    }
+                                    className="rounded text-[#718576] hover:bg-white hover:text-red-500"
+                                    aria-label={`Remove ${formatHeldDate(date)}`}
+                                  >
+                                    ×
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+                          </div>
                         </td>
                       </tr>
-                    ) : (
-                      course.rows.map((row) => (
-                        <tr
-                          key={row.id}
-                          className="group hover:bg-[#fbfcfb] transition-colors"
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* ── Table 2: Topics Discussed & Task/Activity Description (Photo Format) ── */}
+                <div className="mt-4 overflow-x-auto">
+                  <table
+                    className="w-full border-collapse"
+                    style={{
+                      border: "1.5px solid #111c14",
+                      fontFamily: "'Inter', system-ui, sans-serif",
+                    }}
+                  >
+                    <tbody>
+                      <tr>
+                        <td
+                          style={{ border: "1px solid #111c14" }}
+                          className="w-48 sm:w-56 px-4 py-3 text-[12.5px] font-bold text-[#111c14] bg-[#fafbfa] align-top"
                         >
-                          <td
-                            style={{ border: "1px solid #111c14" }}
-                            className="px-3 py-3 text-center text-[12.5px] font-bold text-[#111c14]"
-                          >
-                            {row.code}
-                          </td>
-                          <td
-                            style={{ border: "1px solid #111c14" }}
-                            className="px-3 py-3 text-center text-[12.5px] font-semibold text-[#111c14]"
-                          >
-                            {row.section}
-                          </td>
-                          <td
-                            style={{ border: "1px solid #111c14" }}
-                            className="px-3 py-3 text-center text-[12.5px] font-semibold text-[#111c14]"
-                          >
-                            {row.units}
-                          </td>
-                          <td
-                            style={{ border: "1px solid #111c14" }}
-                            className="px-3 py-3 text-center text-[12.5px] font-bold text-[#111c14] tracking-wide"
-                          >
-                            {row.days}
-                          </td>
-                          <td
-                            style={{ border: "1px solid #111c14" }}
-                            className="px-3 py-3 text-center text-[12px] font-medium text-[#111c14]"
-                          >
-                            {row.time}
-                          </td>
-                          <td
-                            style={{ border: "1px solid #111c14" }}
-                            className="px-3 py-3 text-center text-[12.5px] font-bold uppercase text-[#111c14]"
-                          >
-                            <div className="flex items-center justify-center gap-1.5">
-                              <span>{row.campus}</span>
-                              <div className="ml-1 flex items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    openClassRowModal(course.id, row)
-                                  }
-                                  className="rounded p-0.5 text-[#009668] hover:bg-[#eaf4ee]"
-                                  title="Edit row"
-                                >
-                                  <svg
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                    className="w-3.5 h-3.5"
-                                  >
-                                    <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
-                                    <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
-                                  </svg>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleDeleteRow(course.id, row.id)
-                                  }
-                                  className="rounded p-0.5 text-gray-400 hover:bg-red-50 hover:text-red-500"
-                                  title="Remove row"
-                                >
-                                  <svg
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                    className="w-3.5 h-3.5"
-                                  >
-                                    <line x1="18" y1="6" x2="6" y2="18" />
-                                    <line x1="6" y1="6" x2="18" y2="18" />
-                                  </svg>
-                                </button>
-                              </div>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    )}
-
-                    {/* Classes held Row (Full width span) */}
-                    <tr>
-                      <td
-                        colSpan={6}
-                        style={{ border: "1.5px solid #111c14" }}
-                        className="px-4 py-3 bg-[#fafbfa]"
-                      >
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold text-[12.5px] text-[#111c14] whitespace-nowrap">
-                            Classes held:
-                          </span>
+                          Topics Discussed
+                        </td>
+                        <td
+                          style={{ border: "1px solid #111c14" }}
+                          className="px-4 py-2.5 text-[13px] text-[#111c14] bg-white"
+                        >
                           <input
-                            type="date"
-                            value=""
-                            min={heldDateRange?.min}
-                            max={heldDateRange?.max}
-                            aria-label={`Add a class date for ${course.code}`}
-                            onChange={(e) => {
-                              const selectedDate = e.currentTarget.value;
-                              if (!selectedDate) return;
-                              if (
-                                !heldDateRange ||
-                                selectedDate < heldDateRange.min ||
-                                selectedDate > heldDateRange.max
-                              ) {
-                                setHeldDateErrors((current) => ({
-                                  ...current,
-                                  [course.id]: heldDateRange
-                                    ? `Only dates from ${heldDateRangeText} can be added for this period.`
-                                    : "The selected reporting period is invalid.",
-                                }));
-                                return;
-                              }
-
-                              setHeldDateErrors((current) => {
-                                const next = { ...current };
-                                delete next[course.id];
-                                return next;
-                              });
+                            type="text"
+                            value={course.topics}
+                            placeholder="e.g. DESIGNING LOG IN MODAL"
+                            onChange={(e) =>
                               updateCourseField(
                                 course.id,
-                                "datesHeld",
-                                [
-                                  ...new Set([
-                                    ...getHeldDates(course.datesHeld),
-                                    selectedDate,
-                                  ]),
-                                ]
-                                  .sort()
-                                  .join(","),
-                              );
-                            }}
-                            className="h-11 rounded-xl border border-[#e8eeea] bg-[#fafbfa] px-3.5 text-[12.5px] font-semibold text-[#111c14] outline-none transition-colors focus:border-[#009668] focus:bg-white"
+                                "topics",
+                                e.target.value,
+                              )
+                            }
+                            className={`${inputCls} uppercase tracking-wide placeholder:normal-case placeholder:font-normal placeholder:text-gray-400`}
+                            style={inputStyle}
                           />
-                          <span className="text-[11.5px] font-medium text-[#718576]">
-                            Select each date from the calendar
-                            {heldDateRange && (
-                              <span className="block">
-                                Allowed: {heldDateRangeText}
-                              </span>
-                            )}
-                            {heldDateErrors[course.id] && (
-                              <span className="block text-red-600">
-                                {heldDateErrors[course.id]}
-                              </span>
-                            )}
-                          </span>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {getHeldDates(course.datesHeld).map((date) => (
-                              <span
-                                key={date}
-                                className="inline-flex items-center gap-1 rounded-md border border-[#a3d9bc] bg-[#f0faf5] px-2 py-1 text-[11.5px] font-semibold text-[#007a55]"
-                              >
-                                {formatHeldDate(date)}
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    updateCourseField(
-                                      course.id,
-                                      "datesHeld",
-                                      getHeldDates(course.datesHeld)
-                                        .filter((heldDate) => heldDate !== date)
-                                        .join(","),
-                                    )
-                                  }
-                                  className="rounded text-[#718576] hover:bg-white hover:text-red-500"
-                                  aria-label={`Remove ${formatHeldDate(date)}`}
-                                >
-                                  ×
-                                </button>
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td
+                          style={{ border: "1px solid #111c14" }}
+                          className="w-48 sm:w-56 px-4 py-3 text-[12.5px] font-bold text-[#111c14] bg-[#fafbfa] align-top"
+                        >
+                          Task/Activity Description
+                        </td>
+                        <td
+                          style={{ border: "1px solid #111c14" }}
+                          className="px-4 py-2.5 text-[13px] text-[#111c14] bg-white"
+                        >
+                          <input
+                            type="text"
+                            value={course.tasks}
+                            placeholder="e.g. Lecture and Discussion, Activity"
+                            onChange={(e) =>
+                              updateCourseField(
+                                course.id,
+                                "tasks",
+                                e.target.value,
+                              )
+                            }
+                            className={`${inputCls} placeholder:text-gray-400`}
+                            style={inputStyle}
+                          />
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
-
-              {/* ── Table 2: Topics Discussed & Task/Activity Description (Photo Format) ── */}
-              <div className="mt-4 overflow-x-auto">
-                <table
-                  className="w-full border-collapse"
-                  style={{
-                    border: "1.5px solid #111c14",
-                    fontFamily: "'Inter', system-ui, sans-serif",
-                  }}
-                >
-                  <tbody>
-                    <tr>
-                      <td
-                        style={{ border: "1px solid #111c14" }}
-                        className="w-48 sm:w-56 px-4 py-3 text-[12.5px] font-bold text-[#111c14] bg-[#fafbfa] align-top"
-                      >
-                        Topics Discussed
-                      </td>
-                      <td
-                        style={{ border: "1px solid #111c14" }}
-                        className="px-4 py-2.5 text-[13px] text-[#111c14] bg-white"
-                      >
-                        <input
-                          type="text"
-                          value={course.topics}
-                          placeholder="e.g. DESIGNING LOG IN MODAL"
-                          onChange={(e) =>
-                            updateCourseField(
-                              course.id,
-                              "topics",
-                              e.target.value,
-                            )
-                          }
-                          className={`${inputCls} uppercase tracking-wide placeholder:normal-case placeholder:font-normal placeholder:text-gray-400`}
-                          style={inputStyle}
-                        />
-                      </td>
-                    </tr>
-                    <tr>
-                      <td
-                        style={{ border: "1px solid #111c14" }}
-                        className="w-48 sm:w-56 px-4 py-3 text-[12.5px] font-bold text-[#111c14] bg-[#fafbfa] align-top"
-                      >
-                        Task/Activity Description
-                      </td>
-                      <td
-                        style={{ border: "1px solid #111c14" }}
-                        className="px-4 py-2.5 text-[13px] text-[#111c14] bg-white"
-                      >
-                        <input
-                          type="text"
-                          value={course.tasks}
-                          placeholder="e.g. Lecture and Discussion, Activity"
-                          onChange={(e) =>
-                            updateCourseField(
-                              course.id,
-                              "tasks",
-                              e.target.value,
-                            )
-                          }
-                          className={`${inputCls} placeholder:text-gray-400`}
-                          style={inputStyle}
-                        />
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )))}
+            ))
+          )}
 
           {/* Add Course Button */}
           <button
@@ -3379,6 +3444,20 @@ export default function ProfSubmit() {
             </div>
 
             <footer className="mt-5 flex justify-end gap-2 border-t border-[#f0f4f1] pt-4">
+              {(["docx", "pdf"] as const).map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  disabled={isExporting || courses.length === 0}
+                  onClick={() => handleExport(kind)}
+                  className="px-4 py-2.5 rounded-xl border text-[13px] font-semibold uppercase transition-all hover:bg-[#f7f9f8] disabled:opacity-50"
+                  style={{ borderColor: "#009668", color: "#009668" }}
+                >
+                  {isExporting ? "Exporting…" : `Export ${kind}`}
+                </button>
+              ))}
+            </footer>
+            <footer className="mt-5 flex justify-end gap-2 border-t border-[#f0f4f1] pt-4">
               <button
                 type="button"
                 onClick={closeClassRowModal}
@@ -3496,6 +3575,15 @@ export default function ProfSubmit() {
           </button>
         </div>
       </div>
+      {pdfBytes && (
+        <div style={{ position: "fixed", left: -99999, top: 0 }}>
+          <DocxViewer
+            bytes={pdfBytes}
+            containerRef={pdfRef}
+            onError={(e) => setSubmitError(e.message)}
+          />
+        </div>
+      )}
     </div>
   );
 }
