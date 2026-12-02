@@ -2051,6 +2051,11 @@ export default function ProfSubmit() {
       }
     }
   };
+
+  /* ── 6. Export (DOCX / PDF) — prompts where to save via native dialog ── */
+  const canExport =
+    courses.length > 0 && courses.every((c) => c.rows.length > 0);
+
   const handleExport = async (kind: "docx" | "pdf") => {
     setIsExporting(true);
     setSubmitError(null);
@@ -2068,7 +2073,7 @@ export default function ProfSubmit() {
       const base = safeFileName(`AR_${facultyName}_${exportPeriod}`);
 
       if (kind === "docx") {
-        exportDocx(out, base);
+        await exportDocx(out, base);
       } else {
         setPdfBytes(out);
         await new Promise((r) => setTimeout(r, 800)); // wait for DocxViewer to render
@@ -2082,6 +2087,7 @@ export default function ProfSubmit() {
       setIsExporting(false);
     }
   };
+
   const selectedPeriodSubmitted = !isRevision && submittedPeriods.has(period);
   const activeHeldDatePeriod = isRevision ? (revisionPeriod ?? period) : period;
   const heldDateRange = getPeriodDateRange(activeHeldDatePeriod);
@@ -3444,20 +3450,6 @@ export default function ProfSubmit() {
             </div>
 
             <footer className="mt-5 flex justify-end gap-2 border-t border-[#f0f4f1] pt-4">
-              {(["docx", "pdf"] as const).map((kind) => (
-                <button
-                  key={kind}
-                  type="button"
-                  disabled={isExporting || courses.length === 0}
-                  onClick={() => handleExport(kind)}
-                  className="px-4 py-2.5 rounded-xl border text-[13px] font-semibold uppercase transition-all hover:bg-[#f7f9f8] disabled:opacity-50"
-                  style={{ borderColor: "#009668", color: "#009668" }}
-                >
-                  {isExporting ? "Exporting…" : `Export ${kind}`}
-                </button>
-              ))}
-            </footer>
-            <footer className="mt-5 flex justify-end gap-2 border-t border-[#f0f4f1] pt-4">
               <button
                 type="button"
                 onClick={closeClassRowModal}
@@ -3505,6 +3497,24 @@ export default function ProfSubmit() {
         </div>
 
         <div className="flex items-center gap-3">
+          {(["docx", "pdf"] as const).map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              disabled={isExporting || !canExport}
+              title={
+                canExport
+                  ? undefined
+                  : "Add at least one class row to every course before exporting"
+              }
+              onClick={() => handleExport(kind)}
+              className="px-4 py-2.5 rounded-xl border text-[13px] font-semibold uppercase transition-all hover:bg-[#f7f9f8] active:scale-[0.98] disabled:opacity-50"
+              style={{ borderColor: "#009668", color: "#009668" }}
+            >
+              {isExporting ? "Exporting…" : `Export ${kind}`}
+            </button>
+          ))}
+
           <button
             type="button"
             onClick={() => navigate("/prof")}
@@ -3575,6 +3585,8 @@ export default function ProfSubmit() {
           </button>
         </div>
       </div>
+
+      {/* Off-screen render target used to capture the PDF export */}
       {pdfBytes && (
         <div style={{ position: "fixed", left: -99999, top: 0 }}>
           <DocxViewer
