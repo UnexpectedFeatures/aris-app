@@ -2,7 +2,7 @@ import axios, { type AxiosRequestConfig } from "axios";
 import { apiClient } from "./apiClient";
 
 // baseURL is already set on apiClient
-const BASE = "/reports/ar-formats";
+const BASE = "/reports/formats/ar";
 
 export type ArFormatFile = {
   id: string;

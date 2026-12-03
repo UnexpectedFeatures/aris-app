@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { PageTitle, dtrTable } from "@/components/ui";
 import Pager from "@/components/theme";
@@ -11,6 +11,18 @@ import {
 import { fetchBiometricsTransactions } from "@/services/biometricsService";
 import { useAuth } from "@/app/authContext";
 import { saveResource } from "@/services/dataSource";
+import DtrFormatHeader from "@/components/DtrFormatHeader";
+import DtrPreviewModal from "@/components/DtrPreviewModal";
+import DocxViewer from "@/components/DocxViewer";
+import { fetchMainDtrFormat } from "@/services/dtrFormatService";
+import {
+  buildDtrDocx,
+  exportDocx,
+  exportPdf,
+  safeFileName,
+  type DtrExportData,
+  type DtrExportRow,
+} from "@/services/dtrExportService";
 
 type DtrPeriod = "first-half" | "second-half";
 
@@ -22,6 +34,7 @@ type PunchRecord = {
 
 const FETCH_ALL_PAGE_SIZE = 2000;
 const FETCH_ALL_MAX_PAGES = 50;
+const DTR_COLLEGE = "COLLEGE OF LIBERAL ARTS AND SCIENCES";
 
 function currentMonth() {
   const now = new Date();
@@ -62,8 +75,7 @@ export function getDtrDateRange(monthValue: string, period: DtrPeriod) {
 
   const startDay = period === "first-half" ? 1 : 16;
   const endDay = period === "first-half" ? 15 : daysInMonth;
-  const periodLabel =
-    `${monthName} ${year} (${period === "first-half" ? "1–15" : "16–end"})`;
+  const periodLabel = `${monthName} ${year} (${period === "first-half" ? "1–15" : "16–end"})`;
 
   return {
     startDate: formatDate(startDay),
@@ -93,6 +105,12 @@ async function fetchAllPunches(
   return all;
 }
 
+// Shared by the submission payload and the preview/export document
+const punchToRow = (rec: PunchRecord): DtrExportRow => {
+  const { date, time } = formatPunch(rec.punch_time);
+  return [date, time, rec.punch_state_display ?? "—", rec.area_alias ?? "—"];
+};
+
 const fieldClass =
   "mt-1 h-10 rounded-xl border border-[#cad5cc] bg-white px-3 text-[13px] text-[#111c14] outline-none focus:border-[#009668]";
 
@@ -112,6 +130,14 @@ export default function DtrSubmitPage() {
   const [duplicateModalConfirmed, setDuplicateModalConfirmed] = useState(false);
   const [availableMonths, setAvailableMonths] = useState<string[]>([]);
   const [monthsLoading, setMonthsLoading] = useState(true);
+
+  // Preview / export state
+  const [previewData, setPreviewData] = useState<DtrExportData | null>(null);
+  const [isPreparing, setIsPreparing] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
+  const pdfRef = useRef<HTMLDivElement | null>(null);
+  const pdfRenderedRef = useRef<(() => void) | null>(null);
 
   const handleDuplicateModalClose = () => setShowDuplicateModal(false);
   const handleDuplicateModalConfirm = () => {
@@ -266,18 +292,10 @@ export default function DtrSubmitPage() {
       const now = new Date().toLocaleString();
       const facultyName = user?.name?.toUpperCase() ?? "Faculty";
       const facultyNumber = user?.employee_id ?? "—";
-      const college = "COLLEGE OF LIBERAL ARTS AND SCIENCES";
+      const college = DTR_COLLEGE;
 
       // Build DTR rows for the record payload (matches backend audit format)
-      const dtrRows = punches.map((rec) => {
-        const { date, time } = formatPunch(rec.punch_time);
-        return [
-          date,
-          time,
-          rec.punch_state_display ?? "—",
-          rec.area_alias ?? "—",
-        ];
-      });
+      const dtrRows = punches.map(punchToRow);
 
       const tables = [
         dtrTable(
@@ -409,12 +427,73 @@ export default function DtrSubmitPage() {
     }
   };
 
+  /* ── Preview & export (uploaded DTR format + punches appended as a new page) ── */
+  const canExport = loaded && !loading && !error && records.length > 0;
+
+  // Pulls every page of punches for the selected period, not just the displayed one
+  const buildExportData = async (): Promise<DtrExportData> => {
+    const { startDate, endDate, periodLabel } = getDtrDateRange(month, period);
+    const punches = await fetchAllPunches(startDate, endDate);
+    return {
+      period: periodLabel,
+      facultyName: user?.name?.toUpperCase() ?? "Faculty",
+      facultyNumber: user?.employee_id ?? "—",
+      college: DTR_COLLEGE,
+      rows: punches.map(punchToRow),
+    };
+  };
+
+  const handlePreview = async () => {
+    setIsPreparing(true);
+    setSubmitError(null);
+    try {
+      setPreviewData(await buildExportData());
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : "Unable to prepare preview.",
+      );
+    } finally {
+      setIsPreparing(false);
+    }
+  };
+
+  const handleExport = async (kind: "docx" | "pdf") => {
+    setIsExporting(true);
+    setSubmitError(null);
+    try {
+      const data = await buildExportData();
+      const { bytes } = await fetchMainDtrFormat();
+      const out = await buildDtrDocx(bytes, data);
+      const base = safeFileName(`DTR_${data.facultyName}_${data.period}`);
+
+      if (kind === "docx") {
+        await exportDocx(out, base);
+      } else {
+        // PDF is captured from the rendered pages, so wait for the viewer
+        await new Promise<void>((resolve) => {
+          pdfRenderedRef.current = resolve;
+          setPdfBytes(out);
+        });
+        if (!pdfRef.current) throw new Error("Preview not ready");
+        await exportPdf(pdfRef.current, base);
+      }
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : "Export failed");
+    } finally {
+      pdfRenderedRef.current = null;
+      setPdfBytes(null);
+      setIsExporting(false);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-[1180px] px-4 pb-32 sm:px-6">
       <PageTitle
         title="Submit DTR"
         subtitle="Review your biometric transactions for a semi-monthly period."
       />
+
+      <DtrFormatHeader />
 
       <form
         onSubmit={(e) => {
@@ -658,7 +737,28 @@ export default function DtrSubmitPage() {
             Review your records before submitting
           </span>
         </div>
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
+          <button
+            type="button"
+            disabled={!canExport || isPreparing || isExporting}
+            onClick={() => void handlePreview()}
+            className="rounded-xl border px-4 py-2.5 text-[13px] font-semibold transition-all hover:bg-[#f7f9f8] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+            style={{ borderColor: "#cad5cc", color: "#3d4a41" }}
+          >
+            {isPreparing ? "Preparing…" : "Preview"}
+          </button>
+          {(["docx", "pdf"] as const).map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              disabled={!canExport || isPreparing || isExporting}
+              onClick={() => void handleExport(kind)}
+              className="rounded-xl border px-4 py-2.5 text-[13px] font-semibold uppercase transition-all hover:bg-[#f7f9f8] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+              style={{ borderColor: "#009668", color: "#009668" }}
+            >
+              {isExporting ? "Exporting…" : `Export ${kind}`}
+            </button>
+          ))}
           <button
             type="button"
             onClick={() => navigate("/prof/submit")}
@@ -686,6 +786,30 @@ export default function DtrSubmitPage() {
           </button>
         </div>
       </footer>
+
+      {/* Preview: mounted only once the punch data is ready so the modal builds from it */}
+      {previewData && (
+        <DtrPreviewModal
+          open
+          onClose={() => setPreviewData(null)}
+          data={previewData}
+        />
+      )}
+
+      {/* Off-screen render target used to capture the PDF export */}
+      {pdfBytes && (
+        <div style={{ position: "fixed", left: -99999, top: 0 }}>
+          <DocxViewer
+            bytes={pdfBytes}
+            containerRef={pdfRef}
+            onRendered={() => pdfRenderedRef.current?.()}
+            onError={(e) => {
+              setSubmitError(e.message);
+              pdfRenderedRef.current?.();
+            }}
+          />
+        </div>
+      )}
     </div>
   );
 }
