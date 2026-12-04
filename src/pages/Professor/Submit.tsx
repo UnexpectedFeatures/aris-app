@@ -20,10 +20,14 @@ import ArFormatHeader from "@/components/ArFormatHeader";
 import DocxViewer from "@/components/DocxViewer";
 import { fetchMainArFormat } from "@/services/arFormatService";
 import {
-  buildArDocx,
+  buildArExport,
+  bytesToBase64,
   exportDocx,
   exportPdf,
+  resolveFieldValues,
   safeFileName,
+  scanTemplateFields,
+  type ArExportData,
 } from "@/services/arExportServices";
 
 const MANILA_TIME_ZONE = "Asia/Manila";
@@ -1156,6 +1160,7 @@ export default function ProfSubmit() {
   const [duplicatePeriod, setDuplicatePeriod] = useState<string | null>(null);
   const [modalAnimate, setModalAnimate] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+
   // Animate modal in when it opens
   useEffect(() => {
     if (showDuplicateModal) {
@@ -1850,8 +1855,12 @@ export default function ProfSubmit() {
     return alreadySubmitted;
   };
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    void requestFields("submit");
+  };
+
+  const runSubmit = async () => {
     setIsSubmitting(true);
     setSubmitError(null);
 
@@ -2018,9 +2027,38 @@ export default function ProfSubmit() {
 
     if (await stopIfAlreadySubmitted()) return;
 
+    // Build the filled AR document and attach it to the submission.
+    let payload: Record<string, unknown>;
+    try {
+      const { bytes, fields, values } = await buildArExport(
+        exportData,
+        fieldOverrides,
+      );
+      assertFieldsCurrent(fields);
+      payload = {
+        ...record,
+        record: {
+          ...record.record,
+          templateFields: values,
+          exportFile: {
+            name: `${safeFileName(`AR_${facultyName}_${submittedPeriod}`)}.docx`,
+            mimetype:
+              "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            content: bytesToBase64(bytes),
+          },
+        },
+      };
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : "Unable to build the AR document.",
+      );
+      setIsSubmitting(false);
+      return;
+    }
+
     try {
       // Submit directly to accomplishment_reports (and report_entries)
-      await saveResource("/professor/accomplishment-reports", record);
+      await saveResource("/professor/accomplishment-reports", payload);
       navigate("/prof/history");
     } catch (reason) {
       const errorDetails = getApiErrorDetails(reason);
@@ -2036,7 +2074,7 @@ export default function ProfSubmit() {
       }
 
       try {
-        await saveResource("/professor/submissions", record);
+        await saveResource("/professor/submissions", payload);
         navigate("/prof/history");
       } catch (fallbackReason) {
         const fallbackErrorDetails = getApiErrorDetails(fallbackReason);
@@ -2057,7 +2095,74 @@ export default function ProfSubmit() {
     }
   };
 
-  /* ── 6. Export (DOCX / PDF) — prompts where to save via native dialog ── */
+  const selectedPeriodSubmitted = !isRevision && submittedPeriods.has(period);
+  const activeHeldDatePeriod = isRevision ? (revisionPeriod ?? period) : period;
+  const heldDateRange = getPeriodDateRange(activeHeldDatePeriod);
+  const heldDateRangeText = heldDateRange
+    ? formatPeriodDateRange(heldDateRange)
+    : "";
+  /* ── 6. AR format fields + export (DOCX / PDF) ── */
+  const [templateFields, setTemplateFields] = useState<string[]>([]);
+  const [fieldOverrides, setFieldOverrides] = useState<Record<string, string>>(
+    {},
+  );
+  const [fieldsLoading, setFieldsLoading] = useState(false);
+
+  const exportData = useMemo<ArExportData>(
+    () => ({
+      period: revisionPeriod ?? period,
+      facultyName,
+      facultyNumber,
+      college,
+      notes,
+      courses,
+    }),
+    [
+      revisionPeriod,
+      period,
+      facultyName,
+      facultyNumber,
+      college,
+      notes,
+      courses,
+    ],
+  );
+
+  const fieldValues = useMemo(
+    () => resolveFieldValues(templateFields, fieldOverrides, exportData),
+    [templateFields, fieldOverrides, exportData],
+  );
+
+  const rescanTemplate = async (): Promise<string[]> => {
+    setFieldsLoading(true);
+    try {
+      const { bytes } = await fetchMainArFormat();
+      templateRef.current = bytes;
+      const fields = scanTemplateFields(bytes);
+      setTemplateFields(fields);
+      return fields;
+    } catch {
+      templateRef.current = null;
+      setTemplateFields([]);
+      return [];
+    } finally {
+      setFieldsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void rescanTemplate();
+  }, []);
+
+  // The format may have been re-uploaded since the form was built.
+  const assertFieldsCurrent = (fields: string[]) => {
+    if (fields.join("\n") === templateFields.join("\n")) return;
+    setTemplateFields(fields);
+    throw new Error(
+      "The AR format changed. Review the updated format fields, then try again.",
+    );
+  };
+
   const canExport =
     courses.length > 0 && courses.every((c) => c.rows.length > 0);
 
@@ -2065,17 +2170,12 @@ export default function ProfSubmit() {
     setIsExporting(true);
     setSubmitError(null);
     try {
-      const { bytes } = await fetchMainArFormat();
-      const exportPeriod = revisionPeriod ?? period;
-      const out = await buildArDocx(bytes, {
-        period: exportPeriod,
-        facultyName,
-        facultyNumber,
-        college,
-        notes,
-        courses,
-      });
-      const base = safeFileName(`AR_${facultyName}_${exportPeriod}`);
+      const { bytes: out, fields } = await buildArExport(
+        exportData,
+        fieldOverrides,
+      );
+      assertFieldsCurrent(fields);
+      const base = safeFileName(`AR_${facultyName}_${exportData.period}`);
 
       if (kind === "docx") {
         await exportDocx(out, base);
@@ -2093,7 +2193,7 @@ export default function ProfSubmit() {
     }
   };
 
-  /* ── 7. Live preview (template + the tables added above, same as export) ── */
+  /* ── 7. Live preview (same build as export) ── */
   useEffect(() => {
     if (!isPreviewOpen) return;
     let cancelled = false;
@@ -2101,18 +2201,12 @@ export default function ProfSubmit() {
 
     (async () => {
       try {
-        if (!templateRef.current) {
-          templateRef.current = (await fetchMainArFormat()).bytes;
-        }
-        const out = await buildArDocx(templateRef.current.slice(), {
-          period: revisionPeriod ?? period,
-          facultyName,
-          facultyNumber,
-          college,
-          notes,
-          courses,
-        });
-        if (!cancelled) setPreviewBytes(out);
+        const { bytes } = await buildArExport(
+          exportData,
+          fieldOverrides,
+          templateRef.current?.slice(),
+        );
+        if (!cancelled) setPreviewBytes(bytes);
       } catch (err) {
         if (cancelled) return;
         setSubmitError(
@@ -2127,29 +2221,38 @@ export default function ProfSubmit() {
     return () => {
       cancelled = true;
     };
-  }, [
-    isPreviewOpen,
-    courses,
-    notes,
-    period,
-    revisionPeriod,
-    facultyName,
-    facultyNumber,
-    college,
-  ]);
+  }, [isPreviewOpen, exportData, fieldOverrides]);
 
   const closePreview = () => {
     setIsPreviewOpen(false);
     setPreviewBytes(null);
   };
 
-  const selectedPeriodSubmitted = !isRevision && submittedPeriods.has(period);
-  const activeHeldDatePeriod = isRevision ? (revisionPeriod ?? period) : period;
-  const heldDateRange = getPeriodDateRange(activeHeldDatePeriod);
-  const heldDateRangeText = heldDateRange
-    ? formatPeriodDateRange(heldDateRange)
-    : "";
+  /* ── Fill-in dialog shown before preview / export / submit ── */
+  type FieldsAction = "preview" | "docx" | "pdf" | "submit";
+  const [fieldsAction, setFieldsAction] = useState<FieldsAction | null>(null);
 
+  const runAction = (action: FieldsAction) => {
+    if (action === "preview") setIsPreviewOpen(true);
+    else if (action === "submit") void runSubmit();
+    else void handleExport(action);
+  };
+
+  // Rescans the format, then asks for its fields. No {tags} → runs straight away.
+  const requestFields = async (action: FieldsAction) => {
+    const fields = await rescanTemplate();
+    if (fields.length === 0) {
+      runAction(action);
+      return;
+    }
+    setFieldsAction(action);
+  };
+
+  const confirmFields = () => {
+    const action = fieldsAction;
+    setFieldsAction(null);
+    if (action) runAction(action);
+  };
   return (
     <div className="pb-32 max-w-[1180px] mx-auto">
       <PageTitle
@@ -3096,7 +3199,6 @@ export default function ProfSubmit() {
               )}
             </div>
           </SectionCard>
-
           <SectionCard>
             <SectionHeader
               num="05"
@@ -3117,8 +3219,55 @@ export default function ProfSubmit() {
               onFocus={(e) => (e.target.style.borderColor = "#009668")}
               onBlur={(e) => (e.target.style.borderColor = "#e8eeea")}
             />
-          </SectionCard>
+          </SectionCard>{" "}
         </div>
+        {/* ── AR Format Fields (scanned from the uploaded template) ── */}
+        <SectionCard>
+          <SectionHeader
+            num="{ }"
+            title="AR Format Fields"
+            subtitle="Scanned from the {placeholders} in the uploaded AR format. Filled in on preview, export and submit."
+            actions={
+              <button
+                type="button"
+                onClick={() => void rescanTemplate()}
+                disabled={fieldsLoading}
+                className="px-3 py-1.5 rounded-lg text-[12px] font-bold border border-[#009668] text-[#009668] hover:bg-[#f0faf5] transition-colors disabled:opacity-50"
+              >
+                {fieldsLoading ? "Scanning…" : "Rescan format"}
+              </button>
+            }
+          />
+          {templateFields.length === 0 ? (
+            <p className="text-[12.5px] text-[#718576]">
+              {fieldsLoading
+                ? "Scanning AR format…"
+                : "No {placeholders} found in the AR format."}
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {templateFields.map((field) => (
+                <div key={field}>
+                  <FieldLabel>
+                    {field.replace(/([a-z])([A-Z])/g, "$1 $2")}
+                  </FieldLabel>
+                  <input
+                    type="text"
+                    value={fieldValues[field] ?? ""}
+                    onChange={(e) =>
+                      setFieldOverrides((prev) => ({
+                        ...prev,
+                        [field]: e.target.value,
+                      }))
+                    }
+                    className={inputCls}
+                    style={inputStyle}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </SectionCard>
       </form>
 
       {/* ── MODAL 1: Add Course from DB ("you can't add a course if you're not in it") ── */}
@@ -3554,8 +3703,8 @@ export default function ProfSubmit() {
         <div className="flex items-center gap-3">
           <button
             type="button"
-            disabled={isExporting}
-            onClick={() => setIsPreviewOpen(true)}
+            disabled={isExporting || fieldsLoading}
+            onClick={() => void requestFields("preview")}
             className="px-4 py-2.5 rounded-xl border text-[13px] font-semibold transition-all hover:bg-[#f7f9f8] active:scale-[0.98] disabled:opacity-50"
             style={{ borderColor: "#cad5cc", color: "#3d4a41" }}
           >
@@ -3571,7 +3720,7 @@ export default function ProfSubmit() {
                   ? undefined
                   : "Add at least one class row to every course before exporting"
               }
-              onClick={() => handleExport(kind)}
+              onClick={() => void requestFields(kind)}
               className="px-4 py-2.5 rounded-xl border text-[13px] font-semibold uppercase transition-all hover:bg-[#f7f9f8] active:scale-[0.98] disabled:opacity-50"
               style={{ borderColor: "#009668", color: "#009668" }}
             >
@@ -3649,7 +3798,93 @@ export default function ProfSubmit() {
           </button>
         </div>
       </div>
+      {fieldsAction && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setFieldsAction(null);
+          }}
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              confirmFields();
+            }}
+            onKeyDown={(e) => e.key === "Escape" && setFieldsAction(null)}
+            className="flex max-h-[90vh] w-full max-w-[560px] flex-col rounded-2xl border border-[#cad5cc] bg-white shadow-2xl"
+          >
+            <header className="border-b border-[#eef2ef] px-6 py-4">
+              <h3 className="text-[15px] font-bold text-[#111c14]">
+                Fill in AR Format Details
+              </h3>
+              <p className="text-[11.5px] text-[#718576]">
+                These fill the {"{placeholders}"} in the AR format before it is{" "}
+                {fieldsAction === "submit"
+                  ? "submitted"
+                  : fieldsAction === "preview"
+                    ? "previewed"
+                    : "exported"}
+                .
+              </p>
+            </header>
 
+            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+              {templateFields.map((field, i) => {
+                const value = fieldValues[field] ?? "";
+                return (
+                  <div key={field}>
+                    <FieldLabel>
+                      {field.replace(/([a-z])([A-Z])/g, "$1 $2")}
+                    </FieldLabel>
+                    <input
+                      type="text"
+                      autoFocus={i === 0}
+                      value={value}
+                      onChange={(e) =>
+                        setFieldOverrides((prev) => ({
+                          ...prev,
+                          [field]: e.target.value,
+                        }))
+                      }
+                      className={inputCls}
+                      style={{
+                        ...inputStyle,
+                        borderColor: value.trim() ? "#e8eeea" : "#fcd34d",
+                      }}
+                    />
+                    {!value.trim() && (
+                      <p className="mt-1 text-[11px] text-amber-700">
+                        Empty. This will print blank.
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <footer className="flex justify-end gap-2 border-t border-[#eef2ef] px-6 py-4">
+              <button
+                type="button"
+                onClick={() => setFieldsAction(null)}
+                className="px-4 py-2 rounded-xl text-[12px] font-semibold text-gray-600 hover:bg-gray-100"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded-xl px-5 py-2 text-[12px] font-bold text-white"
+                style={{ background: "#009668" }}
+              >
+                {fieldsAction === "submit"
+                  ? "Continue & Submit"
+                  : fieldsAction === "preview"
+                    ? "Continue to Preview"
+                    : `Continue & Export ${fieldsAction.toUpperCase()}`}
+              </button>
+            </footer>
+          </form>
+        </div>
+      )}
       {/* ── PREVIEW MODAL: template + appended AR tables ── */}
       {isPreviewOpen && (
         <div

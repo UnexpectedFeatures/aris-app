@@ -1,4 +1,8 @@
+/* eslint-disable preserve-caught-error */
 import JSZip from "jszip";
+import PizZip from "pizzip";
+import Docxtemplater from "docxtemplater";
+import { fetchMainArFormat } from "./arFormatService";
 
 export type ArExportRow = {
   code: string;
@@ -28,7 +32,67 @@ export type ArExportData = {
   courses: ArExportCourse[];
 };
 
-/* ───────────── WordprocessingML helpers ───────────── */
+/* ───────────── Template fields ({placeholders} in the AR format) ───────────── */
+
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** Field names (normalized) that prefill from data already on the page. */
+const PREFILL: [string[], (d: ArExportData) => string][] = [
+  [["period", "reportingperiod"], (d) => d.period],
+  [["name", "facultyname", "submittedby"], (d) => d.facultyName],
+  [
+    ["facultynumber", "facultyno", "facultyid", "employeeid"],
+    (d) => d.facultyNumber,
+  ],
+  [
+    [
+      "college",
+      "department",
+      "office",
+      "officedepartment",
+      "collegedepartment",
+      "school",
+    ],
+    (d) => d.college,
+  ],
+  [["notes", "remarks", "remarksnotes"], (d) => d.notes ?? ""],
+];
+
+const TEMPLATE_PARTS = /^word\/(document|header\d*|footer\d*)\.xml$/;
+
+/** Returns the unique simple {tags} in the template, in order of appearance. */
+export function scanTemplateFields(template: Uint8Array): string[] {
+  const zip = new PizZip(template);
+  const found = new Set<string>();
+  for (const name of Object.keys(zip.files)) {
+    if (!TEMPLATE_PARTS.test(name)) continue;
+    // Strip XML so tags split across runs are rejoined; keep paragraph breaks.
+    const text = (zip.file(name)?.asText() ?? "")
+      .replace(/<\/w:p>/g, "\n")
+      .replace(/<[^>]+>/g, "");
+    for (const m of text.matchAll(/\{([^{}\n]+)\}/g)) {
+      const tag = m[1].trim();
+      if (tag && !"#/^@&!".includes(tag[0])) found.add(tag);
+    }
+  }
+  return [...found];
+}
+
+/** User-typed overrides win; otherwise prefill from page data; otherwise "". */
+export function resolveFieldValues(
+  fields: string[],
+  overrides: Record<string, string>,
+  data: ArExportData,
+): Record<string, string> {
+  return Object.fromEntries(
+    fields.map((field) => {
+      const preset = PREFILL.find(([keys]) => keys.includes(norm(field)));
+      return [field, overrides[field] ?? preset?.[1](data) ?? ""];
+    }),
+  );
+}
+
+/* ───────────── WordprocessingML helpers (appended page) ───────────── */
 
 const MONTHS = [
   "Jan",
@@ -163,8 +227,6 @@ function readContentWidth(xml: string): number {
   return width > 3000 ? width : 9360;
 }
 
-/* ───────────── The appended page ───────────── */
-
 function buildArPage(data: ArExportData, width: number): string {
   const out: string[] = [];
 
@@ -286,21 +348,81 @@ function buildArPage(data: ArExportData, width: number): string {
   return out.join("");
 }
 
+/* ───────────── Build ───────────── */
+
+function templateErrorMessage(err: unknown) {
+  const errors = (
+    err as {
+      properties?: { errors?: { properties?: { explanation?: string } }[] };
+    }
+  )?.properties?.errors;
+  if (Array.isArray(errors) && errors.length) {
+    const details = errors
+      .map((e) => e.properties?.explanation)
+      .filter(Boolean)
+      .join("; ");
+    return `The AR format has invalid placeholders: ${details}`;
+  }
+  return err instanceof Error
+    ? err.message
+    : "The AR format is not a valid .docx file";
+}
+
+function trimTrailingEmptyParagraphs(head: string): string {
+  const TRAILING_PARA =
+    /<w:p(?:\s[^>]*)?>(?:(?!<w:p[\s>]|<\/w:p>)[\s\S])*<\/w:p>\s*$/;
+  const KEEP =
+    /<w:(?:drawing|pict|object|fldChar|fldSimple|sectPr)\b|<w:br\b[^>]*w:type="page"/;
+
+  for (let i = 0; i < 200; i++) {
+    const match = TRAILING_PARA.exec(head);
+    if (!match) break;
+    const para = match[0];
+    if (KEEP.test(para)) break;
+    const text = [...para.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)]
+      .map((m) => m[1])
+      .join("")
+      .trim();
+    if (text) break;
+    head = head.slice(0, match.index);
+  }
+  return head;
+}
 /**
- * Returns the template docx with the AR details appended as a NEW page
- * (page-break + generated content before the body-level <w:sectPr>).
- * The template's own content/tables are not touched.
+ * 1. Fills the template's {placeholders} with `fieldValues`.
+ * 2. Appends the course page before the body-level <w:sectPr>.
  */
-export async function buildArDocx(
+export function buildArDocx(
   template: Uint8Array,
   data: ArExportData,
-): Promise<Uint8Array> {
-  const zip = await JSZip.loadAsync(template);
-  const entry = zip.file("word/document.xml");
-  if (!entry) throw new Error("The AR format is not a valid .docx file");
+  fieldValues: Record<string, string>,
+): Uint8Array {
+  let doc: Docxtemplater;
+  try {
+    doc = new Docxtemplater(new PizZip(template), {
+      paragraphLoop: true,
+      linebreaks: true,
+      nullGetter: () => "",
+      // Exact tag text as key, so labels with spaces or "/" work.
+      parser: (tag: string) => ({
+        get: (scope: Record<string, string>) => scope[tag.trim()] ?? "",
+      }),
+    });
+    doc.render(fieldValues);
+  } catch (err) {
+    throw new Error(templateErrorMessage(err));
+  }
 
-  const xml = await entry.async("string");
-  const page = buildArPage(data, readContentWidth(xml));
+  const zip = doc.getZip();
+  const xml = zip.file("word/document.xml")?.asText();
+  if (!xml) throw new Error("The AR format is not a valid .docx file");
+  console.log(
+    "TEMPLATE TAIL:",
+    xml.slice(
+      Math.max(0, xml.lastIndexOf("<w:sectPr") - 6000),
+      xml.lastIndexOf("<w:sectPr") + 1500,
+    ),
+  );
 
   const bodyEnd = xml.lastIndexOf("</w:body>");
   if (bodyEnd === -1) throw new Error("The AR format has no document body");
@@ -308,9 +430,35 @@ export async function buildArDocx(
   let at = xml.lastIndexOf("<w:sectPr");
   // A sectPr nested inside a paragraph is not the body-level one.
   if (at === -1 || xml.slice(at, bodyEnd).includes("</w:p>")) at = bodyEnd;
+  const page = buildArPage(data, readContentWidth(xml));
+  const head = trimTrailingEmptyParagraphs(xml.slice(0, at));
+  zip.file("word/document.xml", head + page + xml.slice(at));
+  return zip.generate({ type: "uint8array", compression: "DEFLATE" });
+}
 
-  zip.file("word/document.xml", xml.slice(0, at) + page + xml.slice(at));
-  return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+/**
+ * Shared by preview, export and submit.
+ * Fetches the main AR format (unless `template` is given), scans it, resolves
+ * field values, and builds the final docx. Returns the scanned `fields` so
+ * callers can detect that the format changed since the form was built.
+ */
+export async function buildArExport(
+  data: ArExportData,
+  overrides: Record<string, string>,
+  template?: Uint8Array,
+) {
+  const src = template ?? (await fetchMainArFormat()).bytes;
+  const fields = scanTemplateFields(src);
+  const values = resolveFieldValues(fields, overrides, data);
+  return { bytes: buildArDocx(src, data, values), fields, values };
+}
+
+export function bytesToBase64(bytes: Uint8Array) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
 }
 
 /* ───────────── Save / export helpers ───────────── */
