@@ -523,10 +523,25 @@ function getPages(container: HTMLElement) {
 
 async function renderPage(page: HTMLElement) {
   const { default: html2canvas } = await import("html2canvas");
+  const rect = page.getBoundingClientRect();
+  const w = Math.ceil(rect.width);
+  const h = Math.ceil(rect.height);
   return html2canvas(page, {
     scale: 2,
     backgroundColor: "#ffffff",
     useCORS: true,
+    width: w,
+    height: h,
+    windowWidth: w,
+    windowHeight: h,
+    scrollX: 0,
+    scrollY: 0,
+    onclone: (_doc, el) => {
+      // Capture the bare page: no gap, shadow or scaling from the viewer.
+      el.style.margin = "0";
+      el.style.boxShadow = "none";
+      el.style.transform = "none";
+    },
   });
 }
 
@@ -534,6 +549,7 @@ async function renderPage(page: HTMLElement) {
 export async function exportPdf(container: HTMLElement, baseName: string) {
   const pages = getPages(container);
   const { jsPDF } = await import("jspdf");
+  await document.fonts.ready; // text metrics must be final before capture
   let pdf: InstanceType<typeof jsPDF> | null = null;
 
   for (const page of pages) {

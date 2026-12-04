@@ -3944,7 +3944,15 @@ export default function ProfSubmit() {
 
       {/* Off-screen render target used to capture the PDF export */}
       {pdfBytes && (
-        <div style={{ position: "fixed", left: -99999, top: 0 }}>
+        <div
+          style={{
+            position: "fixed",
+            left: 0,
+            top: 0,
+            zIndex: -1,
+            pointerEvents: "none",
+          }}
+        >
           <DocxViewer
             bytes={pdfBytes}
             containerRef={pdfRef}
