@@ -2162,10 +2162,6 @@ export default function ProfSubmit() {
       "The AR format changed. Review the updated format fields, then try again.",
     );
   };
-
-  const canExport =
-    courses.length > 0 && courses.every((c) => c.rows.length > 0);
-
   const handleExport = async (kind: "docx" | "pdf") => {
     setIsExporting(true);
     setSubmitError(null);
@@ -2221,8 +2217,64 @@ export default function ProfSubmit() {
     return () => {
       cancelled = true;
     };
-  }, [isPreviewOpen, exportData, fieldOverrides]);
+  }, [isPreviewOpen, exportData, fieldOverrides]); // Prints the preview pages through the browser's own renderer.
+  const printPreview = (fileName: string) => {
+    const src = previewRef.current;
+    const firstPage = src?.querySelector<HTMLElement>("section.docx");
+    if (!src || !firstPage) throw new Error("Preview not ready");
+    const { width, height } = firstPage.getBoundingClientRect();
 
+    const root = document.createElement("div");
+    root.className = "ar-print-root";
+    root.innerHTML = src.innerHTML;
+
+    const style = document.createElement("style");
+    style.textContent = `
+      @page { size: ${width}px ${height}px; margin: 0; }
+      @media screen { .ar-print-root { display: none; } }
+      @media print {
+        body > *:not(.ar-print-root) { display: none !important; }
+        .ar-print-root .docx-wrapper { background: none !important; padding: 0 !important; }
+        .ar-print-root section.docx { box-shadow: none !important; margin: 0 !important; break-after: page; }
+      }`;
+
+    const previousTitle = document.title;
+    const cleanup = () => {
+      root.remove();
+      style.remove();
+      document.title = previousTitle;
+      window.removeEventListener("afterprint", cleanup);
+    };
+    window.addEventListener("afterprint", cleanup);
+    document.title = fileName;
+    document.head.appendChild(style);
+    document.body.appendChild(root);
+    window.print();
+  };
+
+  const exportFromPreview = async (kind: "docx" | "pdf") => {
+    if (!previewBytes) return;
+    setSubmitError(null);
+    const base = safeFileName(`AR_${facultyName}_${exportData.period}`);
+
+    if (kind === "pdf") {
+      try {
+        printPreview(base);
+      } catch (err) {
+        setSubmitError(err instanceof Error ? err.message : "Export failed");
+      }
+      return;
+    }
+
+    setIsExporting(true);
+    try {
+      await exportDocx(previewBytes, base);
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : "Export failed");
+    } finally {
+      setIsExporting(false);
+    }
+  };
   const closePreview = () => {
     setIsPreviewOpen(false);
     setPreviewBytes(null);
@@ -3708,25 +3760,8 @@ export default function ProfSubmit() {
             className="px-4 py-2.5 rounded-xl border text-[13px] font-semibold transition-all hover:bg-[#f7f9f8] active:scale-[0.98] disabled:opacity-50"
             style={{ borderColor: "#cad5cc", color: "#3d4a41" }}
           >
-            Preview
+            Preview and Export
           </button>
-          {(["docx", "pdf"] as const).map((kind) => (
-            <button
-              key={kind}
-              type="button"
-              disabled={isExporting || !canExport}
-              title={
-                canExport
-                  ? undefined
-                  : "Add at least one class row to every course before exporting"
-              }
-              onClick={() => void requestFields(kind)}
-              className="px-4 py-2.5 rounded-xl border text-[13px] font-semibold uppercase transition-all hover:bg-[#f7f9f8] active:scale-[0.98] disabled:opacity-50"
-              style={{ borderColor: "#009668", color: "#009668" }}
-            >
-              {isExporting ? "Exporting…" : `Export ${kind}`}
-            </button>
-          ))}
 
           <button
             type="button"
@@ -3937,6 +3972,20 @@ export default function ProfSubmit() {
               >
                 Close
               </button>
+              {(["docx", "pdf"] as const).map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  disabled={isExporting || previewLoading || !previewBytes}
+                  onClick={() => void exportFromPreview(kind)}
+                  className="rounded-xl border px-4 py-2 text-[12px] font-bold uppercase disabled:opacity-50"
+                  style={{ borderColor: "#009668", color: "#009668" }}
+                >
+                  {isExporting
+                    ? "Exporting…"
+                    : `${kind === "pdf" ? "Print or" : ""} Export ${kind}`}
+                </button>
+              ))}
             </footer>
           </section>
         </div>
