@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { Camera, Loader2, RotateCw, X, ZoomIn, ZoomOut } from "lucide-react";
 import { GhostButton, PrimaryButton } from "@/components/ui";
 
 interface PhotoCropModalProps {
@@ -142,9 +143,11 @@ export default function PhotoCropModal({
     }
   };
 
+  const zoomPercent = Math.round(scale * 100);
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4 animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm animate-in fade-in duration-200"
       onClick={() => {
         if (!isUploading) onClose();
       }}
@@ -154,39 +157,48 @@ export default function PhotoCropModal({
         aria-modal="true"
         aria-label="Crop Profile Photo"
         onClick={(event) => event.stopPropagation()}
-        className="relative bg-white rounded-3xl w-full max-w-sm shadow-2xl p-5 flex flex-col text-left max-h-[92vh] overflow-hidden"
+        className="relative flex max-h-[92vh] w-full max-w-[400px] flex-col overflow-hidden rounded-3xl bg-white p-6 text-left shadow-2xl"
       >
-        {/* Loading Overlay */}
+        {/* loading overlay */}
         {isUploading && (
-          <div className="absolute inset-0 z-30 flex flex-col items-center justify-center rounded-3xl bg-white/95 backdrop-blur-sm p-6 text-center animate-in fade-in duration-150">
-            <div
-              className="w-11 h-11 rounded-full border-3 border-t-transparent animate-spin mb-3.5"
-              style={{
-                borderLeftColor: "#3a7d4e",
-                borderBottomColor: "#3a7d4e",
-                borderRightColor: "#3a7d4e",
-                borderTopColor: "transparent",
-              }}
-            />
-            <p className="text-[14px] font-bold text-[#111c14]">Uploading Photo...</p>
-            <p className="text-[11.5px] text-[#5a6b5e] mt-1 max-w-[220px]">
-              Saving to Supabase storage. Please wait.
+          <div className="absolute inset-0 z-30 flex flex-col items-center justify-center rounded-3xl bg-white/95 p-6 text-center backdrop-blur-sm animate-in fade-in duration-150">
+            <Loader2 className="mb-3.5 h-10 w-10 animate-spin text-[#3a7d4e]" />
+            <p className="text-[14px] font-bold text-[#111c14]">Uploading photo...</p>
+            <p className="mt-1 max-w-[220px] text-[12px] text-[#5a6b5e]">
+              Saving your new profile photo. Please wait.
             </p>
           </div>
         )}
 
-        <div className="mb-3">
-          <h2 className="text-[16px] font-bold tracking-tight text-[#111c14]">
-            Crop & Resize Photo
-          </h2>
-          <p className="text-[11.5px] text-[#8fa394]">
-            Drag to reposition. Use the slider to zoom in or out.
-          </p>
+        {/* header */}
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#eaf4ee] text-[#2f7043]">
+              <Camera className="h-[18px] w-[18px]" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-[16px] font-bold tracking-tight text-[#111c14]">
+                Crop &amp; resize photo
+              </h2>
+              <p className="text-[12px] text-[#8fa394]">
+                Drag to reposition, then zoom to fit.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            aria-label="Close"
+            disabled={isUploading}
+            onClick={onClose}
+            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl text-[#718076] transition-colors hover:bg-[#f4f6f5] hover:text-[#111c14] disabled:opacity-40"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
 
-        {/* Interactive Viewport */}
+        {/* interactive viewport */}
         <div
-          className="relative mx-auto overflow-hidden rounded-2xl bg-[#0f1912] select-none touch-none flex items-center justify-center cursor-grab active:cursor-grabbing border border-[#1f2e23]"
+          className="relative mx-auto mt-5 flex cursor-grab touch-none select-none items-center justify-center overflow-hidden rounded-2xl border border-[#1f2e23] bg-[#0d1a10] active:cursor-grabbing"
           style={{ width: CONTAINER_SIZE, height: CONTAINER_SIZE }}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
@@ -199,7 +211,7 @@ export default function PhotoCropModal({
               src={imageSrc}
               alt="Crop preview"
               draggable={false}
-              className="max-w-none pointer-events-none select-none transition-transform duration-75"
+              className="pointer-events-none max-w-none select-none transition-transform duration-75"
               style={{
                 transform: `translate(${offset.x}px, ${offset.y}px) rotate(${rotation}deg) scale(${scale})`,
                 maxHeight: CONTAINER_SIZE,
@@ -208,31 +220,24 @@ export default function PhotoCropModal({
             />
           )}
 
-          {/* Vignette / Circular Crop Mask */}
+          {/* circular crop mask */}
           <div
-            className="absolute pointer-events-none rounded-full border-2 border-white/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.55)]"
-            style={{
-              width: CROP_SIZE,
-              height: CROP_SIZE,
-            }}
+            className="pointer-events-none absolute rounded-full border-2 border-white/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.55)]"
+            style={{ width: CROP_SIZE, height: CROP_SIZE }}
           />
         </div>
 
-        {/* Zoom Controls */}
-        <div className="mt-3.5 flex items-center gap-2.5 px-1">
+        {/* zoom controls */}
+        <div className="mt-4 flex items-center gap-2.5 px-1">
           <button
             type="button"
             onClick={() => setScale((s) => Math.max(0.5, Number((s - 0.1).toFixed(2))))}
             disabled={isUploading}
-            className="w-7 h-7 flex items-center justify-center rounded-lg border text-[#5a6b5e] hover:bg-[#f4f6f5] transition-colors disabled:opacity-40"
-            style={{ borderColor: "#e2e8e4" }}
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[#e2e8e4] text-[#5a6b5e] transition-colors hover:bg-[#f7f9f8] disabled:opacity-40"
             title="Zoom out"
+            aria-label="Zoom out"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5">
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              <line x1="8" y1="11" x2="14" y2="11" />
-            </svg>
+            <ZoomOut className="h-4 w-4" />
           </button>
           <input
             type="range"
@@ -243,56 +248,55 @@ export default function PhotoCropModal({
             onChange={(e) => setScale(Number(e.target.value))}
             disabled={isUploading}
             aria-label="Zoom level"
-            className="flex-1 accent-[#3a7d4e] h-1.5 bg-[#e2e8e4] rounded-lg cursor-pointer"
+            className="h-1.5 flex-1 cursor-pointer rounded-lg bg-[#e2e8e4] accent-[#3a7d4e]"
           />
           <button
             type="button"
             onClick={() => setScale((s) => Math.min(3, Number((s + 0.1).toFixed(2))))}
             disabled={isUploading}
-            className="w-7 h-7 flex items-center justify-center rounded-lg border text-[#5a6b5e] hover:bg-[#f4f6f5] transition-colors disabled:opacity-40"
-            style={{ borderColor: "#e2e8e4" }}
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[#e2e8e4] text-[#5a6b5e] transition-colors hover:bg-[#f7f9f8] disabled:opacity-40"
             title="Zoom in"
+            aria-label="Zoom in"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5">
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              <line x1="11" y1="8" x2="11" y2="14" />
-              <line x1="8" y1="11" x2="14" y2="11" />
-            </svg>
+            <ZoomIn className="h-4 w-4" />
           </button>
+          <span className="w-10 text-right text-[11.5px] font-medium tabular-nums text-[#8fa394]">
+            {zoomPercent}%
+          </span>
         </div>
 
-        {/* Rotate and Reset helpers */}
-        <div className="mt-2.5 flex items-center justify-center gap-2">
+        {/* rotate and reset */}
+        <div className="mt-3 flex items-center justify-center gap-2">
           <button
             type="button"
             onClick={handleRotate}
             disabled={isUploading}
-            className="flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-[#5a6b5e] hover:text-[#111c14] rounded-lg border border-[#e2e8e4] hover:bg-[#f7f9f8] transition-colors disabled:opacity-40"
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#e2e8e4] px-3 py-1.5 text-[12px] font-medium text-[#5a6b5e] transition-colors hover:bg-[#f7f9f8] hover:text-[#111c14] disabled:opacity-40"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-3 h-3">
-              <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
-            </svg>
+            <RotateCw className="h-3.5 w-3.5" />
             Rotate 90°
           </button>
           <button
             type="button"
             onClick={handleReset}
             disabled={isUploading}
-            className="px-2.5 py-1 text-[11px] font-medium text-[#5a6b5e] hover:text-[#111c14] rounded-lg border border-[#e2e8e4] hover:bg-[#f7f9f8] transition-colors disabled:opacity-40"
+            className="cursor-pointer rounded-lg border border-[#e2e8e4] px-3 py-1.5 text-[12px] font-medium text-[#5a6b5e] transition-colors hover:bg-[#f7f9f8] hover:text-[#111c14] disabled:opacity-40"
           >
             Reset
           </button>
         </div>
 
         {uploadError && (
-          <p className="mt-2.5 text-[11.5px] text-[#c0392b] bg-red-50 p-2 rounded-xl text-center">
+          <p
+            role="alert"
+            className="mt-3 rounded-2xl border border-[#f2caca] bg-[#fbecec] px-3.5 py-2.5 text-center text-[12.5px] text-[#c0392b]"
+          >
             {uploadError}
           </p>
         )}
 
-        {/* Footer Actions */}
-        <div className="mt-4 flex items-center justify-end gap-2 border-t border-[#eef1ef] pt-3">
+        {/* footer actions */}
+        <div className="mt-5 flex items-center justify-end gap-2 border-t border-[#eef1ef] pt-4">
           <GhostButton
             onClick={() => {
               if (!isUploading) onClose();
@@ -300,12 +304,9 @@ export default function PhotoCropModal({
           >
             Cancel
           </GhostButton>
-          <PrimaryButton onClick={handleSave}>
-            Save Photo
-          </PrimaryButton>
+          <PrimaryButton onClick={handleSave}>Save Photo</PrimaryButton>
         </div>
       </div>
     </div>
   );
 }
-

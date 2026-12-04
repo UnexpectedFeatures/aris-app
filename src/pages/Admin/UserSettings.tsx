@@ -1,5 +1,6 @@
-import { useRef, useState, useMemo } from "react";
-import { BRAND } from "@/config/navigation";
+import { useEffect, useRef, useState, useMemo } from "react";
+import { Camera, CheckCircle2, KeyRound, Pencil, ShieldCheck } from "lucide-react";
+import { BRAND, BRAND_DARK } from "@/config/navigation";
 import { useAuth } from "@/app/authContext";
 import { useResource } from "@/hooks/useResource";
 import { saveResource } from "@/services/dataSource";
@@ -8,14 +9,13 @@ import PhotoCropModal from "@/components/PhotoCropModal";
 import ProfileDetailsModal, {
   ProfileModalData,
 } from "@/components/ProfileDetailsModal";
-import {
-  Card,
-  PageTitle,
-  PrimaryButton,
-  GhostButton,
-  Toggle,
-  Badge,
-} from "@/components/ui";
+import { Card, Toggle, Badge } from "@/components/ui";
+
+/* Design tokens (all from the existing ARIS palette) */
+const INK = "#111c14";
+const MUTED = "#8fa394";
+const SOFT = "#5a6b5e";
+const BRAND_LIGHT = "#4a9d62";
 
 function Row({
   title,
@@ -28,18 +28,48 @@ function Row({
 }) {
   return (
     <div
-      className="flex items-center justify-between py-3 border-t first:border-t-0"
+      className="flex min-h-[56px] flex-1 items-center justify-between gap-4 border-t first:border-t-0"
       style={{ borderColor: "#f2f4f2" }}
     >
-      <div className="pr-6">
-        <p className="text-[13.5px] font-medium" style={{ color: "#111c14" }}>
+      <div className="min-w-0 pr-2">
+        <p className="text-[13.5px] font-medium" style={{ color: INK }}>
           {title}
         </p>
-        <p className="text-[12.5px] mt-0.5" style={{ color: "#8fa394" }}>
+        <p className="mt-0.5 text-[12.5px]" style={{ color: MUTED }}>
           {desc}
         </p>
       </div>
       {children}
+    </div>
+  );
+}
+
+function Field({
+  label,
+  value,
+  empty,
+}: {
+  label: string;
+  value: string;
+  empty?: boolean;
+}) {
+  return (
+    <div className="min-w-0">
+      <p className="mb-1 text-[11.5px] font-medium" style={{ color: "#536258" }}>
+        {label}
+      </p>
+      <p
+        title={value}
+        className="truncate rounded-xl border px-3 py-2.5 text-[13.5px]"
+        style={{
+          background: "#fafbfa",
+          borderColor: "#eef1ef",
+          color: empty ? MUTED : INK,
+          fontWeight: empty ? 400 : 500,
+        }}
+      >
+        {value}
+      </p>
     </div>
   );
 }
@@ -149,11 +179,27 @@ export default function UserSettings() {
   const photoInput = useRef<HTMLInputElement>(null);
   const [selectedPhotoFile, setSelectedPhotoFile] = useState<File | null>(null);
   const [showCropModal, setShowCropModal] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [prefsError, setPrefsError] = useState<string | null>(null);
 
-  const setPref = (k: keyof typeof prefs) => {
+  // Success banner fades out on its own
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  const setPref = async (k: keyof typeof prefs) => {
+    const previous = prefs;
     const updated = { ...prefs, [k]: !prefs[k] };
     setPrefs(updated);
-    void saveResource("/users/me/preferences", updated, "PATCH");
+    setPrefsError(null);
+    try {
+      await saveResource("/users/me/preferences", updated, "PATCH");
+    } catch {
+      setPrefs(previous);
+      setPrefsError("Couldn't save that change. Please try again.");
+    }
   };
 
   const departmentOptions = useMemo(() => {
@@ -264,6 +310,12 @@ export default function UserSettings() {
     }
 
     setEditModalOpen(false);
+    setProfileMessage(null);
+    setNotice(
+      updatedData.password?.trim()
+        ? "Profile and password updated."
+        : "Profile updated.",
+    );
     void reloadProfile();
   };
 
@@ -277,6 +329,8 @@ export default function UserSettings() {
         "POST",
       );
       setProfile({ ...profile, avatar_url: response.avatar_url });
+      setProfileMessage(null);
+      setNotice("Profile photo updated.");
       try {
         for (const key of ["aris-desktop-user", "aris-user"]) {
           const raw = sessionStorage.getItem(key) || localStorage.getItem(key);
@@ -308,29 +362,29 @@ export default function UserSettings() {
         year: "numeric",
       })
     : "Aug 2021";
+  const isGoogle = profile.provider === "google";
+
+  const missingItems = [
+    ...(profile.phone ? [] : ["phone number"]),
+    ...(profile.address ? [] : ["address"]),
+    ...(profile.avatar_url ? [] : ["profile photo"]),
+  ];
+  const completenessLabel =
+    missingItems.length === 0
+      ? "Profile complete"
+      : missingItems.length === 1
+        ? `Add your ${missingItems[0]}`
+        : `Complete your profile · ${missingItems.length} left`;
+  const handleCompleteness = () => {
+    if (missingItems.length === 1 && missingItems[0] === "profile photo") {
+      photoInput.current?.click();
+    } else if (missingItems.length > 0) {
+      setEditModalOpen(true);
+    }
+  };
 
   return (
-    <div className="pb-4">
-      <PageTitle
-        title="User Settings"
-        subtitle="Manage your profile and preferences."
-        action={
-          <PrimaryButton onClick={() => setEditModalOpen(true)}>
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              className="w-4 h-4 mr-1"
-            >
-              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-            </svg>
-            Edit Information
-          </PrimaryButton>
-        }
-      />
-
+    <div className="flex flex-col gap-4 pb-2 lg:h-full lg:min-h-[600px] lg:pb-0">
       <PhotoCropModal
         isOpen={showCropModal}
         onClose={() => {
@@ -361,241 +415,368 @@ export default function UserSettings() {
         onSave={handleSaveProfile}
       />
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
-        {/* Profile summary card */}
-        <Card className="flex flex-col items-center text-center overflow-hidden">
-          {profile.avatar_url ? (
-            <img
-              src={
-                profile.avatar_url.startsWith("http")
-                  ? profile.avatar_url
-                  : `${getBaseUrl()}${profile.avatar_url}`
-              }
-              alt="Profile"
-              className="w-20 h-20 rounded-full object-cover"
-            />
-          ) : (
-            <div
-              className="w-20 h-20 rounded-full flex items-center justify-center text-white text-[26px] font-semibold"
-              style={{ background: BRAND }}
-            >
-              {(fullName || user?.name || "AD").slice(0, 2).toUpperCase()}
-            </div>
-          )}
-          <p
-            className="text-[16px] font-semibold mt-3"
-            style={{ color: "#111c14" }}
-          >
-            {fullName || user?.name || defaultPosition}
-          </p>
-          <p className="text-[13px]" style={{ color: "#8fa394" }}>
-            {profile.email}
-          </p>
-          <div className="mt-2">
-            <Badge tone="green" dot>
-              {profile.position || defaultPosition}
-            </Badge>
-          </div>
-          <div className="mt-4">
-            <GhostButton onClick={() => photoInput.current?.click()}>
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                className="w-4 h-4"
+      {/* profile hero */}
+      <section
+        className="relative flex-shrink-0 overflow-hidden rounded-3xl p-5 sm:p-6"
+        style={{
+          backgroundColor: BRAND_DARK,
+          backgroundImage: [
+            "radial-gradient(circle at 90% 0%, rgba(58,125,78,0.40), transparent 46%)",
+            "radial-gradient(circle at 0% 120%, rgba(58,125,78,0.20), transparent 42%)",
+          ].join(", "),
+        }}
+      >
+        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-5">
+            <div className="relative flex-shrink-0">
+              {profile.avatar_url ? (
+                <img
+                  src={
+                    profile.avatar_url.startsWith("http")
+                      ? profile.avatar_url
+                      : `${getBaseUrl()}${profile.avatar_url}`
+                  }
+                  alt="Profile"
+                  className="h-20 w-20 rounded-full object-cover ring-2 ring-white/20"
+                />
+              ) : (
+                <div
+                  className="flex h-20 w-20 items-center justify-center rounded-full text-[26px] font-semibold text-white ring-2 ring-white/20"
+                  style={{ background: BRAND }}
+                >
+                  {(fullName || user?.name || "AD").slice(0, 2).toUpperCase()}
+                </div>
+              )}
+              <button
+                type="button"
+                aria-label="Change photo"
+                title="Change photo"
+                onClick={() => photoInput.current?.click()}
+                className="absolute -bottom-1 -right-1 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-white shadow-md transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/30"
+                style={{ color: "#2f7043" }}
               >
-                <path d="M4 16l4.5-4.5a2 2 0 013 0L16 15M14 13l1.5-1.5a2 2 0 013 0L21 14M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z" />
-              </svg>
-              Change photo
-            </GhostButton>
-            <input
-              ref={photoInput}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              className="hidden"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (file) {
-                  setSelectedPhotoFile(file);
-                  setShowCropModal(true);
-                }
-                event.target.value = "";
-              }}
-            />
+                <Camera className="h-4 w-4" />
+              </button>
+              <input
+                ref={photoInput}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) {
+                    setSelectedPhotoFile(file);
+                    setShowCropModal(true);
+                  }
+                  event.target.value = "";
+                }}
+              />
+            </div>
+
+            <div className="min-w-0">
+              <p
+                className="text-[11px] font-semibold uppercase tracking-[0.2em]"
+                style={{ color: BRAND_LIGHT }}
+              >
+                User settings
+              </p>
+              <h2 className="mt-1 truncate text-[24px] font-bold leading-tight tracking-tight text-white">
+                {fullName || user?.name || defaultPosition}
+              </h2>
+              <p className="truncate text-[13.5px]" style={{ color: "#9fbba8" }}>
+                {profile.email}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {[
+                  profile.position || defaultPosition,
+                  profile.department || defaultDepartment,
+                  ...(isGoogle ? ["Google connected"] : []),
+                ].map((chip, i) => (
+                  <span
+                    key={`${chip}-${i}`}
+                    className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-medium"
+                    style={{
+                      background: "rgba(255,255,255,0.06)",
+                      border: "1px solid rgba(255,255,255,0.09)",
+                      color: "#bcd5c4",
+                    }}
+                  >
+                    {i === 0 && (
+                      <span
+                        className="h-1.5 w-1.5 rounded-full"
+                        style={{ background: BRAND_LIGHT }}
+                      />
+                    )}
+                    {chip}
+                  </span>
+                ))}
+                {missingItems.length === 0 ? (
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-medium"
+                    style={{
+                      background: "rgba(58,125,78,0.30)",
+                      border: "1px solid rgba(143,212,168,0.30)",
+                      color: "#bff0cf",
+                    }}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    {completenessLabel}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleCompleteness}
+                    title={`Missing: ${missingItems.join(", ")}`}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-medium transition-colors hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+                    style={{
+                      background: "rgba(217,154,43,0.18)",
+                      border: "1px solid rgba(217,154,43,0.35)",
+                      color: "#f3cf8a",
+                    }}
+                  >
+                    <span
+                      className="h-1.5 w-1.5 rounded-full"
+                      style={{ background: "#d99a2b" }}
+                    />
+                    {completenessLabel}
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => setEditModalOpen(true)}
+            className="inline-flex h-10 flex-shrink-0 cursor-pointer items-center gap-2 self-start rounded-xl px-4 text-[13px] font-semibold text-white transition-all hover:brightness-110 active:scale-[0.99] sm:self-center"
+            style={{
+              background: BRAND,
+              boxShadow: "0 8px 20px rgba(58,125,78,0.30)",
+            }}
+          >
+            <Pencil className="h-4 w-4" />
+            Edit information
+          </button>
+        </div>
+      </section>
+
+      {notice && (
+        <p
+          role="status"
+          className="flex flex-shrink-0 items-center gap-2 rounded-2xl border px-3.5 py-2.5 text-[13px]"
+          style={{
+            background: "#eaf4ee",
+            borderColor: "#d7ebdd",
+            color: "#2f7043",
+          }}
+        >
+          <CheckCircle2 className="h-4 w-4 flex-shrink-0" />
+          {notice}
+        </p>
+      )}
+
+      {profileMessage && (
+        <p
+          role="status"
+          className="flex-shrink-0 rounded-2xl border px-3.5 py-2.5 text-[13px]"
+          style={{
+            background: "#fbecec",
+            borderColor: "#f2caca",
+            color: "#c0392b",
+          }}
+        >
+          {profileMessage}
+        </p>
+      )}
+
+      {/* details and security notifs */}
+      <div className="grid flex-1 grid-cols-1 gap-4 lg:min-h-0 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
+        {/* Profile information */}
+        <Card className="flex flex-col lg:min-h-0">
+          <div>
+            <p className="text-[15px] font-semibold" style={{ color: INK }}>
+              Profile information
+            </p>
+            <p className="mt-0.5 text-[12px]" style={{ color: MUTED }}>
+              Your primary account and departmental information.
+            </p>
+          </div>
+
+          <div className="mt-4 space-y-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Field
+                label="First name"
+                value={profile.firstname || "Not set"}
+                empty={!profile.firstname}
+              />
+              <Field
+                label="Middle name"
+                value={profile.middlename || "Not provided"}
+                empty={!profile.middlename}
+              />
+              <Field
+                label="Last name"
+                value={profile.lastname || "Not set"}
+                empty={!profile.lastname}
+              />
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Email address" value={profile.email} />
+              <Field
+                label="Department"
+                value={profile.department || "Unassigned"}
+                empty={!profile.department}
+              />
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field
+                label="Phone number"
+                value={profile.phone || "Not provided"}
+                empty={!profile.phone}
+              />
+              <Field
+                label="Address"
+                value={profile.address || "Not provided"}
+                empty={!profile.address}
+              />
+            </div>
+          </div>
+
           <div
-            className="w-full mt-auto pt-5 border-t space-y-2.5 text-left"
+            className="mt-auto border-t pt-4"
             style={{ borderColor: "#eef1ef" }}
           >
-            {[
-              ["Member since", memberDateStr],
-              ["Account status", "Active"],
-              ["Department", profile.department || defaultDepartment],
-              ["Phone", profile.phone || "Not provided"],
-              ["Address", profile.address || "Not provided"],
-            ].map(([l, v]) => (
-              <div key={l} className="flex justify-between text-[13px] gap-2">
-                <span className="shrink-0" style={{ color: "#8fa394" }}>
-                  {l}
-                </span>
-                <span
-                  className="font-medium truncate text-right"
-                  style={{ color: "#111c14" }}
+            <p
+              className="mb-3 text-[11px] font-semibold uppercase tracking-[0.16em]"
+              style={{ color: "#b6c3ba" }}
+            >
+              Account
+            </p>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <div>
+                <p className="text-[11.5px]" style={{ color: MUTED }}>
+                  {roleOrRankLabel}
+                </p>
+                <p
+                  className="mt-0.5 truncate text-[13.5px] font-semibold"
+                  style={{ color: INK }}
                 >
-                  {v}
-                </span>
+                  {profile.position || defaultPosition}
+                </p>
               </div>
-            ))}
+              <div>
+                <p className="text-[11.5px]" style={{ color: MUTED }}>
+                  Member since
+                </p>
+                <p
+                  className="mt-0.5 text-[13.5px] font-semibold"
+                  style={{ color: INK }}
+                >
+                  {memberDateStr}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11.5px]" style={{ color: MUTED }}>
+                  Sign-in method
+                </p>
+                <p
+                  className="mt-0.5 text-[13.5px] font-semibold"
+                  style={{ color: INK }}
+                >
+                  {isGoogle ? "Google" : "Password"}
+                </p>
+              </div>
+              <div>
+                <p className="text-[11.5px]" style={{ color: MUTED }}>
+                  Status
+                </p>
+                <div className="mt-0.5">
+                  <Badge tone="green" dot>
+                    Active
+                  </Badge>
+                </div>
+              </div>
+            </div>
           </div>
         </Card>
 
-        {/* Right column */}
-        <div className="flex flex-col gap-4 min-h-0">
+        {/* right column */}
+        <div className="flex min-w-0 flex-col gap-4 lg:min-h-0">
           <Card>
-            <div className="mb-4">
-              <p
-                className="text-[15px] font-semibold"
-                style={{ color: "#111c14" }}
+            <div className="flex items-start gap-3">
+              <span
+                className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl"
+                style={{ background: "#eaf4ee", color: "#2f7043" }}
               >
-                Profile Information
-              </p>
-              <p className="text-[12px] text-[#8fa394]">
-                Your primary account and departmental information.
-              </p>
-            </div>
-            {profileMessage && (
-              <p
-                role="status"
-                className="mb-3 text-[12px]"
-                style={{ color: "#c0392b" }}
-              >
-                {profileMessage}
-              </p>
-            )}
-            <div className="space-y-3.5">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div>
-                  <p className="text-[11.5px] font-medium text-[#536258] mb-1">
-                    First Name
-                  </p>
-                  <p className="text-[13.5px] font-medium text-[#111c14] bg-[#fbfcfb] border border-[#e2e8e4] rounded-xl px-3 py-2.5 truncate">
-                    {profile.firstname || "Not set"}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[11.5px] font-medium text-[#536258] mb-1">
-                    Middle Name
-                  </p>
-                  <p className="text-[13.5px] text-[#334237] bg-[#fbfcfb] border border-[#e2e8e4] rounded-xl px-3 py-2.5 truncate">
-                    {profile.middlename || "Not provided"}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[11.5px] font-medium text-[#536258] mb-1">
-                    Last Name
-                  </p>
-                  <p className="text-[13.5px] font-medium text-[#111c14] bg-[#fbfcfb] border border-[#e2e8e4] rounded-xl px-3 py-2.5 truncate">
-                    {profile.lastname || "Not set"}
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <p className="text-[11.5px] font-medium text-[#536258] mb-1">
-                    Email Address
-                  </p>
-                  <p className="text-[13.5px] text-[#334237] bg-[#fbfcfb] border border-[#e2e8e4] rounded-xl px-3 py-2.5 truncate">
-                    {profile.email}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[11.5px] font-medium text-[#536258] mb-1">
-                    Department
-                  </p>
-                  <p className="text-[13.5px] text-[#334237] bg-[#fbfcfb] border border-[#e2e8e4] rounded-xl px-3 py-2.5 truncate">
-                    {profile.department || "Unassigned"}
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div>
-                  <p className="text-[11.5px] font-medium text-[#536258] mb-1">
-                    Phone Number
-                  </p>
-                  <p className="text-[13.5px] text-[#334237] bg-[#fbfcfb] border border-[#e2e8e4] rounded-xl px-3 py-2.5 truncate">
-                    {profile.phone || "Not provided"}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[11.5px] font-medium text-[#536258] mb-1">
-                    Address
-                  </p>
-                  <p className="text-[13.5px] text-[#334237] bg-[#fbfcfb] border border-[#e2e8e4] rounded-xl px-3 py-2.5 truncate">
-                    {profile.address || "Not provided"}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </Card>
-
-          <Card>
-            <div className="flex items-center justify-between mb-2">
-              <div>
-                <p
-                  className="text-[15px] font-semibold"
-                  style={{ color: "#111c14" }}
-                >
-                  Password &amp; Security
-                </p>
-                <p className="text-[12px] text-[#8fa394]">
-                  Manage authentication credentials and password requirements.
-                </p>
-              </div>
-            </div>
-            <div
-              className="flex items-center justify-between py-2 border-t"
-              style={{ borderColor: "#f2f4f2" }}
-            >
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                <span className="text-[13px] text-[#3d4a41]">
-                  Password protection is enabled
-                </span>
-              </div>
-              <span className="text-[12px] text-[#8fa394]">
-                8–15 characters, capital, number &amp; symbol
+                <ShieldCheck className="h-5 w-5" />
               </span>
+              <div className="min-w-0">
+                <p className="text-[15px] font-semibold" style={{ color: INK }}>
+                  Password &amp; security
+                </p>
+                <p className="mt-0.5 text-[12px]" style={{ color: MUTED }}>
+                  Password protection is enabled.
+                </p>
+              </div>
             </div>
+            <p
+              className="mt-3 rounded-xl px-3 py-2.5 text-[12.5px] leading-relaxed"
+              style={{ background: "#f4f6f5", color: SOFT }}
+            >
+              Passwords use 8–15 characters with a capital letter, a number
+              and a symbol.
+            </p>
+            <button
+              type="button"
+              onClick={() => setEditModalOpen(true)}
+              className="mt-3 inline-flex h-9 cursor-pointer items-center gap-2 rounded-xl border bg-white px-3.5 text-[13px] font-medium transition-colors hover:bg-[#f7f9f8]"
+              style={{ borderColor: "#e2e8e4", color: "#3d4a41" }}
+            >
+              <KeyRound className="h-4 w-4" />
+              Change password
+            </button>
           </Card>
 
-          <Card className="flex-1 min-h-0">
-            <p
-              className="text-[15px] font-semibold mb-1"
-              style={{ color: "#111c14" }}
-            >
+          <Card className="flex flex-1 flex-col lg:min-h-0">
+            <p className="text-[15px] font-semibold" style={{ color: INK }}>
               Notifications
             </p>
-            <Row title="Desktop notifications" desc="Show alerts in the app.">
-              <Toggle on={prefs.desktop} onChange={() => setPref("desktop")} />
-            </Row>
-            <Row
-              title="Weekly digest"
-              desc="A Monday summary of campus activity."
-            >
-              <Toggle on={prefs.weekly} onChange={() => setPref("weekly")} />
-            </Row>
-            <Row
-              title="Mentions only"
-              desc="Only notify when directly mentioned."
-            >
-              <Toggle
-                on={prefs.mentions}
-                onChange={() => setPref("mentions")}
-              />
-            </Row>
+            <div className="mt-2 flex flex-1 flex-col">
+              <Row title="Desktop notifications" desc="Show alerts in the app.">
+                <Toggle
+                  on={prefs.desktop}
+                  onChange={() => void setPref("desktop")}
+                />
+              </Row>
+              <Row
+                title="Weekly digest"
+                desc="A Monday summary of campus activity."
+              >
+                <Toggle on={prefs.weekly} onChange={() => void setPref("weekly")} />
+              </Row>
+              <Row
+                title="Mentions only"
+                desc="Only notify when directly mentioned."
+              >
+                <Toggle
+                  on={prefs.mentions}
+                  onChange={() => void setPref("mentions")}
+                />
+              </Row>
+            </div>
+            {prefsError && (
+              <p
+                role="alert"
+                className="mt-3 rounded-xl border px-3 py-2 text-[12.5px]"
+                style={{
+                  background: "#fbecec",
+                  borderColor: "#f2caca",
+                  color: "#c0392b",
+                }}
+              >
+                {prefsError}
+              </p>
+            )}
           </Card>
         </div>
       </div>
