@@ -20,6 +20,11 @@ import {
 import type { UserAccount } from "@/data/demoAccounts";
 import { GhostButton, Modal, PrimaryButton } from "@/components/ui";
 
+/* sidebar tokens */
+const SIDEBAR_LABEL = "#5f8c6c";
+const SIDEBAR_MUTED = "#6f8f78";
+const SIDEBAR_ICON_ACTIVE = "#8fd4a8";
+
 const isPathOrDescendant = (pathname: string, path: string) =>
   pathname === path || pathname.startsWith(`${path}/`);
 
@@ -68,6 +73,11 @@ export default function ProfRoot({
       : profSettingsNav;
   const homePath = isAdmin ? "/admin" : isStaff ? "/staff" : "/prof";
 
+  const hour = new Date().getHours();
+  const greeting =
+    hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const firstName = user.name.split(" ")[0];
+
   const confirmSignOut = () => {
     setShowSignOutConfirm(false);
     onSignOut();
@@ -87,13 +97,20 @@ export default function ProfRoot({
         onClick={() => navigate(item.path)}
         aria-expanded={hasSubmenu ? submenuOpen : undefined}
         aria-controls={hasSubmenu ? "submit-navigation-submenu" : undefined}
-        className="group w-full flex items-center gap-3 px-3 py-2 rounded-xl text-left transition-all duration-150 text-[13px] font-medium mb-0.5"
-        style={{
-          background: active ? "#f0f7f2" : "transparent",
-          color: active ? BRAND : "#5a6b5e",
-        }}
+        className={`group mb-0.5 flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[13px] font-medium transition-all duration-150 ${
+          active
+            ? "bg-[#3a7d4e]/30 text-white"
+            : "text-[#9fbba8] hover:bg-white/[0.06] hover:text-white"
+        }`}
       >
-        <span style={{ opacity: active ? 1 : 0.65 }}>{item.icon}</span>
+        <span
+          style={{
+            opacity: active ? 1 : 0.8,
+            color: active ? SIDEBAR_ICON_ACTIVE : undefined,
+          }}
+        >
+          {item.icon}
+        </span>
         <span className="flex-1">{item.label}</span>
         {hasSubmenu ? (
           <svg
@@ -115,7 +132,7 @@ export default function ProfRoot({
               fill="none"
               stroke="currentColor"
               strokeWidth="2"
-              className="w-3.5 h-3.5"
+              className="h-3.5 w-3.5"
             >
               <path d="M9 18l6-6-6-6" />
             </svg>
@@ -125,6 +142,17 @@ export default function ProfRoot({
     );
   };
 
+  const sectionLabel = (text: string, first = false) => (
+    <p
+      className={`px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-widest ${
+        first ? "pt-2" : "pt-4"
+      }`}
+      style={{ color: SIDEBAR_LABEL }}
+    >
+      {text}
+    </p>
+  );
+
   return (
     <div
       className="flex h-svh w-full overflow-hidden px-2 py-2 gap-2 lg:h-screen lg:w-screen lg:px-4 lg:pb-4 lg:pt-6 lg:gap-4"
@@ -133,26 +161,31 @@ export default function ProfRoot({
         background: "#eef1ef",
       }}
     >
-      {/* Sidebar */}
+      {/* sidebar */}
       <aside
-        className="hidden lg:flex lg:flex-col lg:w-56 lg:h-full lg:flex-shrink-0 select-none rounded-3xl bg-white"
-        style={{ boxShadow: "0 1px 2px rgba(16,32,20,0.05)" }}
+        className="hidden select-none overflow-hidden rounded-3xl lg:flex lg:h-full lg:w-60 lg:flex-shrink-0 lg:flex-col"
+        style={{
+          backgroundColor: BRAND_DARK,
+          backgroundImage:
+            "radial-gradient(circle at 0% 0%, rgba(58,125,78,0.30), transparent 52%), radial-gradient(circle at 100% 100%, rgba(58,125,78,0.12), transparent 45%)",
+          boxShadow: "0 1px 2px rgba(16,32,20,0.10)",
+        }}
       >
-        <div className="flex items-center gap-3 px-4 pt-5 pb-4">
+        <div className="flex items-center gap-3 px-4 pb-4 pt-5">
           <div
-            className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
-            style={{ background: "#f0f7f2" }}
+            className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl"
+            style={{
+              background: "rgba(255,255,255,0.06)",
+              border: "1px solid rgba(255,255,255,0.09)",
+            }}
           >
-            <img src={arisLogo} alt="ARIS" className="w-6 h-6 object-contain" />
+            <img src={arisLogo} alt="ARIS" className="h-6 w-6 object-contain" />
           </div>
-          <div className="flex-1 min-w-0">
-            <p
-              className="font-semibold text-[14px] leading-none tracking-tight"
-              style={{ color: "#111c14" }}
-            >
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-semibold leading-none tracking-wide text-white">
               ARIS
             </p>
-            <p className="text-[11px] mt-1" style={{ color: "#8fa394" }}>
+            <p className="mt-1 text-[11px]" style={{ color: SIDEBAR_MUTED }}>
               {isAdmin
                 ? "Administrator"
                 : isStaff
@@ -162,15 +195,10 @@ export default function ProfRoot({
           </div>
         </div>
 
-        <nav className="flex-1 px-3 overflow-y-auto">
+        <nav className="flex-1 overflow-y-auto px-3">
           {mainNav.length > 0 && (
             <>
-              <p
-                className="text-[10px] uppercase tracking-widest font-semibold px-3 pt-2 pb-1.5"
-                style={{ color: "#b6c3ba" }}
-              >
-                Main
-              </p>
+              {sectionLabel("Main", true)}
               {mainNav.map((item) => (
                 <div key={item.path}>
                   <NavButton item={item} />
@@ -200,12 +228,10 @@ export default function ProfRoot({
                                 isSubmitRoute(location.pathname) ? 0 : -1
                               }
                               className={`mb-0.5 w-full rounded-xl py-1.5 pl-11 pr-3 text-left text-[12px] transition-colors ${
-                                active ? "font-semibold" : "font-normal"
+                                active
+                                  ? "bg-white/10 font-semibold text-white"
+                                  : "font-normal text-[#7f9d88] hover:bg-white/[0.05] hover:text-white"
                               }`}
-                              style={{
-                                background: active ? "#f0f7f2" : "transparent",
-                                color: active ? BRAND : "#718076",
-                              }}
                             >
                               {child.label}
                             </button>
@@ -220,12 +246,7 @@ export default function ProfRoot({
           )}
           {authenticatorNav.length > 0 && (
             <>
-              <p
-                className="text-[10px] uppercase tracking-widest font-semibold px-3 pt-4 pb-1.5"
-                style={{ color: "#b6c3ba" }}
-              >
-                Security
-              </p>
+              {sectionLabel("Security")}
               {authenticatorNav.map((item) => (
                 <NavButton key={item.path} item={item} />
               ))}
@@ -233,12 +254,7 @@ export default function ProfRoot({
           )}
           {meetNav.length > 0 && (
             <>
-              <p
-                className="text-[10px] uppercase tracking-widest font-semibold px-3 pt-4 pb-1.5"
-                style={{ color: "#b6c3ba" }}
-              >
-                Meet
-              </p>
+              {sectionLabel("Meet")}
               {meetNav.map((item) => (
                 <NavButton key={item.path} item={item} />
               ))}
@@ -246,31 +262,24 @@ export default function ProfRoot({
           )}
           {helpNav.length > 0 && (
             <>
-              <p
-                className="text-[10px] uppercase tracking-widest font-semibold px-3 pt-4 pb-1.5"
-                style={{ color: "#b6c3ba" }}
-              >
-                Support
-              </p>
+              {sectionLabel("Support")}
               {helpNav.map((item) => (
                 <NavButton key={item.path} item={item} />
               ))}
             </>
           )}
-          <p
-            className="text-[10px] uppercase tracking-widest font-semibold px-3 pt-4 pb-1.5"
-            style={{ color: "#b6c3ba" }}
-          >
-            Settings
-          </p>
+          {sectionLabel("Settings")}
           {settingsNav.map((item) => (
             <NavButton key={item.path} item={item} />
           ))}{" "}
         </nav>
         <div className="p-3">
           <div
-            className="flex items-center gap-3 cursor-pointer p-2 rounded-2xl"
-            style={{ background: "#f4f6f5" }}
+            className="flex cursor-pointer items-center gap-3 rounded-2xl p-2 transition-colors hover:bg-white/10"
+            style={{
+              background: "rgba(255,255,255,0.06)",
+              border: "1px solid rgba(255,255,255,0.07)",
+            }}
             onClick={() =>
               navigate(
                 isAdmin
@@ -282,19 +291,19 @@ export default function ProfRoot({
             }
           >
             <div
-              className="w-9 h-9 rounded-full flex items-center justify-center text-white text-xs font-semibold flex-shrink-0"
+              className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white"
               style={{ background: BRAND }}
             >
               {user.name.slice(0, 2).toUpperCase()}
             </div>
-            <div className="flex-1 min-w-0">
-              <p
-                className="text-[12.5px] font-semibold truncate"
-                style={{ color: "#111c14" }}
-              >
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[12.5px] font-semibold text-white">
                 {user.name}
               </p>
-              <p className="text-[11px] truncate" style={{ color: "#8fa394" }}>
+              <p
+                className="truncate text-[11px]"
+                style={{ color: SIDEBAR_MUTED }}
+              >
                 {user.email}
               </p>
             </div>
@@ -302,7 +311,7 @@ export default function ProfRoot({
           <button
             type="button"
             onClick={() => setShowSignOutConfirm(true)}
-            className="mt-1 flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left text-[13px] font-medium text-[#5a6b5e] transition-colors hover:bg-[#f4f6f5] hover:text-[#c0392b]"
+            className="mt-1 flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left text-[13px] font-medium text-[#9fbba8] transition-colors hover:bg-white/[0.06] hover:text-[#f08a7e]"
           >
             <svg
               viewBox="0 0 24 24"
@@ -381,26 +390,34 @@ export default function ProfRoot({
           </button>
         </div>
         {location.pathname === homePath && !isAdmin && (
-          <header className="flex flex-col gap-2 flex-shrink-0 pb-2 pl-1 pr-1 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3">
-              <div
-                className="w-10 h-10 rounded-full flex items-center justify-center text-white text-[13px] font-semibold"
-                style={{ background: BRAND_DARK }}
+          <header className="flex flex-shrink-0 flex-col gap-3 pb-4 pl-1 pr-1 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h1
+                className="text-[26px] font-bold leading-tight tracking-tight"
+                style={{ color: "#111c14" }}
               >
-                {user.name.slice(0, 2).toUpperCase()}
-              </div>
-              <div>
-                <p
-                  className="text-[16px] font-semibold leading-none tracking-tight"
-                  style={{ color: "#111c14" }}
-                >
-                  {user.name}
-                </p>
-                <p className="text-[12.5px] mt-1" style={{ color: "#8fa394" }}>
-                  Welcome back to ARIS
-                </p>
-              </div>
+                {greeting}, {firstName}
+              </h1>
+              <p className="mt-1 text-[13.5px]" style={{ color: "#8fa394" }}>
+                {isStaff
+                  ? "Welcome back to ARIS."
+                  : "Here's where your AR / DTR submissions stand today."}
+              </p>
             </div>
+            {!isStaff && (
+              <PrimaryButton onClick={() => navigate("/prof/submit")}>
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  className="h-4 w-4"
+                >
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+                New Submission
+              </PrimaryButton>
+            )}
           </header>
         )}
 

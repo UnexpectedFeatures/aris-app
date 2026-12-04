@@ -1,15 +1,22 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
-import { AreaChart, Area, ResponsiveContainer, XAxis, Tooltip } from "recharts";
-import { BRAND, BRAND_DARK } from "@/config/navigation";
 import {
-  Card,
-  PageTitle,
-  PrimaryButton,
-  Badge,
-  StatCard,
-  StatGrid,
-} from "@/components/ui";
+  AreaChart,
+  Area,
+  ResponsiveContainer,
+  XAxis,
+  Tooltip,
+  CartesianGrid,
+} from "recharts";
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  FileText,
+} from "lucide-react";
+import { BRAND, BRAND_DARK } from "@/config/navigation";
+import { Card, Badge } from "@/components/ui";
 import { useResource } from "@/hooks/useResource";
 import type { AuditLog, AuditApiResponse } from "@/data/demoAuditLogs";
 
@@ -28,6 +35,60 @@ const statusTone = {
   Pending: "amber",
   Rejected: "red",
 } as const;
+
+/* Design tokens (all from the existing ARIS palette) */
+const INK = "#111c14";
+const MUTED = "#8fa394";
+const SOFT = "#5a6b5e";
+const AR_COLOR = "#3f8ecc";
+const BRAND_LIGHT = "#4a9d62";
+
+const tileTone = {
+  green: { bg: "#eaf4ee", fg: "#2f7043" },
+  amber: { bg: "#fbf1de", fg: "#996515" },
+  red: { bg: "#fbecec", fg: "#c0392b" },
+  blue: { bg: "#e7f1fa", fg: "#2b6ca3" },
+} as const;
+
+function StatTile({
+  label,
+  value,
+  icon,
+  tone,
+  badge,
+}: {
+  label: string;
+  value: string;
+  icon: ReactNode;
+  tone: keyof typeof tileTone;
+  badge?: string;
+}) {
+  const t = tileTone[tone];
+  return (
+    <Card className="flex flex-col justify-between gap-3 py-4">
+      <div className="flex items-start justify-between gap-2">
+        <span
+          className="flex h-9 w-9 items-center justify-center rounded-xl"
+          style={{ background: t.bg, color: t.fg }}
+        >
+          {icon}
+        </span>
+        {badge && <Badge tone={tone}>{badge}</Badge>}
+      </div>
+      <div>
+        <p className="text-[12.5px]" style={{ color: MUTED }}>
+          {label}
+        </p>
+        <p
+          className="mt-0.5 text-[28px] font-bold leading-none tracking-tight tabular-nums"
+          style={{ color: INK }}
+        >
+          {value}
+        </p>
+      </div>
+    </Card>
+  );
+}
 
 export default function ProfOverview() {
   const navigate = useNavigate();
@@ -58,7 +119,7 @@ export default function ProfOverview() {
 
   const recentSubmissions = useMemo(() => {
     if (logs.length > 0) {
-      return logs.slice(0, 4).map((l) => ({
+      return logs.slice(0, 6).map((l) => ({
         type: l.type,
         label: l.target || l.record?.period || "Current Cycle",
         time: l.time || l.record?.reviewedAt || "Recently",
@@ -78,146 +139,129 @@ export default function ProfOverview() {
     (l) => l.result === "Pending" || l.result === "Submitted",
   ).length;
 
-  return (
-    <div className="pb-2">
-      <PageTitle
-        title="Overview"
-        subtitle="Your AR / DTR submissions at a glance."
-        action={
-          <PrimaryButton onClick={() => navigate("/prof/submit")}>
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              className="w-4 h-4"
-            >
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            New Submission
-          </PrimaryButton>
+  /* ── Derived display values (read-only, computed from the data above) ── */
+  const rejectedCount = logs.filter((l) => {
+    const r = String(l.result);
+    return r === "Rejected" || r === "Disapproved";
+  }).length;
+  const otherCount = Math.max(
+    0,
+    totalCount - approvedCount - pendingCount - rejectedCount,
+  );
+  const arCount = logs.filter((l) => String(l.type) === "AR").length;
+  const dtrCount = logs.filter((l) => String(l.type) === "DTR").length;
+  const pct = (n: number) =>
+    totalCount > 0 ? Math.round((n / totalCount) * 100) : 0;
+
+  const trendTotal = activityTrend.reduce((sum, t) => sum + t.v, 0);
+  const trendPeak = activityTrend.reduce<{ m: string; v: number } | null>(
+    (best, t) => (!best || t.v > best.v ? t : best),
+    null,
+  );
+  const trendAvg = activityTrend.length ? trendTotal / activityTrend.length : 0;
+
+  const hero = loadingAudit
+    ? {
+        title: "Loading your overview…",
+        text: "Fetching your latest submissions.",
+        cta: "View history",
+        path: "/prof/history",
+      }
+    : rejectedCount > 0
+      ? {
+          title: `${rejectedCount} submission${rejectedCount > 1 ? "s" : ""} need${rejectedCount > 1 ? "" : "s"} your attention`,
+          text: "A reviewer returned a record for correction. Check the remarks, edit, and resubmit.",
+          cta: "Review in History",
+          path: "/prof/history",
         }
-      />
-
-      <StatGrid className="mb-4">
-        {[
-          [
-            "My Submissions",
-            loadingAudit ? "—" : String(totalCount),
-            "green",
-            totalCount > 0 ? `${totalCount} records` : "",
-          ],
-          [
-            "On-time Rate",
-            loadingAudit ? "—" : totalCount > 0 ? "100%" : "—",
-            "green",
-            "",
-          ],
-          [
-            "Approved",
-            loadingAudit ? "—" : String(approvedCount),
-            "green",
-            totalCount
-              ? `${Math.round((approvedCount / totalCount) * 100)}%`
-              : "",
-          ],
-          [
-            "Pending Review",
-            loadingAudit ? "—" : String(pendingCount),
-            "amber",
-            pendingCount > 0 ? "awaiting review" : "",
-          ],
-        ].map(([l, v, tone, d]) => (
-          <StatCard
-            key={l}
-            label={l}
-            value={v}
-            badge={
-              d ? (
-                <Badge tone={tone as "green" | "amber"}>{d}</Badge>
-              ) : undefined
+      : pendingCount > 0
+        ? {
+            title: `${pendingCount} submission${pendingCount > 1 ? "s are" : " is"} awaiting review`,
+            text: "Nothing else is needed from you right now. This page updates as reviewers respond.",
+            cta: "View history",
+            path: "/prof/history",
+          }
+        : totalCount > 0
+          ? {
+              title: "You're all caught up",
+              text: "Your submissions are in good standing. Start the next one when your cycle opens.",
+              cta: "View history",
+              path: "/prof/history",
             }
-          />
-        ))}
-      </StatGrid>
+          : {
+              title: "No submissions yet",
+              text: "Submit your first AR or DTR to start tracking approvals here.",
+              cta: "Start a submission",
+              path: "/prof/submit",
+            };
 
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <Card>
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <p
-                className="text-[15px] font-semibold"
-                style={{ color: "#111c14" }}
-              >
-                Submission activity
-              </p>
-              <p className="text-[12px] mt-0.5" style={{ color: "#8fa394" }}>
-                Records submitted over the last 6 months
-              </p>
-            </div>
-            {activityTrend.length > 0 && (
-              <Badge tone="green" dot>
-                On track
-              </Badge>
-            )}
-          </div>
-          <div className="h-44">
-            {activityTrend.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
-                  data={activityTrend}
-                  margin={{ top: 6, right: 4, left: 4, bottom: 0 }}
-                >
-                  <defs>
-                    <linearGradient id="pg" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor={BRAND} stopOpacity={0.28} />
-                      <stop offset="100%" stopColor={BRAND} stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <XAxis
-                    dataKey="m"
-                    tickLine={false}
-                    axisLine={false}
-                    tick={{ fontSize: 11, fill: "#8fa394" }}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      borderRadius: 12,
-                      border: "1px solid #eef1ef",
-                      fontSize: 12,
-                    }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="v"
-                    stroke={BRAND}
-                    strokeWidth={2.5}
-                    fill="url(#pg)"
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="h-full flex items-center justify-center text-[12px] text-[#8fa394]">
-                {loadingAudit || loadingDashboard
-                  ? "Loading activity..."
-                  : "No submission activity yet."}
-              </div>
-            )}
-          </div>
-        </Card>
+  const statusRows = [
+    { label: "Approved", count: approvedCount, color: BRAND },
+    { label: "Pending", count: pendingCount, color: "#d99a2b" },
+    { label: "Rejected", count: rejectedCount, color: "#c0392b" },
+  ];
 
-        <div className="space-y-4">
-          <Card style={{ background: BRAND_DARK }}>
+  return (
+    <div className="flex min-h-full flex-col gap-4 xl:h-full xl:min-h-[620px]">
+      {/* status hero */}
+      <section
+        className="relative flex-shrink-0 overflow-hidden rounded-3xl p-5 sm:p-6"
+        style={{
+          backgroundColor: BRAND_DARK,
+          backgroundImage: [
+            "radial-gradient(circle at 88% 0%, rgba(58,125,78,0.40), transparent 46%)",
+            "radial-gradient(circle at 0% 115%, rgba(58,125,78,0.20), transparent 42%)",
+          ].join(", "),
+        }}
+      >
+        <div className="relative grid items-center gap-6 xl:grid-cols-[minmax(0,1fr)_auto]">
+          <div>
             <p
-              className="text-[11px] uppercase tracking-widest font-semibold"
-              style={{ color: "#5f8c6c" }}
+              className="text-[11px] font-semibold uppercase tracking-[0.2em]"
+              style={{ color: BRAND_LIGHT }}
+            >
+              Submission status
+            </p>
+            <h2 className="mt-2 text-[24px] font-bold leading-tight tracking-tight text-white">
+              {hero.title}
+            </h2>
+            <p
+              className="mt-1.5 max-w-[540px] text-[14px] leading-relaxed"
+              style={{ color: "#9fbba8" }}
+            >
+              {hero.text}
+            </p>
+            <div className="mt-4 flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => navigate(hero.path)}
+                className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl px-4 text-[13px] font-semibold text-white transition-all hover:brightness-110 active:scale-[0.99]"
+                style={{
+                  background: BRAND,
+                  boxShadow: "0 8px 20px rgba(58,125,78,0.30)",
+                }}
+              >
+                {hero.cta}
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* next deadline */}
+          <div
+            className="min-w-0 rounded-2xl p-4"
+            style={{
+              background: "rgba(255,255,255,0.05)",
+              border: "1px solid rgba(255,255,255,0.09)",
+            }}
+          >
+            <p
+              className="text-[11px] font-semibold uppercase tracking-[0.18em]"
+              style={{ color: BRAND_LIGHT }}
             >
               Next deadline
             </p>
-            <p
-              className="text-[22px] font-bold tracking-tight mt-1.5"
-              style={{ color: "#fff" }}
-            >
+            <p className="mt-2 text-[22px] font-bold tracking-tight text-white">
               {date.toLocaleDateString("en-US", { weekday: "long" })} ·{" "}
               {date.toLocaleTimeString("en-US", {
                 hour: "numeric",
@@ -225,60 +269,342 @@ export default function ProfOverview() {
                 hour12: true,
               })}
             </p>
-            <p className="text-[12.5px] mt-1" style={{ color: "#7aaa86" }}>
+            <p className="mt-1 text-[12.5px]" style={{ color: "#7aaa86" }}>
               {date.toLocaleDateString("en-US", { month: "long" }) + " "}
-              {/* Cycle 1  */}— AR & DTR
+              {/* cycle 1  */}— AR &amp; DTR
             </p>
-          </Card>
-          <Card>
-            <p
-              className="text-[13px] font-semibold mb-3"
-              style={{ color: "#111c14" }}
-            >
-              Recent submissions
-            </p>
-            {recentSubmissions.length === 0 ? (
-              <p className="text-[12px] text-center py-6 text-[#8fa394]">
-                {loadingAudit
-                  ? "Loading recent submissions..."
-                  : "No recent submissions found."}
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {recentSubmissions.map((r, i) => (
-                  <div key={i} className="flex items-center gap-3">
-                    <span
-                      className="text-[11px] font-semibold w-8"
-                      style={{ color: r.type === "DTR" ? BRAND : "#3f8ecc" }}
+          </div>
+        </div>
+      </section>
+
+      {/* statistics */}
+      <div className="grid flex-shrink-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatTile
+          label="My Submissions"
+          value={loadingAudit ? "—" : String(totalCount)}
+          icon={<FileText className="h-5 w-5" />}
+          tone="blue"
+          badge={totalCount > 0 ? `${totalCount} records` : undefined}
+        />
+        <StatTile
+          label="Approved"
+          value={loadingAudit ? "—" : String(approvedCount)}
+          icon={<CheckCircle2 className="h-5 w-5" />}
+          tone="green"
+          badge={totalCount ? `${pct(approvedCount)}%` : undefined}
+        />
+        <StatTile
+          label="Pending Review"
+          value={loadingAudit ? "—" : String(pendingCount)}
+          icon={<Clock className="h-5 w-5" />}
+          tone="amber"
+          badge={pendingCount > 0 ? "awaiting review" : undefined}
+        />
+        <StatTile
+          label="Needs Attention"
+          value={loadingAudit ? "—" : String(rejectedCount)}
+          icon={<AlertCircle className="h-5 w-5" />}
+          tone="red"
+          badge={rejectedCount > 0 ? "action needed" : undefined}
+        />
+      </div>
+
+      {/* activity and recent */}
+      <div className="grid gap-4 xl:min-h-0 xl:flex-1 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] xl:grid-rows-[minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-4 xl:min-h-0">
+          <Card className="flex flex-col xl:min-h-0 xl:flex-1">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[15px] font-semibold" style={{ color: INK }}>
+                  Submission activity
+                </p>
+                <p className="mt-0.5 text-[12px]" style={{ color: MUTED }}>
+                  Records submitted over the last 6 months
+                </p>
+              </div>
+              {activityTrend.length > 0 && (
+                <Badge tone="green" dot>
+                  On track
+                </Badge>
+              )}
+            </div>
+
+            <div className="relative mt-3 min-h-[120px] flex-1">
+              {activityTrend.length > 0 ? (
+                <div className="absolute inset-0">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart
+                      data={activityTrend}
+                      margin={{ top: 8, right: 8, left: 8, bottom: 0 }}
                     >
-                      {r.type}
-                    </span>
-                    <div className="flex-1 min-w-0">
-                      <p
-                        className="text-[12.5px] truncate"
-                        style={{ color: "#3d4a41" }}
-                      >
-                        {r.label}
-                      </p>
-                      <p className="text-[11px]" style={{ color: "#8fa394" }}>
-                        {r.time}
-                      </p>
-                    </div>
-                    <Badge
-                      tone={
-                        statusTone[r.status as keyof typeof statusTone] ||
-                        "amber"
-                      }
-                      dot
+                      <defs>
+                        <linearGradient id="pg" x1="0" y1="0" x2="0" y2="1">
+                          <stop
+                            offset="0%"
+                            stopColor={BRAND}
+                            stopOpacity={0.28}
+                          />
+                          <stop
+                            offset="100%"
+                            stopColor={BRAND}
+                            stopOpacity={0}
+                          />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid
+                        vertical={false}
+                        stroke="#eef1ef"
+                        strokeDasharray="3 4"
+                      />
+                      <XAxis
+                        dataKey="m"
+                        tickLine={false}
+                        axisLine={false}
+                        tick={{ fontSize: 11, fill: MUTED }}
+                      />
+                      <Tooltip
+                        cursor={{ stroke: "#d6ded8", strokeDasharray: "3 3" }}
+                        contentStyle={{
+                          borderRadius: 12,
+                          border: "1px solid #eef1ef",
+                          fontSize: 12,
+                          boxShadow: "0 8px 24px rgba(16,32,20,0.10)",
+                        }}
+                      />
+                      <Area
+                        type="monotone"
+                        dataKey="v"
+                        stroke={BRAND}
+                        strokeWidth={2.5}
+                        fill="url(#pg)"
+                        activeDot={{
+                          r: 5,
+                          fill: "#fff",
+                          stroke: BRAND,
+                          strokeWidth: 2,
+                        }}
+                      />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <div
+                  className="absolute inset-0 flex items-center justify-center rounded-2xl text-[12.5px]"
+                  style={{ background: "#fafbfa", color: MUTED }}
+                >
+                  {loadingAudit || loadingDashboard
+                    ? "Loading activity..."
+                    : "No submission activity yet."}
+                </div>
+              )}
+            </div>
+
+            {activityTrend.length > 0 && (
+              <div
+                className="mt-3 grid grid-cols-3 divide-x border-t pt-3"
+                style={{ borderColor: "#eef1ef" }}
+              >
+                {[
+                  ["Total", String(trendTotal)],
+                  ["Best month", trendPeak ? `${trendPeak.m} · ${trendPeak.v}` : "—"],
+                  ["Monthly average", String(Number(trendAvg.toFixed(1)))],
+                ].map(([label, value], i) => (
+                  <div
+                    key={label}
+                    className={i === 0 ? "pr-4" : "px-4"}
+                    style={{ borderColor: "#eef1ef" }}
+                  >
+                    <p className="text-[11.5px]" style={{ color: MUTED }}>
+                      {label}
+                    </p>
+                    <p
+                      className="mt-0.5 text-[16px] font-bold tracking-tight tabular-nums"
+                      style={{ color: INK }}
                     >
-                      {r.status}
-                    </Badge>
+                      {value}
+                    </p>
                   </div>
                 ))}
               </div>
             )}
           </Card>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {/* status breakdown */}
+            <Card className="py-4">
+              <p className="text-[13px] font-semibold" style={{ color: INK }}>
+                Status breakdown
+              </p>
+              <div
+                className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full"
+                style={{ background: "#eef1ef" }}
+              >
+                {totalCount > 0 &&
+                  [
+                    ...statusRows,
+                    { label: "Other", count: otherCount, color: "#c8d6cb" },
+                  ].map((s) => (
+                    <span
+                      key={s.label}
+                      style={{
+                        width: `${(s.count / totalCount) * 100}%`,
+                        background: s.color,
+                      }}
+                    />
+                  ))}
+              </div>
+              <div className="mt-3 space-y-1.5">
+                {statusRows.map((s) => (
+                  <div
+                    key={s.label}
+                    className="flex items-center gap-2 text-[12.5px]"
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ background: s.color }}
+                    />
+                    <span className="flex-1" style={{ color: SOFT }}>
+                      {s.label}
+                    </span>
+                    <span
+                      className="font-semibold tabular-nums"
+                      style={{ color: INK }}
+                    >
+                      {s.count}
+                    </span>
+                    <span
+                      className="w-9 text-right text-[11.5px] tabular-nums"
+                      style={{ color: MUTED }}
+                    >
+                      {pct(s.count)}%
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </Card>
+
+            {/* by record type */}
+            <Card className="py-4">
+              <p className="text-[13px] font-semibold" style={{ color: INK }}>
+                By record type
+              </p>
+              <div className="mt-3 space-y-3">
+                {[
+                  { label: "Accomplishment Report", short: "AR", count: arCount, color: AR_COLOR },
+                  { label: "Daily Time Record", short: "DTR", count: dtrCount, color: BRAND },
+                ].map((t) => (
+                  <div key={t.short}>
+                    <div className="flex items-center justify-between text-[12.5px]">
+                      <span style={{ color: SOFT }}>
+                        <span
+                          className="mr-1.5 font-semibold"
+                          style={{ color: t.color }}
+                        >
+                          {t.short}
+                        </span>
+                        {t.label}
+                      </span>
+                      <span
+                        className="font-semibold tabular-nums"
+                        style={{ color: INK }}
+                      >
+                        {t.count}
+                      </span>
+                    </div>
+                    <div
+                      className="mt-1.5 h-2 w-full overflow-hidden rounded-full"
+                      style={{ background: "#eef1ef" }}
+                    >
+                      <span
+                        className="block h-full rounded-full"
+                        style={{
+                          width: `${pct(t.count)}%`,
+                          background: t.color,
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </div>
         </div>
+
+        {/* recent submissions */}
+        <Card className="flex min-w-0 flex-col xl:min-h-0">
+          <div className="flex items-center justify-between">
+            <p className="text-[15px] font-semibold" style={{ color: INK }}>
+              Recent submissions
+            </p>
+            {recentSubmissions.length > 0 && (
+              <span className="text-[12px]" style={{ color: MUTED }}>
+                Latest {recentSubmissions.length}
+              </span>
+            )}
+          </div>
+
+          {recentSubmissions.length === 0 ? (
+            <div
+              className="mt-4 flex flex-1 items-center justify-center rounded-2xl text-[12.5px]"
+              style={{ background: "#fafbfa", color: MUTED }}
+            >
+              {loadingAudit
+                ? "Loading recent submissions..."
+                : "No recent submissions found."}
+            </div>
+          ) : (
+            <div className="mt-3 flex flex-1 flex-col">
+              {recentSubmissions.map((r, i) => (
+                <div
+                  key={i}
+                  className="flex min-h-[46px] flex-1 items-center gap-3 border-t first:border-t-0"
+                  style={{ borderColor: "#f2f4f2" }}
+                >
+                  <span
+                    className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl text-[11px] font-bold"
+                    style={{
+                      background:
+                        r.type === "DTR" ? "#eaf4ee" : "#e7f1fa",
+                      color: r.type === "DTR" ? BRAND : AR_COLOR,
+                    }}
+                  >
+                    {r.type}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className="truncate text-[13px] font-medium"
+                      style={{ color: "#3d4a41" }}
+                    >
+                      {r.label}
+                    </p>
+                    <p className="text-[11.5px]" style={{ color: MUTED }}>
+                      {r.time}
+                    </p>
+                  </div>
+                  <Badge
+                    tone={
+                      statusTone[r.status as keyof typeof statusTone] ||
+                      "amber"
+                    }
+                    dot
+                  >
+                    {r.status}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => navigate("/prof/history")}
+            className="mt-3 inline-flex cursor-pointer items-center gap-1.5 self-start text-[12.5px] font-semibold transition-opacity hover:opacity-70"
+            style={{ color: BRAND }}
+          >
+            View full history
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        </Card>
       </div>
     </div>
   );

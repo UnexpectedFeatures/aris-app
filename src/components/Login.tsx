@@ -1,5 +1,5 @@
 import { useRef, useState } from "react"
-import { BarChart3, CheckCircle2, Leaf } from "lucide-react"
+import { LifeBuoy, Loader2, ShieldCheck } from "lucide-react"
 import { cancel, onUrl, start } from "@fabianlars/tauri-plugin-oauth"
 import { openUrl } from "@tauri-apps/plugin-opener"
 import { invoke } from "@tauri-apps/api/core"
@@ -8,9 +8,16 @@ import arisLogo from "@/assets/brand/image.png"
 import { GhostButton, Modal, PrimaryButton } from "@/components/ui"
 
 const BRAND = "#3a7d4e"
+const BRAND_LIGHT = "#4a9d62"
 const SUPPORT_EMAIL = "admin@ucc.edu.ph"
 const supportMailto = (subject: string, body: string) =>
   `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+
+/* Design tokens used only by this screen (all taken from the existing ARIS palette). */
+const PANEL_BG = "#0d1a10" // same as --color-sidebar
+const INK = "#111c14"
+const MUTED = "#8fa394"
+const SOFT = "#5a6b5e"
 
 const oauthCallbackPage = `
 <!doctype html>
@@ -46,6 +53,18 @@ const oauthCallbackPage = `
 </html>
 `
 
+/** google colors */
+function GoogleMark({ className = "h-[18px] w-[18px]" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
+  )
+}
+
 export default function Login({
   onGoogleSignIn,
 }: {
@@ -64,6 +83,7 @@ export default function Login({
     setIsContactOpen(false)
   }
 
+  /* sign-in logic */
   const signInWithGoogle = async () => {
     if (submittingRef.current) return
     const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID
@@ -178,169 +198,208 @@ export default function Login({
     }
   }
 
+  /* ui */
   return (
     <div
-      className="flex min-h-svh w-full items-center justify-center overflow-y-auto p-4 lg:h-screen lg:p-0"
-      style={{
-        fontFamily: "'DM Sans', 'Inter', system-ui, sans-serif",
-        background: "#f0f4f8",
-      }}
+      className="relative h-svh w-full overflow-y-auto"
+      style={{ fontFamily: "'DM Sans', 'Inter', system-ui, sans-serif", backgroundColor: PANEL_BG }}
     >
-      <div className="flex min-h-[498px] w-full max-w-[768px] overflow-hidden rounded-xl bg-white shadow-[0_12px_32px_rgba(16,32,20,0.12)]">
-        {/* Brand panel */}
-        <div
-          className="relative hidden w-[46%] flex-shrink-0 flex-col overflow-hidden p-7 lg:flex"
-          style={{
-            backgroundColor: "#064b3b",
-            backgroundImage: "linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px)",
-            backgroundSize: "30px 30px",
-          }}
+      <style>{`
+        @keyframes aris-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes aris-fade { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes aris-sway-a { from { transform: translateX(-34px); } to { transform: translateX(34px); } }
+        @keyframes aris-sway-b { from { transform: translateX(28px); } to { transform: translateX(-28px); } }
+        .aris-rise { animation: aris-rise .55s cubic-bezier(.2,.7,.2,1) both; }
+        .aris-fade { animation: aris-fade .7s ease-out .2s both; }
+        .aris-hill-a { animation: aris-sway-a 22s ease-in-out infinite alternate; }
+        .aris-hill-b { animation: aris-sway-b 28s ease-in-out infinite alternate; }
+        @media (prefers-reduced-motion: reduce) {
+          .aris-rise, .aris-fade, .aris-hill-a, .aris-hill-b { animation: none; }
+        }
+      `}</style>
+
+      {/* Theme */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0"
+        style={{
+          backgroundImage: [
+            "radial-gradient(circle at 50% -10%, rgba(58,125,78,0.38), transparent 52%)",
+            "radial-gradient(circle at 92% 40%, rgba(58,125,78,0.12), transparent 40%)",
+            "radial-gradient(circle at 6% 55%, rgba(58,125,78,0.10), transparent 38%)",
+          ].join(", "),
+        }}
+      >
+        <svg
+          viewBox="0 0 1440 400"
+          preserveAspectRatio="none"
+          className="absolute bottom-0 h-[36vh] w-full"
         >
-          <div className="items-center gap-3 relative ">
+          <path className="aris-hill-a" d="M-80 220 L0 220 C240 140 420 120 640 170 C860 220 1080 130 1440 90 L1520 90 L1520 400 L-80 400 Z" fill="#12281a" />
+          <path className="aris-hill-b" d="M-80 280 L0 280 C200 230 460 210 700 250 C980 295 1200 220 1440 200 L1520 200 L1520 400 L-80 400 Z" fill="#173222" />
+          <path className="aris-hill-a" d="M-80 340 L0 340 C260 300 520 290 760 320 C1040 352 1240 310 1440 300 L1520 300 L1520 400 L-80 400 Z" fill="#1d3f2a" />
+        </svg>
+      </div>
+
+      <div className="relative z-10 flex min-h-svh flex-col">
+        {/* Top bar */}
+        <header className="flex h-[72px] flex-shrink-0 items-center justify-between px-6 sm:px-10">
+          <div className="flex items-center gap-2.5">
             <div
-              className="flex items-center gap-3"
+              className="flex h-9 w-9 items-center justify-center rounded-lg"
+              style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.10)" }}
             >
-              <img src={arisLogo} alt="ARIS" className="w-12 h-12 object-contain" />
-              <p className="text-white font-black text-[24px] leading-none tracking-[0.4em]">
-                A.R.I.S
-              </p>
+              <img src={arisLogo} alt="" className="h-6 w-6 object-contain" />
             </div>
-            
-            <p className="text-base leading-none font-medium mt-2 leading-snug" style={{ color: "#e0f1e8" }}>
-              Accomplishment Report<br />Information System
-            </p>
+            <span className="text-[16px] font-semibold tracking-wide text-white">ARIS</span>
           </div>
-
-          <div className="relative mt-4">
-            <div className="h-[0.5px] w-10" style={{ background: "#25bd91" }} />
-            <div className="mt-3 space-y-1.5 text-[12px]" style={{ color: "#d1e8dd" }}>
-              <p>Streamlined reporting.</p>
-              <p>Transparent approvals.</p>
-              <p>Stronger performance.</p>
-            </div>
-          </div>
-
-          <div className="relative mt-auto flex h-32 items-end gap-2.5 pl-2">
-            <div className="mb-1 flex items-end gap-1 text-[#04d49a]">
-              <Leaf className="h-7 w-7 -rotate-12 fill-current" />
-              <Leaf className="h-6 w-6 rotate-12 fill-current" />
-            </div>
-            <div className="relative flex h-[108px] w-[82px] flex-shrink-0 flex-col rounded-t-md border-[3px] border-[#12a87b] bg-white p-2 shadow-md">
-              <span className="absolute -top-2 left-1/2 h-3 w-6 -translate-x-1/2 rounded-b bg-[#079d70]" />
-              {[0, 1, 2].map((item) => (
-                <div key={item} className="mb-1 flex items-center gap-1.5">
-                  <CheckCircle2 className="h-3 w-3 flex-shrink-0 text-[#19b889]" />
-                  <span className="h-1 w-full rounded-full bg-slate-200" />
-                </div>
-              ))}
-              <BarChart3 className="mt-auto h-7 w-full text-[#13b885]" />
-            </div>
-            <div className="mb-1 flex h-8 w-12 items-center justify-end rounded-sm border-2 border-[#86d7bb] bg-[#d3f3e6] pr-1.5">
-              <span className="h-2 w-2 rounded-full bg-[#86d7bb]" />
-            </div>
-          </div>
-        </div>
-
-        {/* Form panel */}
-        <div className="flex flex-1 items-center justify-center bg-white p-6 sm:p-8 lg:p-10">
-          <div className="w-full max-w-sm">
-            <div className="lg:hidden flex items-center gap-3 mb-10">
-              <div
-                className="w-10 h-10 rounded-xl flex items-center justify-center"
-                style={{ background: "#f0f7f2" }}
-              >
-                <img
-                  src={arisLogo}
-                  alt="ARIS"
-                  className="w-6 h-6 object-contain"
-                />
-              </div>
-              <p
-                className="font-semibold text-[15px] tracking-tight"
-                style={{ color: "#111c14" }}
-              >
-                ARIS
-              </p>
-            </div>
-
-            <h2
-              className="text-[26px] leading-none font-bold tracking-tight"
-              style={{ color: "#00815d" }}
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={() => setIsContactOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/30 cursor-pointer"
+              style={{ color: "#bcd5c4" }}
             >
+              <LifeBuoy className="h-4 w-4" />
+              Contact support
+            </button>
+          </div>
+        </header>
+
+        {/* Center card */}
+        <main className="flex flex-1 flex-col items-center justify-center px-6 pb-6 pt-4">
+          <div
+            className="aris-rise w-full max-w-[400px] rounded-3xl bg-white p-8 text-center sm:p-9"
+            style={{ boxShadow: "0 1px 2px rgba(16,32,20,0.06), 0 28px 80px rgba(0,0,0,0.45)" }}
+          >
+            <div
+              className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl"
+              style={{ background: "#eaf4ee" }}
+            >
+              <img src={arisLogo} alt="ARIS" className="h-10 w-10 object-contain" />
+            </div>
+
+            <h1 className="mt-5 text-[26px] font-bold leading-tight tracking-tight" style={{ color: INK }}>
               Welcome back
-            </h2>
-            <p className="text-[14px] mt-2" style={{ color: "#8fa394" }}>
+            </h1>
+            <p className="mt-1.5 text-[14px]" style={{ color: MUTED }}>
               Sign in to your Professor account.
             </p>
 
-            <div className="mt-8">
-              <button
-                type="button"
-                onClick={() => void signInWithGoogle()}
-                disabled={submitting}
-                className="flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border bg-white text-[13px] font-semibold transition-colors hover:bg-[#f7f9f8] disabled:opacity-60 cursor-pointer"
-                style={{ borderColor: "#dce3df", color: "#26352b" }}
-              >
-                <span aria-hidden="true" className="text-[17px] font-bold" style={{ color: BRAND }}>G</span>
-                {submitting ? "Signing in..." : "Continue with Google"}
-              </button>
-              <p className="mt-3 text-center text-[12px]" style={{ color: "#68798a" }}>
-                Use your registered institutional Google account to continue.
-              </p>
-              {submitting && <p className="mt-2 text-center text-[12px]" style={{ color: "#68798a" }}>Signing in...</p>}
-              {error && <p role="alert" className="mt-3 text-center text-[12px] text-red-700">{error}</p>}
+            <button
+              type="button"
+              onClick={() => void signInWithGoogle()}
+              disabled={submitting}
+              aria-busy={submitting}
+              className="mt-7 flex h-12 w-full items-center justify-center gap-3 rounded-xl text-[14px] font-semibold text-white transition-all hover:brightness-110 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#3a7d4e]/25 disabled:cursor-not-allowed disabled:opacity-70 cursor-pointer"
+              style={{ background: BRAND, boxShadow: "0 8px 20px rgba(58,125,78,0.28), 0 1px 2px rgba(16,32,20,0.10)" }}
+            >
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white">
+                {submitting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" style={{ color: BRAND }} />
+                ) : (
+                  <GoogleMark />
+                )}
+              </span>
+              {submitting ? "Signing in…" : "Continue with Google"}
+            </button>
+
+            <div aria-live="polite">
+              {submitting && !error && (
+                <p className="mt-3 text-[12.5px]" style={{ color: SOFT }}>
+                  Continue in the Google window that just opened.
+                </p>
+              )}
+              {error && (
+                <p
+                  role="alert"
+                  className="mt-4 rounded-2xl border px-3.5 py-2.5 text-left text-[13px]"
+                  style={{ background: "#fbecec", borderColor: "#f2caca", color: "#c0392b" }}
+                >
+                  {error}
+                </p>
+              )}
             </div>
 
-            <p
-              className="text-[12.5px] text-center mt-8"
-              style={{ color: "#8fa394" }}
+            <div
+              className="mt-4 flex items-center justify-center gap-2 text-[12.5px]"
+              style={{ color: SOFT }}
             >
+              <ShieldCheck className="h-4 w-4 flex-shrink-0" style={{ color: BRAND }} />
+              <span>Use your registered institutional Google account.</span>
+            </div>
+
+            <div className="my-6 h-px w-full" style={{ background: "#eef1ef" }} />
+
+            <p className="text-[13px]" style={{ color: MUTED }}>
               Need access?{" "}
               <button
                 type="button"
                 onClick={() => setIsContactOpen(true)}
-                className="font-medium transition-opacity hover:opacity-70 cursor-pointer"
+                className="font-semibold transition-opacity hover:opacity-70 focus-visible:outline-none focus-visible:underline cursor-pointer"
                 style={{ color: BRAND }}
               >
                 Contact IT administration
               </button>
             </p>
           </div>
-        </div>
-        <Modal
-          isOpen={isContactOpen}
-          onClose={() => setIsContactOpen(false)}
-          title="Contact IT administration"
-          align="left"
-          icon={
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#eaf4ee] text-[#2f7043]">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6">
-                <rect x="3" y="5" width="18" height="14" rx="2" />
-                <path d="m3 7 9 6 9-6" />
-              </svg>
-            </div>
-          }
-          actions={
-            <>
-              <GhostButton onClick={() => setIsContactOpen(false)}>Close</GhostButton>
-              <PrimaryButton onClick={contactSupport}>Email IT</PrimaryButton>
-            </>
-          }
-        >
-          <div className="space-y-3">
-            <p>
-              For account access or technical support, contact IT administration.
+
+          {/* info background */}
+          <div className="aris-fade mt-8 text-center">
+            <p className="text-[12px] font-semibold uppercase tracking-[0.2em]" style={{ color: BRAND_LIGHT }}>
+              Accomplishment Report Information System
             </p>
-            <a
-              href={supportMailto("ARIS support request", "Hello IT Administration,\n\nI need help with my ARIS professor account.")}
-              className="font-semibold underline underline-offset-2"
-              style={{ color: BRAND }}
+            <div
+              className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[13px]"
+              style={{ color: "#8fb09a" }}
             >
-              {SUPPORT_EMAIL}
-            </a>
+              <span>Streamlined reporting</span>
+              <span className="h-1 w-1 rounded-full" style={{ background: "#3a5a45" }} />
+              <span>Transparent approvals</span>
+              <span className="h-1 w-1 rounded-full" style={{ background: "#3a5a45" }} />
+              <span>Stronger performance</span>
+            </div>
           </div>
-        </Modal>
+        </main>
+
+        <footer className="flex-shrink-0 pb-5 text-center text-[12px]" style={{ color: "#a9c4b2" }}>
+          © {new Date().getFullYear()} ARIS
+        </footer>
       </div>
+
+      <Modal
+        isOpen={isContactOpen}
+        onClose={() => setIsContactOpen(false)}
+        title="Contact IT administration"
+        align="left"
+        icon={
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#eaf4ee] text-[#2f7043]">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6">
+              <rect x="3" y="5" width="18" height="14" rx="2" />
+              <path d="m3 7 9 6 9-6" />
+            </svg>
+          </div>
+        }
+        actions={
+          <>
+            <GhostButton onClick={() => setIsContactOpen(false)}>Close</GhostButton>
+            <PrimaryButton onClick={contactSupport}>Email IT</PrimaryButton>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <p>
+            For account access or technical support, contact IT administration.
+          </p>
+          <a
+            href={supportMailto("ARIS support request", "Hello IT Administration,\n\nI need help with my ARIS professor account.")}
+            className="font-semibold underline underline-offset-2"
+            style={{ color: BRAND }}
+          >
+            {SUPPORT_EMAIL}
+          </a>
+        </div>
+      </Modal>
     </div>
   )
 }
