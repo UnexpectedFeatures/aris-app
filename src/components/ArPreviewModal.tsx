@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import DocxViewer from "./DocxViewer";
-import { fetchMainArFormat } from "@/services/arFormatService";
 import {
-  buildArDocx,
+  buildArExport,
   exportDocx,
   exportImages,
   exportPdf,
@@ -14,11 +13,18 @@ type Props = {
   open: boolean;
   onClose: () => void;
   data: ArExportData;
+  /** Values typed in the "AR Format Fields" section; win over prefilled data. */
+  fieldOverrides?: Record<string, string>;
 };
 
 type Status = "loading" | "ready" | "error";
 
-export default function ArPreviewModal({ open, onClose, data }: Props) {
+export default function ArPreviewModal({
+  open,
+  onClose,
+  data,
+  fieldOverrides = {},
+}: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [status, setStatus] = useState<Status>("loading");
   const [error, setError] = useState<string | null>(null);
@@ -37,8 +43,7 @@ export default function ArPreviewModal({ open, onClose, data }: Props) {
 
     (async () => {
       try {
-        const template = await fetchMainArFormat();
-        const built = await buildArDocx(template.bytes, data);
+        const { bytes: built } = await buildArExport(data, fieldOverrides);
         if (!cancelled) {
           setBytes(built);
           setStatus("ready");
@@ -69,7 +74,7 @@ export default function ArPreviewModal({ open, onClose, data }: Props) {
     setExporting(kind);
     setError(null);
     try {
-      if (kind === "docx") exportDocx(bytes, baseName);
+      if (kind === "docx") await exportDocx(bytes, baseName);
       else if (!containerRef.current) throw new Error("Preview not ready");
       else if (kind === "pdf") await exportPdf(containerRef.current, baseName);
       else await exportImages(containerRef.current, baseName);
