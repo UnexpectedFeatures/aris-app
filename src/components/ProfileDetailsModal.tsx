@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { Eye, EyeOff, Loader2, Pencil, User, X } from "lucide-react";
 import { isPasswordValid } from "@/components/PasswordField";
 
 export type ProfileModalData = {
@@ -34,13 +35,24 @@ export type ProfileDetailsModalProps = {
 
 /* Shared field styles. min-w-0 + truncate keep long values inside the box. */
 const FIELD = "h-11 w-full min-w-0 rounded-xl border px-3 text-[13px] outline-none transition-colors truncate";
-const FIELD_VIEW = `${FIELD} border-[#e2e8e4] bg-[#fbfcfb] text-[#334237]`;
-const FIELD_EDIT = `${FIELD} border-[#d6ded8] bg-white text-[#17251c] focus:border-[#2d4a36] shadow-sm`;
+const FIELD_VIEW = `${FIELD} border-[#e2e8e4] bg-[#fafbfa] text-[#334237]`;
+const FIELD_EDIT = `${FIELD} border-[#d6ded8] bg-white text-[#111c14] focus:border-[#3a7d4e] focus:ring-4 focus:ring-[#3a7d4e]/10`;
 const LABEL = "mb-1 block pl-0.5 text-[12px] font-medium text-[#536258]";
 const NAME_ALLOWED_CHARACTERS = /[^a-zA-ZÀ-ÖØ-öø-ÿ' -]/g;
 const NAME_INVALID_CHARACTERS = /[^a-zA-ZÀ-ÖØ-öø-ÿ' -]/;
 const PHONE_ALLOWED_CHARACTERS = /\D/g;
 const PHONE_INVALID_CHARACTERS = /\D/;
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#8fa394]">
+        {title}
+      </p>
+      {children}
+    </div>
+  );
+}
 
 export default function ProfileDetailsModal({
   isOpen,
@@ -130,6 +142,8 @@ export default function ProfileDetailsModal({
   const fullName = [formData.firstname, formData.middlename, formData.lastname]
     .filter(Boolean)
     .join(" ") || "Unnamed";
+  const initials =
+    `${formData.firstname[0] || ""}${formData.lastname[0] || ""}`.toUpperCase() || "?";
 
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -174,7 +188,7 @@ export default function ProfileDetailsModal({
   return (
     <div
       ref={overlayRef}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-[2px] sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm sm:p-6"
       onClick={() => {
         if (!saving) onClose();
       }}
@@ -183,49 +197,57 @@ export default function ProfileDetailsModal({
         role="dialog"
         aria-modal="true"
         aria-label={heading}
-        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-[620px] flex-col overflow-hidden rounded-[24px] bg-white shadow-2xl sm:max-h-[calc(100dvh-3rem)]"
+        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-[640px] flex-col overflow-hidden rounded-3xl bg-white shadow-2xl sm:max-h-[calc(100dvh-3rem)]"
         onClick={(event) => event.stopPropagation()}
       >
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between gap-3 border-b px-6 py-4 sm:px-8 sm:py-5" style={{ borderColor: "#f0f2f0" }}>
-          <div className="min-w-0">
-            <h2 className="text-[15px] font-semibold uppercase tracking-wide text-[#111c14]">
-              {isEditing ? `Edit ${heading.replace(/ ID$/i, "")}` : heading}
-            </h2>
-            <p className="text-[12px] text-[#718076]">
-              {isEditing ? "Modify account fields and details below." : "Account and profile information."}
-            </p>
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#eaf4ee] text-[#2f7043]">
+              {isEditing ? <Pencil className="h-[18px] w-[18px]" /> : <User className="h-[18px] w-[18px]" />}
+            </span>
+            <div className="min-w-0">
+              <h2 className="truncate text-[16px] font-bold tracking-tight text-[#111c14]">
+                {isEditing ? `Edit ${heading.replace(/ ID$/i, "")}` : heading}
+              </h2>
+              <p className="text-[12px] text-[#8fa394]">
+                {isEditing ? "Update your details below, then save." : "Account and profile information."}
+              </p>
+            </div>
           </div>
           <button
             type="button"
             aria-label="Close modal"
             onClick={onClose}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#718076] hover:bg-[#f4f6f5] hover:text-[#111c14] transition-colors"
+            className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl text-[#718076] transition-colors hover:bg-[#f4f6f5] hover:text-[#111c14]"
           >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4">
-              <path d="M18 6L6 18M6 6l12 12" />
-            </svg>
+            <X className="h-4 w-4" />
           </button>
         </div>
 
         <form onSubmit={handleFormSubmit} className="flex min-h-0 flex-1 flex-col">
           {/* Scrolling body */}
-          <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-6 py-5 sm:px-8">
-            {/* Name Banner */}
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#e8ece9] bg-[#f8faf9] p-4">
-              <div className="min-w-0">
-                <p className="text-[11px] font-medium uppercase tracking-wide text-[#536258]">Profile Name</p>
-                <p className="break-words text-[18px] font-semibold leading-tight text-[#17251c]">{fullName}</p>
+          <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overflow-x-hidden overscroll-contain px-6 py-5 sm:px-8">
+            {/* name banner */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#f4f6f5] p-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#3a7d4e] text-[15px] font-semibold text-white">
+                  {initials}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-[#8fa394]">Profile name</p>
+                  <p className="break-words text-[17px] font-semibold leading-tight text-[#111c14]">{fullName}</p>
+                </div>
               </div>
               <div className="flex shrink-0 items-center gap-2">
-                <span className="rounded-full bg-[#fbf1de] px-3 py-1 text-[11px] font-semibold uppercase text-[#996515]">
+                <span className="rounded-full bg-[#eaf4ee] px-3 py-1 text-[11px] font-semibold text-[#2f7043]">
                   {formData.roleOrRank || "Member"}
                 </span>
                 <span
-                  className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase ${
+                  className={`rounded-full px-3 py-1 text-[11px] font-semibold ${
                     formData.status === "Active"
-                      ? "bg-[#eaf5ed] text-[#2d6a4f]"
-                      : "bg-[#f3f4f6] text-[#6b7280]"
+                      ? "bg-[#eaf4ee] text-[#2f7043]"
+                      : "bg-[#f0f2f0] text-[#5a6b5e]"
                   }`}
                 >
                   {formData.status}
@@ -234,12 +256,13 @@ export default function ProfileDetailsModal({
             </div>
 
             {saveError && (
-              <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-[12px] text-red-700">
+              <div role="alert" className="rounded-2xl border border-[#f2caca] bg-[#fbecec] px-3.5 py-2.5 text-[12.5px] text-[#c0392b]">
                 {saveError}
               </div>
             )}
 
-            <div className="space-y-4">
+            {/* name */}
+            <Section title="Name">
               <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-3 [&>*]:min-w-0">
                 <div>
                   <label className={LABEL}>First Name {isEditing && <span className="text-red-500">*</span>}</label>
@@ -290,7 +313,10 @@ export default function ProfileDetailsModal({
                   />
                 </div>
               </div>
+            </Section>
 
+            {/* contact */}
+            <Section title="Contact">
               <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 [&>*]:min-w-0">
                 <div>
                   <label className={LABEL}>Email Address {isEditing && <span className="text-red-500">*</span>}</label>
@@ -303,7 +329,41 @@ export default function ProfileDetailsModal({
                     className={fieldClass}
                   />
                 </div>
+                <div>
+                  <label className={LABEL}>Phone</label>
+                  <input
+                    readOnly={!isEditing}
+                    type="tel"
+                    placeholder={isEditing ? "e.g. 639123456789" : "Not provided"}
+                    value={isEditing ? (formData.phone || "") : (formData.phone || "Not provided")}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        phone: e.target.value.replace(PHONE_ALLOWED_CHARACTERS, "").slice(0, 25),
+                      })
+                    }
+                    maxLength={25}
+                    inputMode="numeric"
+                    className={fieldClass}
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className={LABEL}>Address</label>
+                  <input
+                    readOnly={!isEditing}
+                    type="text"
+                    placeholder={isEditing ? "e.g. 123 University Ave, Manila" : "Not provided"}
+                    value={isEditing ? (formData.address || "") : (formData.address || "Not provided")}
+                    onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                    className={fieldClass}
+                  />
+                </div>
+              </div>
+            </Section>
 
+            {/* account */}
+            <Section title="Account">
+              <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 [&>*]:min-w-0">
                 <div>
                   <label className={LABEL}>Department</label>
                   {isEditing && canEditDepartment && departmentOptions.length > 0 ? (
@@ -325,9 +385,7 @@ export default function ProfileDetailsModal({
                     />
                   )}
                 </div>
-              </div>
 
-              <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 [&>*]:min-w-0">
                 <div>
                   <label className={LABEL}>{roleOrRankLabel}</label>
                   {isEditing && canEditRoleOrRank && roleOrRankOptions.length > 0 ? (
@@ -369,113 +427,82 @@ export default function ProfileDetailsModal({
                     />
                   )}
                 </div>
-              </div>
 
-              <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 [&>*]:min-w-0">
                 <div>
                   <label className={LABEL}>OAuth Account</label>
-                  <div className="flex h-11 items-center rounded-xl border border-[#e2e8e4] bg-[#fbfcfb] px-3 text-[13px] text-[#334237]">
+                  <div className="flex h-11 items-center rounded-xl border border-[#e2e8e4] bg-[#fafbfa] px-3 text-[13px] text-[#334237]">
                     <span className="flex min-w-0 items-center gap-1.5">
-                      <span className={`h-2 w-2 shrink-0 rounded-full ${formData.oauthConnected ? "bg-emerald-500" : "bg-gray-400"}`} />
+                      <span className={`h-2 w-2 shrink-0 rounded-full ${formData.oauthConnected ? "bg-[#3a7d4e]" : "bg-gray-400"}`} />
                       <span className="truncate">{formData.oauthConnected ? "Connected via Google" : "Not connected"}</span>
                     </span>
                   </div>
                 </div>
+              </div>
+            </Section>
 
+            {/* security */}
+            <Section title="Security">
+              <label htmlFor="profile-password" className={LABEL}>
+                Password {isEditing && <span className="text-[11px] font-normal text-[#8fa394]">(leave blank to keep existing)</span>}
+              </label>
+              {isEditing ? (
                 <div>
-                  <label className={LABEL}>Phone</label>
-                  <input
-                    readOnly={!isEditing}
-                    type="tel"
-                    placeholder={isEditing ? "e.g. 639123456789" : "Not provided"}
-                    value={isEditing ? (formData.phone || "") : (formData.phone || "Not provided")}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        phone: e.target.value.replace(PHONE_ALLOWED_CHARACTERS, "").slice(0, 25),
-                      })
-                    }
-                    maxLength={25}
-                    inputMode="numeric"
-                    className={fieldClass}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className={LABEL}>Address</label>
-                <input
-                  readOnly={!isEditing}
-                  type="text"
-                  placeholder={isEditing ? "e.g. 123 University Ave, Manila" : "Not provided"}
-                  value={isEditing ? (formData.address || "") : (formData.address || "Not provided")}
-                  onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                  className={fieldClass}
-                />
-              </div>
-
-              <div>
-                <label htmlFor="profile-password" className={LABEL}>
-                  Password {isEditing && <span className="text-[11px] text-[#718076] font-normal">(leave blank to keep existing)</span>}
-                </label>
-                {isEditing ? (
-                  <div>
-                    <div className="relative">
-                      <input
-                        id="profile-password"
-                        type={showPassword ? "text" : "password"}
-                        maxLength={15}
-                        autoComplete="new-password"
-                        placeholder="Leave blank to keep current password"
-                        value={formData.password || ""}
-                        onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                        className={`${FIELD_EDIT} pr-14 ${
-                          formData.password && !isPasswordValid(formData.password)
-                            ? "border-red-300 focus:border-red-500"
-                            : ""
-                        }`}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((prev) => !prev)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px] font-medium text-[#718076] hover:text-[#2d4a36] transition-colors"
-                      >
-                        {showPassword ? "Hide" : "Show"}
-                      </button>
-                    </div>
-                    <p
-                      className={`mt-1 pl-0.5 text-[11.5px] ${
-                        formData.password && !isPasswordValid(formData.password)
-                          ? "text-red-600"
-                          : "text-[#718076]"
-                      }`}
-                    >
-                      {formData.password
-                        ? isPasswordValid(formData.password)
-                          ? "Password meets requirements."
-                          : "Must be 8–15 characters with a capital letter, a number, and a symbol."
-                        : "Leave blank to keep current password, or enter 8–15 characters with a capital letter, a number, and a symbol."}
-                    </p>
-                  </div>
-                ) : (
-                  <div>
+                  <div className="relative">
                     <input
                       id="profile-password"
-                      type="password"
-                      disabled
-                      placeholder="••••••••"
+                      type={showPassword ? "text" : "password"}
+                      maxLength={15}
                       autoComplete="new-password"
-                      className={`${FIELD_VIEW} cursor-not-allowed placeholder:text-[#8fa394]`}
+                      placeholder="Leave blank to keep current password"
+                      value={formData.password || ""}
+                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                      className={`${FIELD_EDIT} pr-11 ${
+                        formData.password && !isPasswordValid(formData.password)
+                          ? "border-red-300 focus:border-red-500 focus:ring-red-500/10"
+                          : ""
+                      }`}
                     />
-                    <p className="mt-1 pl-0.5 text-[11.5px] text-[#8fa394]">
-                      {formData.oauthConnected
-                        ? "Account connected via Google. You can set a password in edit mode to allow password sign-in."
-                        : "Password is set. Click Edit Profile to change it."}
-                    </p>
+                    <button
+                      type="button"
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-[#8fa394] transition-colors hover:text-[#2f7043]"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
                   </div>
-                )}
-              </div>
-            </div>
+                  <p
+                    className={`mt-1.5 pl-0.5 text-[11.5px] ${
+                      formData.password && !isPasswordValid(formData.password)
+                        ? "text-red-600"
+                        : "text-[#8fa394]"
+                    }`}
+                  >
+                    {formData.password
+                      ? isPasswordValid(formData.password)
+                        ? "Password meets requirements."
+                        : "Must be 8–15 characters with a capital letter, a number, and a symbol."
+                      : "Leave blank to keep current password, or enter 8–15 characters with a capital letter, a number, and a symbol."}
+                  </p>
+                </div>
+              ) : (
+                <div>
+                  <input
+                    id="profile-password"
+                    type="password"
+                    disabled
+                    placeholder="••••••••"
+                    autoComplete="new-password"
+                    className={`${FIELD_VIEW} cursor-not-allowed placeholder:text-[#8fa394]`}
+                  />
+                  <p className="mt-1.5 pl-0.5 text-[11.5px] text-[#8fa394]">
+                    {formData.oauthConnected
+                      ? "Account connected via Google. You can set a password in edit mode to allow password sign-in."
+                      : "Password is set. Click Edit Profile to change it."}
+                  </p>
+                </div>
+              )}
+            </Section>
           </div>
 
           {/* Footer (fixed) */}
@@ -495,16 +522,18 @@ export default function ProfileDetailsModal({
                       setShowPassword(false);
                     }
                   }}
-                  className="rounded-xl border border-[#d6ded8] bg-white px-4 py-2.5 text-[13px] font-medium text-[#536258] hover:bg-[#f4f6f5] transition-colors"
+                  className="h-10 cursor-pointer rounded-xl border border-[#e2e8e4] bg-white px-4 text-[13px] font-medium text-[#3d4a41] transition-colors hover:bg-[#f7f9f8] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-xl bg-[#2d4a36] px-5 py-2.5 text-[13px] font-semibold text-white hover:bg-[#233b2b] transition-colors shadow-sm disabled:opacity-50"
+                  className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-[#3a7d4e] px-5 text-[13px] font-semibold text-white transition-colors hover:bg-[#2f7043] disabled:cursor-not-allowed disabled:opacity-60"
+                  style={{ boxShadow: "0 6px 16px rgba(58,125,78,0.25)" }}
                 >
-                  {saving ? "Saving Changes..." : "Save Changes"}
+                  {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {saving ? "Saving changes..." : "Save Changes"}
                 </button>
               </>
             ) : (
@@ -513,19 +542,17 @@ export default function ProfileDetailsModal({
                   <button
                     type="button"
                     onClick={() => setIsEditing(true)}
-                    className="flex items-center gap-1.5 rounded-xl border border-[#2d4a36] bg-[#2d4a36] px-4 py-2.5 text-[13px] font-semibold text-white hover:bg-[#233b2b] transition-colors shadow-sm"
+                    className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-[#3a7d4e] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#2f7043]"
+                    style={{ boxShadow: "0 6px 16px rgba(58,125,78,0.25)" }}
                   >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4">
-                      <path d="M12 20h9" />
-                      <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-                    </svg>
+                    <Pencil className="h-4 w-4" />
                     Edit Profile
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-xl border border-[#d6ded8] bg-white px-4 py-2.5 text-[13px] font-medium text-[#536258] hover:bg-[#f4f6f5] transition-colors"
+                  className="h-10 cursor-pointer rounded-xl border border-[#e2e8e4] bg-white px-4 text-[13px] font-medium text-[#3d4a41] transition-colors hover:bg-[#f7f9f8]"
                 >
                   Close
                 </button>
