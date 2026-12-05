@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { PageTitle, dtrTable } from "@/components/ui";
+import { Loader2, Send } from "lucide-react";
+import { dtrTable } from "@/components/ui";
+import { SubmitPageHeader, StickyActionBar, actionBtn } from "@/components/SubmitUi";
 import Pager from "@/components/theme";
 import {
   applyTransactionFilters,
@@ -112,7 +114,7 @@ const punchToRow = (rec: PunchRecord): DtrExportRow => {
 };
 
 const fieldClass =
-  "mt-1 h-10 rounded-xl border border-[#cad5cc] bg-white px-3 text-[13px] text-[#111c14] outline-none focus:border-[#009668]";
+  "mt-1 h-10 rounded-xl border border-[#e2e8e4] bg-white px-3 text-[13px] text-[#111c14] outline-none focus:border-[#3a7d4e] focus:ring-4 focus:ring-[#3a7d4e]/10";
 
 export default function DtrSubmitPage() {
   const navigate = useNavigate();
@@ -487,8 +489,9 @@ export default function DtrSubmitPage() {
   };
 
   return (
-    <div className="mx-auto max-w-[1180px] px-4 pb-32 sm:px-6">
-      <PageTitle
+    <div className="mx-auto max-w-[1180px] pb-6">
+      <SubmitPageHeader
+        kind="DTR"
         title="Submit DTR"
         subtitle="Review your biometric transactions for a semi-monthly period."
       />
@@ -500,8 +503,8 @@ export default function DtrSubmitPage() {
           e.preventDefault();
           void fetchRange();
         }}
-        className="mb-6 rounded-2xl border border-[#e8eeea] bg-white p-5 shadow-sm"
-        style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
+        className="mb-6 rounded-3xl bg-white p-5 shadow-[0_1px_2px_rgba(16,32,20,0.05)]"
+        style={{ fontFamily: "inherit" }}
       >
         {showDuplicateModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm bg-black/40">
@@ -521,7 +524,7 @@ export default function DtrSubmitPage() {
                   type="button"
                   onClick={handleDuplicateModalClose}
                   className="flex-1 rounded-xl border px-5 py-2.5 text-[13px] font-semibold text-[#5a6b5e] transition-all hover:bg-[#f7f9f8] active:scale-[0.98]"
-                  style={{ borderColor: "#e8eeea" }}
+                  style={{ borderColor: "#e2e8e4" }}
                 >
                   Cancel
                 </button>
@@ -531,7 +534,7 @@ export default function DtrSubmitPage() {
                   className="flex-1 rounded-xl px-5 py-2.5 text-[13px] font-bold text-white transition-all active:scale-[0.98]"
                   style={{
                     background:
-                      "linear-gradient(135deg,#009668 0%,#00b87a 100%)",
+                      "#3a7d4e",
                   }}
                 >
                   Submit Anyway
@@ -589,7 +592,7 @@ export default function DtrSubmitPage() {
             type="submit"
             disabled={loading}
             className="h-10 w-full rounded-xl px-5 text-[13px] font-bold text-white transition-opacity disabled:opacity-60 sm:w-28"
-            style={{ background: "#009668" }}
+            style={{ background: "#3a7d4e" }}
           >
             {loading ? "Loading…" : "Refresh"}
           </button>
@@ -597,7 +600,7 @@ export default function DtrSubmitPage() {
       </form>
 
       <section
-        className="rounded-2xl border border-[#e8eeea] bg-white p-5 shadow-sm"
+        className="rounded-3xl bg-white p-5 shadow-[0_1px_2px_rgba(16,32,20,0.05)]"
         aria-live="polite"
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -719,73 +722,58 @@ export default function DtrSubmitPage() {
         )}
       </section>
 
-      <footer
-        className="fixed bottom-0 left-0 right-0 z-30 flex items-center justify-between gap-3 px-4 py-3 lg:left-64 lg:px-8 lg:py-4"
-        style={{
-          background: "rgba(255,255,255,0.96)",
-          backdropFilter: "blur(12px)",
-          borderTop: "1px solid #e8eeea",
-          boxShadow: "0 -2px 16px 0 rgba(0,60,30,0.07)",
-        }}
-      >
-        <div className="hidden items-center gap-2 sm:flex">
-          <span
-            className="h-2 w-2 rounded-full"
-            style={{ background: "#009668" }}
-          />
-          <span className="text-[12.5px] font-semibold text-[#009668]">
-            Review your records before submitting
-          </span>
-        </div>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
+      <StickyActionBar status="Review your records before submitting">
+        <button
+          type="button"
+          disabled={!canExport || isPreparing || isExporting}
+          onClick={() => void handlePreview()}
+          className={actionBtn.ghost}
+        >
+          {isPreparing ? "Preparing…" : "Preview"}
+        </button>
+        {(["docx", "pdf"] as const).map((kind) => (
           <button
+            key={kind}
             type="button"
             disabled={!canExport || isPreparing || isExporting}
-            onClick={() => void handlePreview()}
-            className="rounded-xl border px-4 py-2.5 text-[13px] font-semibold transition-all hover:bg-[#f7f9f8] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
-            style={{ borderColor: "#cad5cc", color: "#3d4a41" }}
+            onClick={() => void handleExport(kind)}
+            className={actionBtn.outline + " uppercase"}
           >
-            {isPreparing ? "Preparing…" : "Preview"}
+            {isExporting ? "Exporting…" : "Export " + kind}
           </button>
-          {(["docx", "pdf"] as const).map((kind) => (
-            <button
-              key={kind}
-              type="button"
-              disabled={!canExport || isPreparing || isExporting}
-              onClick={() => void handleExport(kind)}
-              className="rounded-xl border px-4 py-2.5 text-[13px] font-semibold uppercase transition-all hover:bg-[#f7f9f8] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
-              style={{ borderColor: "#009668", color: "#009668" }}
-            >
-              {isExporting ? "Exporting…" : `Export ${kind}`}
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => navigate("/prof/submit")}
-            className="rounded-xl border px-5 py-2.5 text-[13px] font-semibold text-[#5a6b5e] transition-all hover:bg-[#f7f9f8] active:scale-[0.98]"
-            style={{ borderColor: "#e8eeea" }}
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleSubmit()}
-            disabled={
-              !loaded ||
-              loading ||
-              isSubmitting ||
-              !!error ||
-              records.length === 0
-            }
-            className="min-w-[130px] rounded-xl px-6 py-2.5 text-[13px] font-bold text-white transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
-            style={{
-              background: "linear-gradient(135deg,#009668 0%,#00b87a 100%)",
-            }}
-          >
-            {isSubmitting ? "Submitting…" : "Submit DTR"}
-          </button>
-        </div>
-      </footer>
+        ))}
+        <button
+          type="button"
+          onClick={() => navigate("/prof/submit")}
+          className={actionBtn.ghost}
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          onClick={() => void handleSubmit()}
+          disabled={
+            !loaded ||
+            loading ||
+            isSubmitting ||
+            !!error ||
+            records.length === 0
+          }
+          className={actionBtn.primary}
+        >
+          {isSubmitting ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Submitting…
+            </>
+          ) : (
+            <>
+              <Send className="h-4 w-4" />
+              Submit DTR
+            </>
+          )}
+        </button>
+      </StickyActionBar>
 
       {/* Preview: mounted only once the punch data is ready so the modal builds from it */}
       {previewData && (

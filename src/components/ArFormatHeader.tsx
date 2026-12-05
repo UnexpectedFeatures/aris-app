@@ -117,7 +117,7 @@ export default function ArFormatHeader() {
     "px-2.5 py-1 rounded-lg text-[11.5px] font-bold border transition-colors disabled:opacity-50";
 
   return (
-    <div className="mb-5 rounded-2xl border border-[#e8eeea] bg-white shadow-sm">
+    <div className="mb-5 rounded-3xl bg-white shadow-[0_1px_2px_rgba(16,32,20,0.05)]">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -125,7 +125,7 @@ export default function ArFormatHeader() {
         aria-expanded={open}
       >
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-[#eaf4ee] text-[#009668]">
+          <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg bg-[#eaf4ee] text-[#3a7d4e]">
             <svg
               viewBox="0 0 24 24"
               fill="none"
@@ -175,7 +175,7 @@ export default function ArFormatHeader() {
                 type="button"
                 disabled={busy !== null}
                 onClick={() => inputRef.current?.click()}
-                className={`${small} border-[#009668] bg-[#009668] text-white hover:bg-[#008059]`}
+                className={`${small} border-[#3a7d4e] bg-[#3a7d4e] text-white hover:bg-[#2f7043]`}
               >
                 {busy === "upload" ? "Uploading…" : "Upload .docx"}
               </button>
@@ -197,14 +197,14 @@ export default function ArFormatHeader() {
               {files.map((f) => (
                 <li
                   key={f.id ?? f.name}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-[#e8eeea] px-3 py-2"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-[#e2e8e4] px-3 py-2"
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <span className="truncate text-[12.5px] font-semibold text-[#111c14]">
                       {displayFormatName(f.name)}
                     </span>
                     {f.is_main && (
-                      <span className="rounded-full bg-[#009668] px-2 py-0.5 text-[10px] font-bold text-white">
+                      <span className="rounded-full bg-[#3a7d4e] px-2 py-0.5 text-[10px] font-bold text-white">
                         Main
                       </span>
                     )}
@@ -217,7 +217,7 @@ export default function ArFormatHeader() {
                       type="button"
                       onClick={() => handleView(f)}
                       disabled={isPreviewOpen}
-                      className={`${small} border-[#cad5cc] text-[#3d4a41] hover:bg-[#f7f9f8]`}
+                      className={`${small} border-[#e2e8e4] text-[#3d4a41] hover:bg-[#f7f9f8]`}
                     >
                       View
                     </button>
@@ -228,7 +228,7 @@ export default function ArFormatHeader() {
                         onClick={() =>
                           run(`main:${f.name}`, () => setMainArFormat(f.name))
                         }
-                        className={`${small} border-[#009668] text-[#009668] hover:bg-[#f0faf5]`}
+                        className={`${small} border-[#3a7d4e] text-[#3a7d4e] hover:bg-[#eaf4ee]`}
                       >
                         Set main
                       </button>
@@ -305,7 +305,7 @@ export default function ArFormatHeader() {
                 type="button"
                 autoFocus
                 onClick={() => setPendingDelete(null)}
-                className={`${small} border-[#cad5cc] text-[#3d4a41] hover:bg-[#f7f9f8]`}
+                className={`${small} border-[#e2e8e4] text-[#3d4a41] hover:bg-[#f7f9f8]`}
               >
                 Cancel
               </button>

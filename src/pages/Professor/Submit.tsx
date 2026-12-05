@@ -1,7 +1,17 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate, useLocation } from "react-router";
-import { PageTitle } from "@/components/ui";
+import { Loader2, Pencil, Send } from "lucide-react";
+import {
+  FieldLabel,
+  SectionCard,
+  SectionHeader,
+  SubmitPageHeader,
+  StickyActionBar,
+  actionBtn,
+  inputCls,
+  inputStyle,
+} from "@/components/SubmitUi";
 import { useAuth } from "@/app/authContext";
 import { loadResource, saveResource } from "@/services/dataSource";
 import { supabase } from "@/services/supabase";
@@ -609,95 +619,6 @@ function formatHeldDate(date: string) {
   const monthName = MONTH_NAMES[Number(month) - 1]?.slice(0, 3);
   return monthName ? `${monthName} ${Number(day)}, ${year}` : date;
 }
-
-/* ─── Shared Label ─────────────────────────────────────── */
-function FieldLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <label
-      className="block text-[10.5px] font-bold uppercase tracking-widest mb-1.5"
-      style={{ color: "#8fa394" }}
-    >
-      {children}
-    </label>
-  );
-}
-
-/* ─── Section Card ──────────────────────────────────────── */
-function SectionCard({
-  children,
-  className = "",
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <div
-      className={`bg-white rounded-2xl border p-6 ${className}`}
-      style={{
-        borderColor: "#e8eeea",
-        boxShadow: "0 1px 4px 0 rgba(0,60,30,0.06), 0 0 0 0 transparent",
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
-/* ─── Section Header ────────────────────────────────────── */
-function SectionHeader({
-  num,
-  title,
-  subtitle,
-  extra,
-  actions,
-}: {
-  num: string;
-  title: string;
-  subtitle?: string;
-  extra?: React.ReactNode;
-  actions?: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-start justify-between mb-5">
-      <div className="flex items-center gap-3">
-        <div
-          className="w-8 h-8 rounded-xl text-white font-black flex items-center justify-center text-[11px] tracking-wide flex-shrink-0 shadow-sm"
-          style={{
-            background: "linear-gradient(135deg,#009668 0%,#00b87a 100%)",
-          }}
-        >
-          {num}
-        </div>
-
-        <div
-          className="h-8 w-px self-stretch"
-          style={{ background: "#e8eeea" }}
-        />
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h2
-              className="text-[14.5px] font-bold"
-              style={{ color: "#111c14" }}
-            >
-              {title}
-            </h2>
-            {extra}
-          </div>
-          {subtitle && (
-            <p className="text-[11.5px] mt-0.5" style={{ color: "#8fa394" }}>
-              {subtitle}
-            </p>
-          )}
-        </div>
-      </div>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
-    </div>
-  );
-}
-
-const inputCls =
-  "w-full h-11 px-3.5 rounded-xl border text-[13.5px] font-medium outline-none transition-colors bg-[#fafbfa]";
-const inputStyle = { borderColor: "#e8eeea", color: "#111c14" };
 
 export function parseTablesToCourseBlocks(
   tables?: any[],
@@ -2306,13 +2227,15 @@ export default function ProfSubmit() {
     if (action) runAction(action);
   };
   return (
-    <div className="pb-32 max-w-[1180px] mx-auto">
-      <PageTitle
+    <div className="pb-6 max-w-[1180px] mx-auto">
+      <SubmitPageHeader
+        kind="AR"
+        showSwitcher={!isRevision}
         title={isRevision ? "Revise & Resubmit Record" : "Submit Record"}
         subtitle={
           isRevision
-            ? `Make corrections to submission ${revisionRef} and resubmit for re-evaluation.`
-            : "File an Accomplishment Report (AR) or DTR for the current cycle."
+            ? "Make corrections to submission " + revisionRef + " and resubmit for re-evaluation."
+            : "File an Accomplishment Report (AR) for the current cycle."
         }
       />
 
@@ -2440,7 +2363,7 @@ export default function ProfSubmit() {
                 onClick={() => setShowDuplicateModal(false)}
                 className="w-full rounded-xl px-5 py-2.5 text-[13px] font-bold text-white transition-all active:scale-[0.98]"
                 style={{
-                  background: "linear-gradient(135deg,#009668 0%,#00b87a 100%)",
+                  background: "#3a7d4e",
                 }}
               >
                 OK
@@ -2455,7 +2378,7 @@ export default function ProfSubmit() {
         id="submit-form"
         onSubmit={handleSubmit}
         className="space-y-6"
-        style={{ fontFamily: "'Inter', system-ui, sans-serif" }}
+        style={{ fontFamily: "inherit" }}
       >
         {/* ── SECTION 01: Record Information ── */}
         <SectionCard>
@@ -2575,7 +2498,7 @@ export default function ProfSubmit() {
                 <h3 className="text-[15px] font-bold text-[#111c14]">
                   Teaching Load Courses ({courses.length})
                 </h3>
-                <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#f0faf5] text-[#009668] border border-[#a3d9bc]">
+                <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#eaf4ee] text-[#3a7d4e] border border-[#cfe3d6]">
                   Database Connected
                 </span>
               </div>
@@ -2583,7 +2506,7 @@ export default function ProfSubmit() {
                 Each course includes schedule rows, held dates, and discussed
                 topics.
               </p>
-              <div className="mt-3 inline-flex items-center gap-2 rounded-lg border border-[#a3d9bc] bg-[#f0faf5] px-3 py-2 text-[11.5px] font-semibold text-[#007a55]">
+              <div className="mt-3 inline-flex items-center gap-2 rounded-lg border border-[#cfe3d6] bg-[#eaf4ee] px-3 py-2 text-[11.5px] font-semibold text-[#2f7043]">
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
@@ -2603,7 +2526,7 @@ export default function ProfSubmit() {
                 type="button"
                 onClick={handleSyncFromGoogleMeet}
                 disabled={isSyncingMeet}
-                className="px-3.5 py-2 rounded-xl text-[12.5px] font-bold border border-[#009668] bg-[#f0faf5] text-[#009668] hover:bg-[#e2f5ec] transition-all flex items-center gap-1.5 shadow-xs disabled:opacity-50 active:scale-98"
+                className="px-3.5 py-2 rounded-xl text-[12.5px] font-bold border border-[#3a7d4e] bg-[#eaf4ee] text-[#3a7d4e] hover:bg-[#dcebe1] transition-all flex items-center gap-1.5 shadow-xs disabled:opacity-50 active:scale-98"
                 title="Sync and auto-fill latest Google Meet sessions into Teaching Load"
               >
                 <svg
@@ -2625,7 +2548,7 @@ export default function ProfSubmit() {
                 className="px-4 py-2 rounded-xl text-[12.5px] font-bold flex items-center gap-2 transition-all shadow-sm hover:shadow active:scale-98"
                 style={{
                   background:
-                    "linear-gradient(135deg, #009668 0%, #00b87a 100%)",
+                    "#3a7d4e",
                   color: "#ffffff",
                 }}
               >
@@ -2646,9 +2569,9 @@ export default function ProfSubmit() {
 
           {/* ── Google Meet Autofill Notification Banner ── */}
           {autofillBanner && (
-            <div className="rounded-2xl border border-[#a3d9bc] bg-[#f0faf5] p-4 flex items-start justify-between gap-3 shadow-xs animate-in fade-in duration-200">
+            <div className="rounded-2xl border border-[#cfe3d6] bg-[#eaf4ee] p-4 flex items-start justify-between gap-3 shadow-xs animate-in fade-in duration-200">
               <div className="flex items-start gap-3">
-                <div className="w-8 h-8 rounded-xl bg-[#009668] text-white flex items-center justify-center flex-shrink-0 shadow-sm mt-0.5">
+                <div className="w-8 h-8 rounded-xl bg-[#3a7d4e] text-white flex items-center justify-center flex-shrink-0 shadow-sm mt-0.5">
                   <svg
                     viewBox="0 0 24 24"
                     fill="none"
@@ -2662,15 +2585,15 @@ export default function ProfSubmit() {
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h4 className="text-[13.5px] font-bold text-[#007a55]">
+                    <h4 className="text-[13.5px] font-bold text-[#2f7043]">
                       {autofillBanner.message}
                     </h4>
-                    <span className="rounded-full bg-[#009668] px-2 py-0.5 text-[10.5px] font-bold text-white">
+                    <span className="rounded-full bg-[#3a7d4e] px-2 py-0.5 text-[10.5px] font-bold text-white">
                       Live Synced
                     </span>
                   </div>
                   {autofillBanner.details && (
-                    <p className="text-[12px] text-[#4b6a55] mt-0.5 leading-relaxed">
+                    <p className="text-[12px] text-[#5a6b5e] mt-0.5 leading-relaxed">
                       {autofillBanner.details}
                     </p>
                   )}
@@ -2679,7 +2602,7 @@ export default function ProfSubmit() {
               <button
                 type="button"
                 onClick={() => setAutofillBanner(null)}
-                className="text-[#718576] hover:text-[#111c14] text-[13px] font-bold p-1 rounded-lg hover:bg-[#e2f5ec]"
+                className="text-[#718576] hover:text-[#111c14] text-[13px] font-bold p-1 rounded-lg hover:bg-[#dcebe1]"
                 title="Dismiss banner"
               >
                 ✕
@@ -2688,8 +2611,8 @@ export default function ProfSubmit() {
           )}
 
           {courses.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-[#a3d9bc] bg-[#fafbfa] p-8 text-center">
-              <div className="w-12 h-12 mx-auto mb-3 rounded-2xl bg-[#eaf4ee] flex items-center justify-center text-[#009668]">
+            <div className="rounded-2xl border border-dashed border-[#cfe3d6] bg-[#fafbfa] p-8 text-center">
+              <div className="w-12 h-12 mx-auto mb-3 rounded-2xl bg-[#eaf4ee] flex items-center justify-center text-[#3a7d4e]">
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
@@ -2713,7 +2636,7 @@ export default function ProfSubmit() {
                   type="button"
                   onClick={handleSyncFromGoogleMeet}
                   disabled={isSyncingMeet}
-                  className="px-3.5 py-2 rounded-xl text-[12px] font-bold border border-[#009668] bg-[#f0faf5] text-[#009668] hover:bg-[#e2f5ec] transition-all flex items-center gap-1.5"
+                  className="px-3.5 py-2 rounded-xl text-[12px] font-bold border border-[#3a7d4e] bg-[#eaf4ee] text-[#3a7d4e] hover:bg-[#dcebe1] transition-all flex items-center gap-1.5"
                 >
                   Auto-fill from Meet
                 </button>
@@ -2723,7 +2646,7 @@ export default function ProfSubmit() {
                   className="px-4 py-2 rounded-xl text-[12px] font-bold text-white transition-all shadow-sm"
                   style={{
                     background:
-                      "linear-gradient(135deg, #009668 0%, #00b87a 100%)",
+                      "#3a7d4e",
                   }}
                 >
                   Add Course ({unaddedCourses.length} available)
@@ -2734,16 +2657,16 @@ export default function ProfSubmit() {
             courses.map((course, idx) => (
               <div
                 key={course.id}
-                className="bg-white rounded-2xl border p-6 transition-all"
+                className="bg-white rounded-3xl border p-6 transition-all"
                 style={{
-                  borderColor: "#a3d9bc",
+                  borderColor: "#cfe3d6",
                   boxShadow: "0 2px 8px 0 rgba(0,30,15,0.06)",
                 }}
               >
                 {/* Course Top Bar */}
                 <div className="flex items-center justify-between pb-4 border-b border-[#eef2ef] mb-5">
                   <div className="flex items-center gap-3">
-                    <span className="w-7 h-7 rounded-lg bg-[#009668] text-white text-[12px] font-black flex items-center justify-center">
+                    <span className="w-7 h-7 rounded-lg bg-[#3a7d4e] text-white text-[12px] font-black flex items-center justify-center">
                       0{idx + 3}
                     </span>
                     <div>
@@ -2759,7 +2682,7 @@ export default function ProfSubmit() {
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-lg bg-[#f0faf5] px-2.5 py-1.5 text-[11px] font-bold text-[#009668]">
+                    <span className="inline-flex items-center gap-1 rounded-lg bg-[#eaf4ee] px-2.5 py-1.5 text-[11px] font-bold text-[#3a7d4e]">
                       <svg
                         viewBox="0 0 24 24"
                         fill="none"
@@ -2775,7 +2698,7 @@ export default function ProfSubmit() {
                     <button
                       type="button"
                       onClick={() => openClassRowModal(course.id)}
-                      className="px-3 py-1.5 rounded-lg text-[12px] font-bold border border-[#009668] text-[#009668] hover:bg-[#f0faf5] transition-colors flex items-center gap-1.5"
+                      className="px-3 py-1.5 rounded-lg text-[12px] font-bold border border-[#3a7d4e] text-[#3a7d4e] hover:bg-[#eaf4ee] transition-colors flex items-center gap-1.5"
                     >
                       <svg
                         viewBox="0 0 24 24"
@@ -2814,22 +2737,22 @@ export default function ProfSubmit() {
                   <table
                     className="w-full border-collapse"
                     style={{
-                      border: "1.5px solid #111c14",
-                      fontFamily: "'Inter', system-ui, sans-serif",
+                      border: "1px solid #d7e0d9",
+                      fontFamily: "inherit",
                     }}
                   >
                     <tbody>
                       {/* Top Row: COURSE [N] | [COURSE TITLE] */}
                       <tr>
                         <td
-                          style={{ border: "1.5px solid #111c14" }}
+                          style={{ border: "1px solid #d7e0d9" }}
                           className="w-40 sm:w-44 px-4 py-3.5 text-center font-black text-[13px] tracking-wider uppercase bg-[#fafbfa] text-[#111c14]"
                         >
                           COURSE {idx + 1}
                         </td>
                         <td
                           colSpan={5}
-                          style={{ border: "1.5px solid #111c14" }}
+                          style={{ border: "1px solid #d7e0d9" }}
                           className="px-4 py-3.5 font-bold text-[13.5px] sm:text-[14px] tracking-wide uppercase bg-white text-[#111c14]"
                         >
                           {course.title}
@@ -2839,37 +2762,37 @@ export default function ProfSubmit() {
                       {/* Column Headers Row */}
                       <tr className="bg-[#fafbfa]">
                         <th
-                          style={{ border: "1px solid #111c14" }}
+                          style={{ border: "1px solid #e4eae6" }}
                           className="w-24 px-3 py-2.5 text-center text-[12px] font-bold text-[#111c14]"
                         >
                           Code
                         </th>
                         <th
-                          style={{ border: "1px solid #111c14" }}
+                          style={{ border: "1px solid #e4eae6" }}
                           className="px-3 py-2.5 text-center text-[12px] font-bold text-[#111c14]"
                         >
                           Program, Year &amp; Section
                         </th>
                         <th
-                          style={{ border: "1px solid #111c14" }}
+                          style={{ border: "1px solid #e4eae6" }}
                           className="w-20 px-3 py-2.5 text-center text-[12px] font-bold text-[#111c14]"
                         >
                           Units
                         </th>
                         <th
-                          style={{ border: "1px solid #111c14" }}
+                          style={{ border: "1px solid #e4eae6" }}
                           className="w-32 px-3 py-2.5 text-center text-[12px] font-bold text-[#111c14]"
                         >
                           Days
                         </th>
                         <th
-                          style={{ border: "1px solid #111c14" }}
+                          style={{ border: "1px solid #e4eae6" }}
                           className="px-3 py-2.5 text-center text-[12px] font-bold text-[#111c14]"
                         >
                           Time
                         </th>
                         <th
-                          style={{ border: "1px solid #111c14" }}
+                          style={{ border: "1px solid #e4eae6" }}
                           className="w-32 px-3 py-2.5 text-center text-[12px] font-bold text-[#111c14]"
                         >
                           Campus
@@ -2881,7 +2804,7 @@ export default function ProfSubmit() {
                         <tr>
                           <td
                             colSpan={6}
-                            style={{ border: "1px solid #111c14" }}
+                            style={{ border: "1px solid #e4eae6" }}
                             className="text-center py-6 text-[12.5px] text-gray-500 bg-[#fefefe]"
                           >
                             No class section schedule added yet. Click &quot;Add
@@ -2895,37 +2818,37 @@ export default function ProfSubmit() {
                             className="group hover:bg-[#fbfcfb] transition-colors"
                           >
                             <td
-                              style={{ border: "1px solid #111c14" }}
+                              style={{ border: "1px solid #e4eae6" }}
                               className="px-3 py-3 text-center text-[12.5px] font-bold text-[#111c14]"
                             >
                               {row.code}
                             </td>
                             <td
-                              style={{ border: "1px solid #111c14" }}
+                              style={{ border: "1px solid #e4eae6" }}
                               className="px-3 py-3 text-center text-[12.5px] font-semibold text-[#111c14]"
                             >
                               {row.section}
                             </td>
                             <td
-                              style={{ border: "1px solid #111c14" }}
+                              style={{ border: "1px solid #e4eae6" }}
                               className="px-3 py-3 text-center text-[12.5px] font-semibold text-[#111c14]"
                             >
                               {row.units}
                             </td>
                             <td
-                              style={{ border: "1px solid #111c14" }}
+                              style={{ border: "1px solid #e4eae6" }}
                               className="px-3 py-3 text-center text-[12.5px] font-bold text-[#111c14] tracking-wide"
                             >
                               {row.days}
                             </td>
                             <td
-                              style={{ border: "1px solid #111c14" }}
+                              style={{ border: "1px solid #e4eae6" }}
                               className="px-3 py-3 text-center text-[12px] font-medium text-[#111c14]"
                             >
                               {row.time}
                             </td>
                             <td
-                              style={{ border: "1px solid #111c14" }}
+                              style={{ border: "1px solid #e4eae6" }}
                               className="px-3 py-3 text-center text-[12.5px] font-bold uppercase text-[#111c14]"
                             >
                               <div className="flex items-center justify-center gap-1.5">
@@ -2936,7 +2859,7 @@ export default function ProfSubmit() {
                                     onClick={() =>
                                       openClassRowModal(course.id, row)
                                     }
-                                    className="rounded p-0.5 text-[#009668] hover:bg-[#eaf4ee]"
+                                    className="rounded p-0.5 text-[#3a7d4e] hover:bg-[#eaf4ee]"
                                     title="Edit row"
                                   >
                                     <svg
@@ -2980,7 +2903,7 @@ export default function ProfSubmit() {
                       <tr>
                         <td
                           colSpan={6}
-                          style={{ border: "1.5px solid #111c14" }}
+                          style={{ border: "1px solid #d7e0d9" }}
                           className="px-4 py-3 bg-[#fafbfa]"
                         >
                           <div className="flex flex-wrap items-center gap-2">
@@ -3028,7 +2951,7 @@ export default function ProfSubmit() {
                                     .join(","),
                                 );
                               }}
-                              className="h-11 rounded-xl border border-[#e8eeea] bg-[#fafbfa] px-3.5 text-[12.5px] font-semibold text-[#111c14] outline-none transition-colors focus:border-[#009668] focus:bg-white"
+                              className="h-11 rounded-xl border border-[#e2e8e4] bg-[#fafbfa] px-3.5 text-[12.5px] font-semibold text-[#111c14] outline-none transition-colors focus:border-[#3a7d4e] focus:bg-white"
                             />
                             <span className="text-[11.5px] font-medium text-[#718576]">
                               Select each date from the calendar
@@ -3047,7 +2970,7 @@ export default function ProfSubmit() {
                               {getHeldDates(course.datesHeld).map((date) => (
                                 <span
                                   key={date}
-                                  className="inline-flex items-center gap-1 rounded-md border border-[#a3d9bc] bg-[#f0faf5] px-2 py-1 text-[11.5px] font-semibold text-[#007a55]"
+                                  className="inline-flex items-center gap-1 rounded-md border border-[#cfe3d6] bg-[#eaf4ee] px-2 py-1 text-[11.5px] font-semibold text-[#2f7043]"
                                 >
                                   {formatHeldDate(date)}
                                   <button
@@ -3083,20 +3006,20 @@ export default function ProfSubmit() {
                   <table
                     className="w-full border-collapse"
                     style={{
-                      border: "1.5px solid #111c14",
-                      fontFamily: "'Inter', system-ui, sans-serif",
+                      border: "1px solid #d7e0d9",
+                      fontFamily: "inherit",
                     }}
                   >
                     <tbody>
                       <tr>
                         <td
-                          style={{ border: "1px solid #111c14" }}
+                          style={{ border: "1px solid #e4eae6" }}
                           className="w-48 sm:w-56 px-4 py-3 text-[12.5px] font-bold text-[#111c14] bg-[#fafbfa] align-top"
                         >
                           Topics Discussed
                         </td>
                         <td
-                          style={{ border: "1px solid #111c14" }}
+                          style={{ border: "1px solid #e4eae6" }}
                           className="px-4 py-2.5 text-[13px] text-[#111c14] bg-white"
                         >
                           <input
@@ -3117,13 +3040,13 @@ export default function ProfSubmit() {
                       </tr>
                       <tr>
                         <td
-                          style={{ border: "1px solid #111c14" }}
+                          style={{ border: "1px solid #e4eae6" }}
                           className="w-48 sm:w-56 px-4 py-3 text-[12.5px] font-bold text-[#111c14] bg-[#fafbfa] align-top"
                         >
                           Task/Activity Description
                         </td>
                         <td
-                          style={{ border: "1px solid #111c14" }}
+                          style={{ border: "1px solid #e4eae6" }}
                           className="px-4 py-2.5 text-[13px] text-[#111c14] bg-white"
                         >
                           <input
@@ -3153,8 +3076,8 @@ export default function ProfSubmit() {
           <button
             type="button"
             onClick={() => setIsAddCourseModalOpen(true)}
-            className="w-full py-4 rounded-2xl border-2 border-dashed font-bold text-[13px] transition-all flex items-center justify-center gap-2 hover:bg-[#f0faf5] hover:border-[#009668] active:scale-[0.995]"
-            style={{ borderColor: "#a3d9bc", color: "#009668" }}
+            className="w-full py-4 rounded-2xl border-2 border-dashed font-bold text-[13px] transition-all flex items-center justify-center gap-2 hover:bg-[#eaf4ee] hover:border-[#3a7d4e] active:scale-[0.995]"
+            style={{ borderColor: "#cfe3d6", color: "#3a7d4e" }}
           >
             <svg
               viewBox="0 0 24 24"
@@ -3197,21 +3120,21 @@ export default function ProfSubmit() {
               }}
               className="rounded-xl border-2 border-dashed p-7 flex flex-col items-center justify-center cursor-pointer transition-all select-none"
               style={{
-                borderColor: isDragOver ? "#009668" : "#cad5cc",
+                borderColor: isDragOver ? "#3a7d4e" : "#e2e8e4",
                 background: isDragOver
                   ? "#eaf4ee"
                   : uploadedFile
-                    ? "#f0faf5"
+                    ? "#eaf4ee"
                     : "#fafbfa",
               }}
             >
               {uploadedFile ? (
                 <>
-                  <div className="w-10 h-10 rounded-xl flex items-center justify-center mb-2 bg-[#d4f0e4]">
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center mb-2 bg-[#dcebe1]">
                     <svg
                       viewBox="0 0 24 24"
                       fill="none"
-                      stroke="#009668"
+                      stroke="#3a7d4e"
                       strokeWidth="2"
                       className="w-5 h-5"
                     >
@@ -3219,7 +3142,7 @@ export default function ProfSubmit() {
                       <circle cx="12" cy="12" r="10" />
                     </svg>
                   </div>
-                  <p className="text-[13px] font-bold text-[#009668]">
+                  <p className="text-[13px] font-bold text-[#3a7d4e]">
                     {uploadedFile}
                   </p>
                   <p className="text-[11px] mt-1 text-[#8fa394]">
@@ -3232,7 +3155,7 @@ export default function ProfSubmit() {
                     <svg
                       viewBox="0 0 24 24"
                       fill="none"
-                      stroke="#009668"
+                      stroke="#3a7d4e"
                       strokeWidth="2"
                       className="w-5 h-5"
                     >
@@ -3264,12 +3187,12 @@ export default function ProfSubmit() {
               placeholder="Provide any additional clarifications, make-up classes, or notes..."
               className="w-full p-4 rounded-xl border text-[13px] leading-relaxed outline-none transition-colors resize-none placeholder:text-gray-300"
               style={{
-                borderColor: "#e8eeea",
+                borderColor: "#e2e8e4",
                 color: "#3d4a41",
                 background: "#fafbfa",
               }}
-              onFocus={(e) => (e.target.style.borderColor = "#009668")}
-              onBlur={(e) => (e.target.style.borderColor = "#e8eeea")}
+              onFocus={(e) => (e.target.style.borderColor = "#3a7d4e")}
+              onBlur={(e) => (e.target.style.borderColor = "#e2e8e4")}
             />
           </SectionCard>{" "}
         </div>
@@ -3284,7 +3207,7 @@ export default function ProfSubmit() {
                 type="button"
                 onClick={() => void rescanTemplate()}
                 disabled={fieldsLoading}
-                className="px-3 py-1.5 rounded-lg text-[12px] font-bold border border-[#009668] text-[#009668] hover:bg-[#f0faf5] transition-colors disabled:opacity-50"
+                className="px-3 py-1.5 rounded-lg text-[12px] font-bold border border-[#3a7d4e] text-[#3a7d4e] hover:bg-[#eaf4ee] transition-colors disabled:opacity-50"
               >
                 {fieldsLoading ? "Scanning…" : "Rescan format"}
               </button>
@@ -3330,7 +3253,7 @@ export default function ProfSubmit() {
             if (e.target === e.currentTarget) setIsAddCourseModalOpen(false);
           }}
         >
-          <div className="w-full max-w-[540px] rounded-2xl bg-white p-6 shadow-2xl border border-[#cad5cc] animate-in fade-in zoom-in-95 duration-150">
+          <div className="w-full max-w-[540px] rounded-2xl bg-white p-6 shadow-2xl border border-[#e2e8e4] animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-start justify-between mb-4">
               <div>
                 <h3 className="text-[16px] font-bold text-[#111c14]">
@@ -3360,11 +3283,11 @@ export default function ProfSubmit() {
                 catalog.
               </div>
             ) : unaddedCourses.length === 0 ? (
-              <div className="py-6 px-4 text-center rounded-xl bg-[#f0faf5] border border-[#a3d9bc]">
-                <p className="text-[13px] font-bold text-[#009668]">
+              <div className="py-6 px-4 text-center rounded-xl bg-[#eaf4ee] border border-[#cfe3d6]">
+                <p className="text-[13px] font-bold text-[#3a7d4e]">
                   All Assigned Courses Already Added
                 </p>
-                <p className="text-[12px] text-[#4b6a55] mt-1">
+                <p className="text-[12px] text-[#5a6b5e] mt-1">
                   All {availableCourses.length} courses in your assigned load
                   are currently part of this report. You cannot add courses that
                   are not assigned to you.
@@ -3384,12 +3307,12 @@ export default function ProfSubmit() {
                       className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 transition-colors ${
                         isAdded
                           ? "bg-gray-50 border-gray-200 opacity-60"
-                          : "bg-white border-[#cad5cc] hover:border-[#009668] hover:bg-[#fbfdfc]"
+                          : "bg-white border-[#e2e8e4] hover:border-[#3a7d4e] hover:bg-[#fbfdfc]"
                       }`}
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-[#eaf4ee] text-[#009668] border border-[#a3d9bc]">
+                          <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-[#eaf4ee] text-[#3a7d4e] border border-[#cfe3d6]">
                             {dbC.code}
                           </span>
                           <span className="text-[11px] font-semibold text-gray-500">
@@ -3414,7 +3337,7 @@ export default function ProfSubmit() {
                         <button
                           type="button"
                           onClick={() => handleAddCourseFromDb(dbC)}
-                          className="px-3 py-1.5 rounded-lg text-[12px] font-bold bg-[#009668] text-white hover:bg-[#008059] transition-colors whitespace-nowrap active:scale-95"
+                          className="px-3 py-1.5 rounded-lg text-[12px] font-bold bg-[#3a7d4e] text-white hover:bg-[#2f7043] transition-colors whitespace-nowrap active:scale-95"
                         >
                           + Add Course
                         </button>
@@ -3451,7 +3374,7 @@ export default function ProfSubmit() {
             aria-modal="true"
             aria-labelledby="add-class-title"
             onKeyDown={(e) => e.key === "Escape" && closeClassRowModal()}
-            className="w-full max-w-[460px] rounded-2xl bg-white p-6 shadow-2xl border border-[#cad5cc]"
+            className="w-full max-w-[460px] rounded-2xl bg-white p-6 shadow-2xl border border-[#e2e8e4]"
           >
             <header className="mb-4 flex items-center justify-between">
               <div>
@@ -3483,7 +3406,7 @@ export default function ProfSubmit() {
                   <input
                     readOnly
                     value={classRowDraft.code}
-                    className="mt-1 block h-9 w-full rounded-xl border px-3 text-[12px] font-bold uppercase bg-gray-50 border-[#cad5cc] text-[#111c14] cursor-not-allowed"
+                    className="mt-1 block h-9 w-full rounded-xl border px-3 text-[12px] font-bold uppercase bg-gray-50 border-[#e2e8e4] text-[#111c14] cursor-not-allowed"
                   />
                 </label>
 
@@ -3501,7 +3424,7 @@ export default function ProfSubmit() {
                         }),
                       )
                     }
-                    className="mt-1 block h-9 w-full rounded-xl border px-3 text-[12px] font-medium border-[#cad5cc] text-[#111c14] outline-none focus:border-[#009668]"
+                    className="mt-1 block h-9 w-full rounded-xl border px-3 text-[12px] font-medium border-[#e2e8e4] text-[#111c14] outline-none focus:border-[#3a7d4e]"
                   />
                 </label>
               </div>
@@ -3519,7 +3442,7 @@ export default function ProfSubmit() {
                         program: e.target.value,
                       })
                     }
-                    className="mt-1 block h-9 w-full rounded-xl border px-2 text-[12px] font-medium uppercase border-[#cad5cc] text-[#111c14] outline-none focus:border-[#009668] bg-white"
+                    className="mt-1 block h-9 w-full rounded-xl border px-2 text-[12px] font-medium uppercase border-[#e2e8e4] text-[#111c14] outline-none focus:border-[#3a7d4e] bg-white"
                   >
                     <option value="">Select</option>
                     {programCodes.map((code) => (
@@ -3541,7 +3464,7 @@ export default function ProfSubmit() {
                         year: e.target.value,
                       })
                     }
-                    className="mt-1 block h-9 w-full rounded-xl border px-2 text-[12px] font-medium border-[#cad5cc] text-[#111c14] outline-none focus:border-[#009668] bg-white"
+                    className="mt-1 block h-9 w-full rounded-xl border px-2 text-[12px] font-medium border-[#e2e8e4] text-[#111c14] outline-none focus:border-[#3a7d4e] bg-white"
                   >
                     <option value="">Select</option>
                     {["1", "2", "3", "4"].map((year) => (
@@ -3563,7 +3486,7 @@ export default function ProfSubmit() {
                         section: e.target.value,
                       })
                     }
-                    className="mt-1 block h-9 w-full rounded-xl border px-2 text-[12px] font-medium border-[#cad5cc] text-[#111c14] outline-none focus:border-[#009668] bg-white"
+                    className="mt-1 block h-9 w-full rounded-xl border px-2 text-[12px] font-medium border-[#e2e8e4] text-[#111c14] outline-none focus:border-[#3a7d4e] bg-white"
                   >
                     <option value="">Select</option>
                     {["A", "B", "C", "D"].map((section) => (
@@ -3586,7 +3509,7 @@ export default function ProfSubmit() {
                         campus: e.target.value,
                       })
                     }
-                    className="mt-1 block h-9 w-full rounded-xl border px-3 text-[12px] font-medium uppercase border-[#cad5cc] text-[#111c14] outline-none focus:border-[#009668] bg-white"
+                    className="mt-1 block h-9 w-full rounded-xl border px-3 text-[12px] font-medium uppercase border-[#e2e8e4] text-[#111c14] outline-none focus:border-[#3a7d4e] bg-white"
                   >
                     <option value="CONGRESS">CONGRESS</option>
                     <option value="SOUTH">SOUTH</option>
@@ -3627,7 +3550,7 @@ export default function ProfSubmit() {
                         }}
                         className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-all ${
                           isSelected
-                            ? "bg-[#009668] text-white shadow-xs"
+                            ? "bg-[#3a7d4e] text-white shadow-xs"
                             : "bg-gray-100 text-gray-700 hover:bg-gray-200"
                         }`}
                       >
@@ -3662,7 +3585,7 @@ export default function ProfSubmit() {
                               ),
                             )
                           }
-                          className="mt-1 block h-9 w-full rounded-xl border px-3 text-[12px] font-medium border-[#cad5cc] text-[#111c14] outline-none focus:border-[#009668]"
+                          className="mt-1 block h-9 w-full rounded-xl border px-3 text-[12px] font-medium border-[#e2e8e4] text-[#111c14] outline-none focus:border-[#3a7d4e]"
                         />
                       </label>
                       <label className="text-[10px] font-bold uppercase tracking-wider text-[#5a6b5e]">
@@ -3681,7 +3604,7 @@ export default function ProfSubmit() {
                               ),
                             )
                           }
-                          className="mt-1 block h-9 w-full rounded-xl border px-3 text-[12px] font-medium border-[#cad5cc] text-[#111c14] outline-none focus:border-[#009668]"
+                          className="mt-1 block h-9 w-full rounded-xl border px-3 text-[12px] font-medium border-[#e2e8e4] text-[#111c14] outline-none focus:border-[#3a7d4e]"
                         />
                       </label>
                     </div>
@@ -3718,7 +3641,7 @@ export default function ProfSubmit() {
                 onClick={saveClassRow}
                 disabled={!isValidClassRowDraft(classRowDraft)}
                 className="rounded-xl px-5 py-2 text-[12px] font-bold text-white transition-opacity disabled:opacity-50"
-                style={{ background: "#009668" }}
+                style={{ background: "#3a7d4e" }}
               >
                 {editingRowId ? "Save Changes" : "Add Row"}
               </button>
@@ -3727,112 +3650,52 @@ export default function ProfSubmit() {
         </div>
       )}
 
-      {/* ── STICKY FOOTER ── */}
-      <div
-        className="fixed bottom-0 left-64 right-0 z-30 px-8 py-4 flex items-center justify-between"
-        style={{
-          background: "rgba(255,255,255,0.96)",
-          backdropFilter: "blur(12px)",
-          borderTop: "1px solid #e8eeea",
-          boxShadow: "0 -2px 16px 0 rgba(0,60,30,0.07)",
-        }}
+      {/* ── ACTION BAR ── */}
+      <StickyActionBar
+        tone={isRevision ? "danger" : "brand"}
+        status={isRevision ? "Revision mode: " + revisionRef : "Review your report before submitting"}
       >
-        <div className="flex items-center gap-2">
-          <span
-            className="w-2 h-2 rounded-full animate-pulse"
-            style={{ background: isRevision ? "#c0392b" : "#009668" }}
-          />
-          <span
-            className="text-[12.5px] font-semibold"
-            style={{ color: isRevision ? "#c0392b" : "#009668" }}
-          >
-            {isRevision
-              ? `Revision Mode: ${revisionRef}`
-              : "Draft automatically synchronized"}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            disabled={isExporting || fieldsLoading}
-            onClick={() => void requestFields("preview")}
-            className="px-4 py-2.5 rounded-xl border text-[13px] font-semibold transition-all hover:bg-[#f7f9f8] active:scale-[0.98] disabled:opacity-50"
-            style={{ borderColor: "#cad5cc", color: "#3d4a41" }}
-          >
-            Preview and Export
-          </button>
-
-          <button
-            type="button"
-            onClick={() => navigate("/prof")}
-            className="px-5 py-2.5 rounded-xl border text-[13px] font-semibold transition-all hover:bg-[#f7f9f8] active:scale-[0.98]"
-            style={{ borderColor: "#e8eeea", color: "#5a6b5e" }}
-          >
-            Cancel
-          </button>
-
-          <button
-            type="submit"
-            form="submit-form"
-            disabled={
-              isSubmitting || courses.length === 0 || selectedPeriodSubmitted
-            }
-            className="px-6 py-2.5 rounded-xl text-[13px] font-bold text-white transition-all flex items-center gap-2 active:scale-[0.98] disabled:opacity-70 shadow-md cursor-pointer"
-            style={{
-              background: isSubmitting
-                ? "#5abf97"
-                : isRevision
-                  ? "linear-gradient(135deg,#c0392b 0%,#e74c3c 100%)"
-                  : "linear-gradient(135deg,#009668 0%,#00b87a 100%)",
-            }}
-          >
-            {isSubmitting ? (
-              <>
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  className="w-4 h-4 animate-spin"
-                >
-                  <circle cx="12" cy="12" r="10" opacity="0.25" />
-                  <path d="M12 2a10 10 0 0110 10" />
-                </svg>
-                Submitting…
-              </>
-            ) : isRevision ? (
-              <>
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  className="w-4 h-4"
-                >
-                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                </svg>
-                Resubmit with Changes
-              </>
-            ) : (
-              <>
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  className="w-4 h-4"
-                >
-                  <line x1="22" y1="2" x2="11" y2="13" />
-                  <polygon points="22 2 15 22 11 13 2 9 22 2" />
-                </svg>
-                Submit Accomplishment Report
-              </>
-            )}
-          </button>
-        </div>
-      </div>
+        <button
+          type="button"
+          disabled={isExporting || fieldsLoading}
+          onClick={() => void requestFields("preview")}
+          className={actionBtn.ghost}
+        >
+          Preview and Export
+        </button>
+        <button
+          type="button"
+          onClick={() => navigate("/prof")}
+          className={actionBtn.ghost}
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          form="submit-form"
+          disabled={
+            isSubmitting || courses.length === 0 || selectedPeriodSubmitted
+          }
+          className={isRevision ? actionBtn.danger : actionBtn.primary}
+        >
+          {isSubmitting ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Submitting…
+            </>
+          ) : isRevision ? (
+            <>
+              <Pencil className="h-4 w-4" />
+              Resubmit with Changes
+            </>
+          ) : (
+            <>
+              <Send className="h-4 w-4" />
+              Submit Accomplishment Report
+            </>
+          )}
+        </button>
+      </StickyActionBar>
       {fieldsAction && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4"
@@ -3846,7 +3709,7 @@ export default function ProfSubmit() {
               confirmFields();
             }}
             onKeyDown={(e) => e.key === "Escape" && setFieldsAction(null)}
-            className="flex max-h-[90vh] w-full max-w-[560px] flex-col rounded-2xl border border-[#cad5cc] bg-white shadow-2xl"
+            className="flex max-h-[90vh] w-full max-w-[560px] flex-col rounded-2xl border border-[#e2e8e4] bg-white shadow-2xl"
           >
             <header className="border-b border-[#eef2ef] px-6 py-4">
               <h3 className="text-[15px] font-bold text-[#111c14]">
@@ -3884,7 +3747,7 @@ export default function ProfSubmit() {
                       className={inputCls}
                       style={{
                         ...inputStyle,
-                        borderColor: value.trim() ? "#e8eeea" : "#fcd34d",
+                        borderColor: value.trim() ? "#e2e8e4" : "#fcd34d",
                       }}
                     />
                     {!value.trim() && (
@@ -3908,7 +3771,7 @@ export default function ProfSubmit() {
               <button
                 type="submit"
                 className="rounded-xl px-5 py-2 text-[12px] font-bold text-white"
-                style={{ background: "#009668" }}
+                style={{ background: "#3a7d4e" }}
               >
                 {fieldsAction === "submit"
                   ? "Continue & Submit"
@@ -3933,7 +3796,7 @@ export default function ProfSubmit() {
             aria-modal="true"
             aria-label="Export preview"
             onKeyDown={(e) => e.key === "Escape" && closePreview()}
-            className="flex max-h-[92vh] w-full max-w-[960px] flex-col rounded-2xl border border-[#cad5cc] bg-white shadow-2xl"
+            className="flex max-h-[92vh] w-full max-w-[960px] flex-col rounded-2xl border border-[#e2e8e4] bg-white shadow-2xl"
           >
             <header className="flex items-center justify-between border-b border-[#eef2ef] px-5 py-3.5">
               <div>
@@ -3979,7 +3842,7 @@ export default function ProfSubmit() {
                   disabled={isExporting || previewLoading || !previewBytes}
                   onClick={() => void exportFromPreview(kind)}
                   className="rounded-xl border px-4 py-2 text-[12px] font-bold uppercase disabled:opacity-50"
-                  style={{ borderColor: "#009668", color: "#009668" }}
+                  style={{ borderColor: "#3a7d4e", color: "#3a7d4e" }}
                 >
                   {isExporting
                     ? "Exporting…"

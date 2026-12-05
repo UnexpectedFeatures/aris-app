@@ -81,7 +81,7 @@ export default function DtrPreviewModal({ open, onClose, data }: Props) {
   };
 
   const btn =
-    "px-4 py-2 rounded-xl text-[12.5px] font-bold border border-[#009668] text-[#009668] bg-[#f0faf5] hover:bg-[#e2f5ec] transition-colors disabled:opacity-50";
+    "px-4 py-2 rounded-xl text-[12.5px] font-bold border border-[#3a7d4e] text-[#3a7d4e] bg-[#eaf4ee] hover:bg-[#dcebe1] transition-colors disabled:opacity-50";
   const canExport = status === "ready" && !exporting;
 
   return (
@@ -91,7 +91,7 @@ export default function DtrPreviewModal({ open, onClose, data }: Props) {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="flex max-h-[92vh] w-full max-w-[980px] flex-col rounded-2xl border border-[#cad5cc] bg-white p-5 shadow-2xl">
+      <div className="flex max-h-[92vh] w-full max-w-[980px] flex-col rounded-2xl border border-[#e2e8e4] bg-white p-5 shadow-2xl">
         <div className="mb-3 flex items-start justify-between">
           <div>
             <h3 className="text-[16px] font-bold text-[#111c14]">
