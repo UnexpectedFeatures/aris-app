@@ -175,10 +175,15 @@ export default function Login({
         prompt: "select_account",
         include_granted_scopes: "true",
       }).toString()
-      try {
-        await invoke("open_oauth_window", { url: authUrl.toString() });
-      } catch {
-        await openUrl(authUrl.toString());
+      const isMac = /mac/i.test(navigator.platform || navigator.userAgent)
+      if (isMac) {
+        await openUrl(authUrl.toString())
+      } else {
+        try {
+          await invoke("open_oauth_window", { url: authUrl.toString() });
+        } catch {
+          await openUrl(authUrl.toString());
+        }
       }
       await callback
     } catch (reason) {

@@ -23,7 +23,6 @@ import {
 // Dynamically configurable with backward-compatible legacy pipeline fallback.
 
 const STAGES = ["Checker", "Secretary", "HR", "Accounting"] as const;
-type StageRole = string;
 
 export type ApprovalStageItem = {
   id?: string;
