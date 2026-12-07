@@ -1,5 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState, type ReactNode } from "react";
+import {
+  BookOpen,
+  Cable,
+  CircleHelp,
+  Fingerprint,
+  MonitorPlay,
+  Settings2,
+} from "lucide-react";
 import { authenticatorApi as api } from "../../services/rustMiddleware";
 import { blockedText, useAuthenticator } from "../../services/useAuthenticator";
 import { toBridgeError, type BridgeError } from "../../data/types";
@@ -244,22 +252,26 @@ function AuthenticatorHero({
 
 // ─── User (professor) view ────────────────────────────────────────────────────
 
-const TUTORIAL: { title: string; body: string }[] = [
+const TUTORIAL: { title: string; body: string; icon: ReactNode }[] = [
   {
     title: "Connect the authenticator",
     body: "Plug the ARIS authenticator into a USB port on this workstation. Close any Arduino Serial Monitor first.",
+    icon: <Cable className="h-4 w-4" aria-hidden="true" />,
   },
   {
     title: "Set the COM port",
     body: "Click Refresh, pick the authenticator from the COM port list, then press Connect. The status badge should turn green.",
+    icon: <Settings2 className="h-4 w-4" aria-hidden="true" />,
   },
   {
     title: "Go to the Meet page",
     body: "Keep the authenticator connected and open the Meet page from the sidebar.",
+    icon: <MonitorPlay className="h-4 w-4" aria-hidden="true" />,
   },
   {
     title: "Launch a meet",
     body: "Start your meet while the authenticator is connected. Attendance is captured through the fingerprint sensor.",
+    icon: <Fingerprint className="h-4 w-4" aria-hidden="true" />,
   },
 ];
 
@@ -273,57 +285,96 @@ function HowToUse({
   // Steps 1–2 are detectable from device state; 3–4 happen on other pages.
   const done = [hasPorts || connected, connected, false, false];
   const current = done.findIndex((d) => !d);
+  const completedCount = done.filter(Boolean).length;
 
   return (
     <div
-      className="rounded-3xl bg-white p-5 shadow-[0_1px_2px_rgba(16,32,20,0.05)]"
-      style={{ border: "1px solid #eef1ef" }}
+      className="rounded-3xl border border-[#eef1ef] bg-white p-5 shadow-[0_1px_2px_rgba(16,32,20,0.05)]"
     >
-      <h2 className="text-[14px] font-semibold" style={{ color: "#111c14" }}>
-        How to use
-      </h2>
-      <p className="mt-0.5 text-[12px]" style={{ color: "#8fa394" }}>
-        Follow these steps to take attendance with the authenticator.
-      </p>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#eaf4ee] text-[#2f7043]">
+            <BookOpen className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <div>
+            <h2 className="text-[14px] font-semibold" style={{ color: "#111c14" }}>
+              Quick start
+            </h2>
+            <p className="mt-0.5 text-[12px] leading-relaxed" style={{ color: "#8fa394" }}>
+              Follow these steps to take attendance with the authenticator.
+            </p>
+          </div>
+        </div>
+        <span className="shrink-0 rounded-full bg-[#f3f6f3] px-2.5 py-1 text-[10px] font-semibold text-[#5a6b5e]">
+          {completedCount} / {TUTORIAL.length} done
+        </span>
+      </div>
 
-      <ol className="mt-4">
+      <div
+        className="mt-4 h-1.5 overflow-hidden rounded-full bg-[#eef1ef]"
+        role="progressbar"
+        aria-label="Authenticator setup progress"
+        aria-valuemin={0}
+        aria-valuemax={TUTORIAL.length}
+        aria-valuenow={completedCount}
+      >
+        <div
+          className="h-full rounded-full bg-[#3a7d4e] transition-[width]"
+          style={{ width: `${(completedCount / TUTORIAL.length) * 100}%` }}
+        />
+      </div>
+
+      <ol className="mt-4 space-y-2">
         {TUTORIAL.map((s, i) => {
           const isDone = done[i];
           const isCurrent = i === current;
-          const dot = isDone
-            ? "border-[#2f7043] bg-[#2f7043] text-white"
+          const stateLabel = isDone ? "Done" : isCurrent ? "Current" : "Up next";
+          const stateColor = isDone
+            ? "#2f7043"
             : isCurrent
-              ? "border-[#2f7043] bg-white text-[#2f7043]"
-              : "border-[#e2e8e4] bg-white text-[#8fa394]";
+              ? "#2f7043"
+              : "#8fa394";
           return (
-            <li key={s.title} className="flex gap-3">
-              <div className="flex flex-col items-center">
+            <li
+              key={s.title}
+              aria-current={isCurrent ? "step" : undefined}
+              className={`rounded-2xl border p-3 transition-colors ${
+                isCurrent
+                  ? "border-[#cfe6d8] bg-[#f3f8f4]"
+                  : isDone
+                    ? "border-[#e3eee6] bg-white"
+                    : "border-[#eef1ef] bg-[#fafbfa]"
+              }`}
+            >
+              <div className="flex items-start gap-3">
                 <span
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-semibold ${dot}`}
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                    isDone || isCurrent
+                      ? "bg-[#e4f1e8] text-[#2f7043]"
+                      : "bg-white text-[#8fa394]"
+                  }`}
                 >
-                  {isDone ? "✓" : i + 1}
+                  {s.icon}
                 </span>
-                {i < TUTORIAL.length - 1 && (
-                  <span
-                    className={`my-1 w-px flex-1 ${
-                      isDone ? "bg-[#2f7043]" : "bg-[#e2e8e4]"
-                    }`}
-                  />
-                )}
-              </div>
-              <div className="pb-5 last:pb-0">
-                <p
-                  className="text-[13px] font-semibold"
-                  style={{ color: "#111c14" }}
-                >
-                  {s.title}
-                </p>
-                <p
-                  className="mt-0.5 text-[12px] leading-relaxed"
-                  style={{ color: "#8fa394" }}
-                >
-                  {s.body}
-                </p>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                    <p className="text-[12.5px] font-semibold" style={{ color: "#111c14" }}>
+                      <span className="mr-1.5 text-[10px] font-semibold tracking-wide text-[#8fa394]">
+                        {String(i + 1).padStart(2, "0")}
+                      </span>
+                      {s.title}
+                    </p>
+                    <span
+                      className="text-[10px] font-semibold"
+                      style={{ color: stateColor }}
+                    >
+                      {stateLabel}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11.5px] leading-relaxed" style={{ color: "#738579" }}>
+                    {s.body}
+                  </p>
+                </div>
               </div>
             </li>
           );
@@ -336,18 +387,16 @@ function HowToUse({
         </div>
       )}
 
-      <div
-        className="mt-4 border-t pt-3 text-[12px]"
-        style={{ borderColor: "#f0f4f1", color: "#8fa394" }}
-      >
-        <p className="font-medium" style={{ color: "#111c14" }}>
-          Troubleshooting
-        </p>
-        <ul className="mt-1 list-disc space-y-0.5 pl-4">
+      <div className="mt-4 rounded-2xl border border-[#eef1ef] bg-[#fafbfa] p-3.5">
+        <div className="flex items-center gap-2">
+          <CircleHelp className="h-4 w-4 shrink-0 text-[#5a6b5e]" aria-hidden="true" />
+          <p className="text-[12px] font-semibold" style={{ color: "#111c14" }}>
+            Troubleshooting
+          </p>
+        </div>
+        <ul className="mt-2 space-y-1.5 pl-6 text-[11.5px] leading-relaxed" style={{ color: "#738579" }}>
           <li>No port listed? Re-plug the USB cable, then press Refresh.</li>
-          <li>
-            Connecting may reboot the device (~3 s). Wait before retrying.
-          </li>
+          <li>Connecting may reboot the device (~3 s). Wait before retrying.</li>
           <li>Don&apos;t disconnect while a meet is running.</li>
         </ul>
       </div>
