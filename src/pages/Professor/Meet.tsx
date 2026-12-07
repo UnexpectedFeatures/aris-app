@@ -1168,7 +1168,7 @@ export default function ProfMeet() {
   ].slice(0, 4);
 
   return (
-    <div className="flex flex-col gap-4 pb-4">
+    <div className="flex flex-col gap-5 pb-5">
       <section
         className="relative overflow-hidden rounded-3xl p-5 sm:p-6"
         style={{
@@ -1201,7 +1201,7 @@ export default function ProfMeet() {
       {activeCall && (
         <Card className="border border-[#eef1ef]">
           {/* Top In-App Meeting Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[#eef1ef]">
+          <div className="flex flex-col gap-4 border-b border-[#eef1ef] pb-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
               <span className="relative flex h-3.5 w-3.5 flex-shrink-0">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
@@ -1288,8 +1288,8 @@ export default function ProfMeet() {
           </div>
 
           {/* Active Call Control Card */}
-          <div className="mt-4 rounded-2xl bg-[#0d1a10] p-6 text-white border border-[#2b4c33]">
-            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div className="mt-5 rounded-2xl border border-[#2b4c33] bg-[#0d1a10] p-5 text-white sm:p-6">
+            <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
               <div>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#2b4c33] px-3 py-1 text-[11.5px] font-semibold text-[#a3d9b1] mb-2">
                   <span className="h-2 w-2 rounded-full bg-[#4cd964] animate-pulse"></span>
@@ -1357,11 +1357,11 @@ export default function ProfMeet() {
       )}
 
       {/* 3-Way Action Columns */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_260px]">
-        <div className="min-w-0">
-          <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="min-w-0 space-y-5">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
             {/* Card 1: Start Instant Meeting */}
-            <Card className="flex flex-col justify-between">
+            <Card className="flex h-full flex-col justify-between gap-5">
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <div
@@ -1509,7 +1509,7 @@ export default function ProfMeet() {
             </Card>
 
             {/* Card 2: Join Meeting with Code */}
-            <Card className="flex flex-col justify-between">
+            <Card className="flex h-full flex-col justify-between gap-5">
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <div
@@ -1581,7 +1581,7 @@ export default function ProfMeet() {
             </Card>
 
             {/* Card 3: Schedule Class Session */}
-            <Card className="flex flex-col justify-between">
+            <Card className="flex h-full flex-col justify-between gap-5">
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <div
@@ -1620,7 +1620,7 @@ export default function ProfMeet() {
           </div>
 
           {/* Interactive Camera & Microphone Pre-Call Tester */}
-          <Card className="mb-5">
+          <Card>
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
               <div>
                 <div className="flex items-center gap-2">
