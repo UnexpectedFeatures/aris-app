@@ -16,8 +16,8 @@ import {
 import { isTauri, invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { relaunch } from "@tauri-apps/plugin-process";
-import { BRAND } from "@/config/navigation";
-import { PageTitle, Card, Badge } from "@/components/ui";
+import { BRAND, BRAND_DARK } from "@/config/navigation";
+import { Card, Badge } from "@/components/ui";
 import { useUpdater } from "@/providers/UpdateProvider";
 import { useLatestClientRelease } from "@/hooks/useLatestClientRelease";
 
@@ -159,12 +159,37 @@ export default function SystemSettings() {
   };
 
   return (
-    <div className="pb-8 space-y-5">
-      <PageTitle
-        title="Download Manager"
-        subtitle="Manage ARIS client applications, live software updates, and installation packages."
-        action={
-          <div className="flex items-center gap-2">
+    <div className="flex flex-col gap-4 pb-4">
+      <section
+        className="relative overflow-hidden rounded-3xl p-5 sm:p-6"
+        style={{
+          backgroundColor: BRAND_DARK,
+          backgroundImage: [
+            "radial-gradient(circle at 88% 0%, rgba(58,125,78,0.40), transparent 46%)",
+            "radial-gradient(circle at 0% 115%, rgba(58,125,78,0.20), transparent 42%)",
+          ].join(", "),
+        }}
+      >
+        <div className="relative grid items-center gap-5 lg:grid-cols-[minmax(0,1fr)_auto]">
+          <div>
+            <p
+              className="text-[11px] font-semibold uppercase tracking-[0.2em]"
+              style={{ color: "#4a9d62" }}
+            >
+              System management
+            </p>
+            <h1 className="mt-2 text-[24px] font-bold leading-tight tracking-tight text-white">
+              Download Manager
+            </h1>
+            <p
+              className="mt-1.5 max-w-[540px] text-[14px] leading-relaxed"
+              style={{ color: "#9fbba8" }}
+            >
+              Manage ARIS client applications, live software updates, and
+              installation packages.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleRefreshAll}
@@ -177,11 +202,11 @@ export default function SystemSettings() {
               <span>{updateChecking ? "Checking…" : "Check for Updates"}</span>
             </button>
           </div>
-        }
-      />
+        </div>
+      </section>
 
       {/* In-App Live Update Status Banner */}
-      <Card className="border border-[#e2e8e4]">
+      <Card className="border border-[#eef1ef]">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
             <div
@@ -284,7 +309,7 @@ export default function SystemSettings() {
         </div>
 
         {updateError && (
-          <div className="mt-3 flex items-center gap-2 rounded-xl bg-red-50 p-2.5 text-[11.5px] text-red-700">
+          <div className="mt-3 flex items-center gap-2 rounded-xl border border-[#f0cfcb] bg-[#fbecec] p-2.5 text-[11.5px] text-[#c0392b]">
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{updateError}</span>
           </div>
@@ -301,15 +326,15 @@ export default function SystemSettings() {
       {/* Official Desktop Client Download */}
       <div>
         <div className="mb-3">
-          <h2 className="text-[14px] font-semibold text-[#111c14]">
+          <h2 className="text-[15px] font-semibold text-[#111c14]">
             Official Client Application
           </h2>
-          <p className="text-[12px] text-[#5a6b5e]">
+          <p className="text-[12.5px] text-[#8fa394]">
             Download the standalone installer or enterprise installation packages.
           </p>
         </div>
 
-        <Card className="flex flex-col justify-between border border-[#e2e8e4]">
+        <Card className="flex flex-col justify-between border border-[#eef1ef]">
           <div className="space-y-3.5">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
@@ -368,7 +393,7 @@ export default function SystemSettings() {
           </div>
 
           <div className="mt-4 pt-3 border-t border-[#f0f4f1] flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() =>
@@ -411,14 +436,14 @@ export default function SystemSettings() {
       </div>
 
       {/* Hardware Biometrics Provisioner & Drivers */}
-      <Card className="border border-[#e2e8e4]">
+      <Card className="border border-[#eef1ef]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#f0f4f1] text-[#3d4a41]">
               <Cpu className="h-5 w-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-[13.5px] font-bold text-[#111c14]">
                   USB Biometric Hardware &amp; Scanner Drivers
                 </h3>
@@ -466,7 +491,7 @@ export default function SystemSettings() {
       </Card>
 
       {/* Security & Verification Banner */}
-      <div className="rounded-2xl border border-[#e2e8e4] bg-white p-4 flex items-center justify-between gap-4">
+      <Card className="flex flex-col items-start justify-between gap-4 border border-[#eef1ef] sm:flex-row sm:items-center">
         <div className="flex items-center gap-3">
           <ShieldCheck className="h-5 w-5 text-[#3a7d4e] shrink-0" />
           <p className="text-[11.5px] text-[#5a6b5e]">
@@ -485,7 +510,7 @@ export default function SystemSettings() {
           <span>View GitHub Releases</span>
           <ExternalLink className="h-3 w-3" />
         </button>
-      </div>
+      </Card>
     </div>
   );
 }

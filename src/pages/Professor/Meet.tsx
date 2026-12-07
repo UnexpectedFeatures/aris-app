@@ -19,11 +19,10 @@ import {
   Fingerprint,
   Usb,
 } from "lucide-react";
-import { BRAND } from "@/config/navigation";
+import { BRAND, BRAND_DARK } from "@/config/navigation";
 import { useAuth } from "@/app/authContext";
 import {
   Card,
-  PageTitle,
   PrimaryButton,
   GhostButton,
   Badge,
@@ -1169,16 +1168,38 @@ export default function ProfMeet() {
   ].slice(0, 4);
 
   return (
-    <div className="pb-6">
-      {/* Header */}
-      <PageTitle
-        title="Google Meet"
-        subtitle="Host consultations, lectures, and departmental meetings directly on ARIS."
-      />
+    <div className="flex flex-col gap-4 pb-4">
+      <section
+        className="relative overflow-hidden rounded-3xl p-5 sm:p-6"
+        style={{
+          backgroundColor: BRAND_DARK,
+          backgroundImage: [
+            "radial-gradient(circle at 88% 0%, rgba(58,125,78,0.40), transparent 46%)",
+            "radial-gradient(circle at 0% 115%, rgba(58,125,78,0.20), transparent 42%)",
+          ].join(", "),
+        }}
+      >
+        <p
+          className="text-[11px] font-semibold uppercase tracking-[0.2em]"
+          style={{ color: "#4a9d62" }}
+        >
+          Meetings
+        </p>
+        <h1 className="mt-2 text-[24px] font-bold leading-tight tracking-tight text-white">
+          Google Meet
+        </h1>
+        <p
+          className="mt-1.5 max-w-[540px] text-[14px] leading-relaxed"
+          style={{ color: "#9fbba8" }}
+        >
+          Host consultations, lectures, and departmental meetings directly on
+          ARIS.
+        </p>
+      </section>
 
       {/* Active In-App Meeting Screen */}
       {activeCall && (
-        <div className="mb-6 rounded-3xl bg-white p-5 border border-[#dce3df] shadow-md">
+        <Card className="border border-[#eef1ef]">
           {/* Top In-App Meeting Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[#eef1ef]">
             <div className="flex items-center gap-3">
@@ -1187,7 +1208,7 @@ export default function ProfMeet() {
                 <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-red-500"></span>
               </span>
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <p
                     className="text-[15px] font-bold"
                     style={{ color: "#111c14" }}
@@ -1332,13 +1353,13 @@ export default function ProfMeet() {
               </div>
             </div>
           </div>
-        </div>
+        </Card>
       )}
 
       {/* 3-Way Action Columns */}
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_260px]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_260px]">
         <div className="min-w-0">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3 mb-5">
+          <div className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
             {/* Card 1: Start Instant Meeting */}
             <Card className="flex flex-col justify-between">
               <div>

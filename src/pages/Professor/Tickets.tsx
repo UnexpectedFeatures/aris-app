@@ -6,13 +6,12 @@ import {
   Card,
   GhostButton,
   Modal,
-  PageTitle,
   PrimaryButton,
   SearchInput,
   Tabs,
   initialsColor,
 } from "@/components/ui";
-import { BRAND } from "@/config/navigation";
+import { BRAND, BRAND_DARK } from "@/config/navigation";
 import { useAuth } from "@/app/authContext";
 import { useResource } from "@/hooks/useResource";
 import { useSupportRealtime } from "@/hooks/useSupportRealtime";
@@ -194,11 +193,37 @@ export default function Tickets() {
 
   return (
     <div className="pb-4">
-      <PageTitle
-        title={isAdmin ? "Support Tickets" : "My Tickets"}
-        subtitle={isAdmin ? "Review and respond to support tickets from staff and faculty." : "Track your support requests and replies."}
-        action={
-          <div className="flex items-center gap-2">
+      <section
+        className="relative mb-4 overflow-hidden rounded-3xl p-5 sm:p-6"
+        style={{
+          backgroundColor: BRAND_DARK,
+          backgroundImage: [
+            "radial-gradient(circle at 88% 0%, rgba(58,125,78,0.40), transparent 46%)",
+            "radial-gradient(circle at 0% 115%, rgba(58,125,78,0.20), transparent 42%)",
+          ].join(", "),
+        }}
+      >
+        <div className="relative grid items-center gap-5 lg:grid-cols-[minmax(0,1fr)_auto]">
+          <div>
+            <p
+              className="text-[11px] font-semibold uppercase tracking-[0.2em]"
+              style={{ color: "#4a9d62" }}
+            >
+              Support
+            </p>
+            <h1 className="mt-2 text-[24px] font-bold leading-tight tracking-tight text-white">
+              {isAdmin ? "Support Tickets" : "My Tickets"}
+            </h1>
+            <p
+              className="mt-1.5 max-w-[540px] text-[14px] leading-relaxed"
+              style={{ color: "#9fbba8" }}
+            >
+              {isAdmin
+                ? "Review and respond to support tickets from staff and faculty."
+                : "Track your support requests and replies."}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             <GhostButton onClick={() => void refreshTickets()}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4">
                 <path d="M23 4v6h-6M1 20v-6h6" />
@@ -213,16 +238,16 @@ export default function Tickets() {
               New Ticket
             </PrimaryButton>
           </div>
-        }
-      />
+        </div>
+      </section>
 
       {error && (
-        <div className="mb-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-[12.5px] text-red-700">
+        <div className="mb-3 rounded-xl border border-[#f0cfcb] bg-[#fbecec] px-4 py-2.5 text-[12.5px] text-[#c0392b]">
           {error}
         </div>
       )}
       {saveError && (
-        <div className="mb-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-[12.5px] text-red-700">
+        <div className="mb-3 rounded-xl border border-[#f0cfcb] bg-[#fbecec] px-4 py-2.5 text-[12.5px] text-[#c0392b]">
           {saveError}
         </div>
       )}
@@ -232,7 +257,7 @@ export default function Tickets() {
         {/* Left Column: Tickets Directory */}
         <Card className="flex flex-col overflow-hidden h-full" style={{ padding: 0 }}>
           <div className="p-4 border-b space-y-3" style={{ borderColor: "#eef1ef" }}>
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[13px] font-semibold uppercase tracking-wider text-[#111c14]">
                 Tickets ({filteredTickets.length})
               </span>
@@ -265,7 +290,7 @@ export default function Tickets() {
                   key={ticket.id}
                   onClick={() => { setSelectedId(ticket.id); setSaveError(null); setConfirmOpen(false); }}
                   className={`flex items-start gap-3 p-3.5 transition-colors cursor-pointer ${
-                    isSelected ? "bg-[#f0f7f2] border-l-4 border-l-[#3a7d4e]" : "hover:bg-[#fafbfa]"
+                    isSelected ? "bg-[#eaf4ee] border-l-4 border-l-[#3a7d4e]" : "hover:bg-[#fafbfa]"
                   }`}
                 >
                   <Avatar

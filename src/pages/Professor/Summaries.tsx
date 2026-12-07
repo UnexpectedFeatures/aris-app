@@ -1,8 +1,7 @@
 import { useState, useEffect } from "react";
-import { BRAND } from "@/config/navigation";
+import { BRAND, BRAND_DARK } from "@/config/navigation";
 import {
   Card,
-  PageTitle,
   GhostButton,
   Badge,
   Tabs,
@@ -299,8 +298,8 @@ function AiSummaryView({
 
   if (aiError) {
     return (
-      <div className="rounded-2xl border border-red-100 bg-red-50 p-5 space-y-3">
-        <p className="text-[13px] font-semibold text-red-700">{aiError}</p>
+      <div className="space-y-3 rounded-2xl border border-[#f0cfcb] bg-[#fbecec] p-5">
+        <p className="text-[13px] font-semibold text-[#c0392b]">{aiError}</p>
         <button
           onClick={onRequest}
           className="flex items-center gap-2 h-8 px-3 rounded-xl text-[12px] font-semibold text-white"
@@ -491,12 +490,36 @@ export default function ProfSummaries() {
   const active = meetings.find((m) => m.id === open?.id) ?? null;
 
   return (
-    <div className="pb-2">
-      <PageTitle
-        title="Meeting Summaries"
-        subtitle="Google Meet recordings are transcribed and logged from PostgreSQL."
-        action={
-          <div className="flex items-center gap-2">
+    <div className="flex flex-col gap-4 pb-2">
+      <section
+        className="relative overflow-hidden rounded-3xl p-5 sm:p-6"
+        style={{
+          backgroundColor: BRAND_DARK,
+          backgroundImage: [
+            "radial-gradient(circle at 88% 0%, rgba(58,125,78,0.40), transparent 46%)",
+            "radial-gradient(circle at 0% 115%, rgba(58,125,78,0.20), transparent 42%)",
+          ].join(", "),
+        }}
+      >
+        <div className="relative grid items-center gap-5 lg:grid-cols-[minmax(0,1fr)_auto]">
+          <div>
+            <p
+              className="text-[11px] font-semibold uppercase tracking-[0.2em]"
+              style={{ color: "#4a9d62" }}
+            >
+              Meeting records
+            </p>
+            <h1 className="mt-2 text-[24px] font-bold leading-tight tracking-tight text-white">
+              Meeting Summaries
+            </h1>
+            <p
+              className="mt-1.5 max-w-[540px] text-[14px] leading-relaxed"
+              style={{ color: "#9fbba8" }}
+            >
+              Google Meet recordings are transcribed and logged from PostgreSQL.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             <GhostButton
               onClick={() => {
                 if (!loading) void loadSummaries();
@@ -562,10 +585,10 @@ export default function ProfSummaries() {
               )}
             </div>
           </div>
-        }
-      />
+        </div>
+      </section>
 
-      <StatGrid className="mb-4">
+      <StatGrid>
         {[
           ["Recordings", String(meetings.length)],
           ["Transcribed", String(meetings.length)],
