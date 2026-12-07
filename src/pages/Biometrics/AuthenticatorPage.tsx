@@ -12,6 +12,7 @@ import {
   card,
   input,
 } from "../../components/theme";
+import { BRAND_DARK } from "@/config/navigation";
 import { useAuth } from "@/app/authContext";
 import { Badge } from "@/components/ui";
 import { fetchUsers } from "@/services/adminService";
@@ -91,7 +92,7 @@ function EnrollSteps({
   failedAt?: number;
 }) {
   return (
-    <ol className="flex items-start">
+    <ol className="flex min-w-[520px] items-start">
       {STEPS.map((label, i) => {
         const done = i < current;
         const active = i === current;
@@ -99,10 +100,10 @@ function EnrollSteps({
         const dot = failed
           ? "border-red-500 bg-red-50 text-red-600"
           : done
-            ? "border-[#047857] bg-[#047857] text-white"
+            ? "border-[#2f7043] bg-[#2f7043] text-white"
             : active
-              ? "border-[#047857] bg-white text-[#047857]"
-              : "border-[#D6D6D6] bg-white text-[#64748B]";
+              ? "border-[#2f7043] bg-white text-[#2f7043]"
+              : "border-[#e2e8e4] bg-white text-[#8fa394]";
         return (
           <li key={label} className="flex flex-1 items-start last:flex-none">
             <div className="flex flex-col items-center gap-1">
@@ -121,7 +122,7 @@ function EnrollSteps({
             {i < STEPS.length - 1 && (
               <span
                 className={`mx-1 mt-3.5 h-px flex-1 ${
-                  done ? "bg-[#047857]" : "bg-[#D6D6D6]"
+                  done ? "bg-[#2f7043]" : "bg-[#e2e8e4]"
                 }`}
               />
             )}
@@ -170,7 +171,7 @@ function Section({
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl bg-[#F4F6F5] p-3">
+    <div className="rounded-2xl border border-[#eef1ef] bg-[#fafbfa] p-3">
       <p className="text-[11.5px]" style={{ color: "#8fa394" }}>
         {label}
       </p>
@@ -190,6 +191,54 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
       <dt style={{ color: "#8fa394" }}>{label}</dt>
       <dd className="truncate">{children}</dd>
     </>
+  );
+}
+
+function AuthenticatorHero({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description: string;
+  action?: ReactNode;
+}) {
+  return (
+    <section
+      className="relative overflow-hidden rounded-3xl p-5 sm:p-6"
+      style={{
+        backgroundColor: BRAND_DARK,
+        backgroundImage: [
+          "radial-gradient(circle at 88% 0%, rgba(58,125,78,0.40), transparent 46%)",
+          "radial-gradient(circle at 0% 115%, rgba(58,125,78,0.20), transparent 42%)",
+        ].join(", "),
+      }}
+    >
+      <div
+        className={`relative grid items-center gap-5 ${
+          action ? "sm:grid-cols-[minmax(0,1fr)_auto]" : ""
+        }`}
+      >
+        <div>
+          <p
+            className="text-[11px] font-semibold uppercase tracking-[0.2em]"
+            style={{ color: "#4a9d62" }}
+          >
+            Authenticator
+          </p>
+          <h1 className="mt-2 text-[24px] font-bold leading-tight tracking-tight text-white">
+            {title}
+          </h1>
+          <p
+            className="mt-1.5 max-w-[540px] text-[14px] leading-relaxed"
+            style={{ color: "#9fbba8" }}
+          >
+            {description}
+          </p>
+        </div>
+        {action && <div className="justify-self-start sm:justify-self-end">{action}</div>}
+      </div>
+    </section>
   );
 }
 
@@ -228,7 +277,7 @@ function HowToUse({
   return (
     <div
       className="rounded-3xl bg-white p-5 shadow-[0_1px_2px_rgba(16,32,20,0.05)]"
-      style={{ border: "1px solid #e8ecea" }}
+      style={{ border: "1px solid #eef1ef" }}
     >
       <h2 className="text-[14px] font-semibold" style={{ color: "#111c14" }}>
         How to use
@@ -242,10 +291,10 @@ function HowToUse({
           const isDone = done[i];
           const isCurrent = i === current;
           const dot = isDone
-            ? "border-[#047857] bg-[#047857] text-white"
+            ? "border-[#2f7043] bg-[#2f7043] text-white"
             : isCurrent
-              ? "border-[#047857] bg-white text-[#047857]"
-              : "border-[#D6D6D6] bg-white text-[#64748B]";
+              ? "border-[#2f7043] bg-white text-[#2f7043]"
+              : "border-[#e2e8e4] bg-white text-[#8fa394]";
           return (
             <li key={s.title} className="flex gap-3">
               <div className="flex flex-col items-center">
@@ -257,7 +306,7 @@ function HowToUse({
                 {i < TUTORIAL.length - 1 && (
                   <span
                     className={`my-1 w-px flex-1 ${
-                      isDone ? "bg-[#047857]" : "bg-[#D6D6D6]"
+                      isDone ? "bg-[#2f7043]" : "bg-[#e2e8e4]"
                     }`}
                   />
                 )}
@@ -333,23 +382,15 @@ function ProfessorAuthenticatorPage() {
   }, [status.connected, status.portName]);
 
   return (
-    <div className="pb-8 max-w-5xl mx-auto">
-      {/* Page header */}
-      <div className="mb-6">
-        <h1
-          className="text-[22px] font-bold tracking-tight"
-          style={{ color: "#111c14" }}
-        >
-          Fingerprint Authenticator
-        </h1>
-        <p className="mt-1 text-[13.5px]" style={{ color: "#8fa394" }}>
-          Connect the ARIS biometric device to this workstation.
-        </p>
-      </div>
+    <div className="mx-auto max-w-5xl space-y-4 pb-4">
+      <AuthenticatorHero
+        title="Fingerprint Authenticator"
+        description="Connect the ARIS biometric device to this workstation."
+      />
 
       {/* Global error */}
       {a.error && (
-        <div className={`${alertErr} mb-4`} role="alert">
+        <div className={alertErr} role="alert">
           {errText(a.error)}{" "}
           <button className="ml-2 underline font-medium" onClick={a.clearError}>
             Dismiss
@@ -363,8 +404,8 @@ function ProfessorAuthenticatorPage() {
           className="rounded-3xl bg-white p-5 shadow-[0_1px_2px_rgba(16,32,20,0.05)]"
           style={{
             border: status.connected
-              ? "1px solid #d7ebdd"
-              : "1px solid #e8ecea",
+              ? "1px solid #cfe6d8"
+              : "1px solid #eef1ef",
           }}
         >
           <div className="flex items-center justify-between mb-4">
@@ -563,24 +604,17 @@ function AdminAuthenticatorPage({
   }, [status.connected, status.portName]);
 
   return (
-    <div className="pb-8">
+    <div className="pb-4">
       <div className="grid gap-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1
-              className="text-[22px] font-bold tracking-tight"
-              style={{ color: "#111c14" }}
-            >
-              Authenticator
-            </h1>
-            <p className="mt-0.5 text-[13.5px]" style={{ color: "#8fa394" }}>
-              Connect your ARIS authenticator and enroll fingerprints.
-            </p>
-          </div>
-          <Badge tone={status.connected ? "green" : "gray"} dot>
-            {connLabel}
-          </Badge>
-        </div>
+        <AuthenticatorHero
+          title="Authenticator"
+          description="Connect your ARIS authenticator and enroll fingerprints."
+          action={
+            <Badge tone={status.connected ? "green" : "gray"} dot>
+              {connLabel}
+            </Badge>
+          }
+        />
 
         {a.error && (
           <div className={alertErr} role="alert">
@@ -638,7 +672,7 @@ function AdminAuthenticatorPage({
               </button>
             </div>
             {dev && (
-              <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 border-t border-[#EDEDED] pt-3 text-sm">
+              <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 border-t border-[#eef1ef] pt-3 text-sm">
                 <Field label="Authenticator">{dev.deviceId}</Field>
                 <Field label="Port / baud">
                   {status.portName} @ {status.baudRate}
@@ -678,15 +712,15 @@ function AdminAuthenticatorPage({
               <Stat label="Security level" value={show(info?.securityLevel)} />
             </div>
             <div
-              className={`rounded-md border px-3 py-2 text-sm font-medium ${
+              className={`rounded-xl border px-3 py-2 text-sm font-medium ${
                 ready
-                  ? "border-[#047857] bg-[#047857]/10 text-[#064E3B]"
-                  : "border-[#D6D6D6] bg-[#EDEDED] text-[#1E293B]"
+                  ? "border-[#cfe6d8] bg-[#eaf4ee] text-[#2f7043]"
+                  : "border-[#eef1ef] bg-[#fafbfa] text-[#5a6b5e]"
               }`}
             >
               {enrollmentStatus}
             </div>
-            <p className="text-xs text-[#64748B]">
+            <p className="text-xs text-[#8fa394]">
               Storage verification:{" "}
               {unavailable ? "—" : (info?.emptinessCheck ?? "—")}
             </p>
@@ -697,7 +731,7 @@ function AdminAuthenticatorPage({
           title="Fingerprint enrollment"
           description="Enrolls a fingerprint on this authenticator for the selected user."
         >
-          <label className="grid gap-1 text-xs text-[#64748B]">
+          <label className="grid gap-1 text-xs text-[#8fa394]">
             User
             <select
               className={`${input} w-full`}
@@ -731,7 +765,7 @@ function AdminAuthenticatorPage({
           </label>
 
           <div className="flex flex-wrap items-end gap-3">
-            <label className="grid gap-1 text-xs text-[#64748B]">
+            <label className="grid gap-1 text-xs text-[#8fa394]">
               Slot
               <input
                 type="number"
@@ -742,7 +776,7 @@ function AdminAuthenticatorPage({
                 onChange={(e) => setSlot(Number(e.target.value))}
               />
             </label>
-            <label className="grid gap-1 text-xs text-[#64748B]">
+            <label className="grid gap-1 text-xs text-[#8fa394]">
               Step timeout (ms)
               <input
                 type="number"
@@ -772,7 +806,7 @@ function AdminAuthenticatorPage({
             </button>
           </div>
           {!canEnroll && status.connected && !running && (
-            <p className="text-xs text-[#64748B]">
+            <p className="text-xs text-[#8fa394]">
               {!selectedUserId ? "Select a user. " : ""}
               {!a.tokenConfigured && dev?.enrollAuthRequired
                 ? "Save the enrollment token. "
@@ -782,8 +816,10 @@ function AdminAuthenticatorPage({
           )}
 
           {showSteps && (
-            <div className="rounded-md border border-[#D6D6D6] bg-[#F5F5F5] p-4">
-              <EnrollSteps current={stepCurrent} failedAt={stepFailed} />
+            <div className="rounded-2xl border border-[#eef1ef] bg-[#fafbfa] p-4">
+              <div className="overflow-x-auto">
+                <EnrollSteps current={stepCurrent} failedAt={stepFailed} />
+              </div>
               {running && (
                 <div className="mt-4 text-center text-sm" aria-live="polite">
                   <strong>
@@ -792,7 +828,7 @@ function AdminAuthenticatorPage({
                       : "Starting enrollment…"}
                   </strong>
                   {enroll.retry && (
-                    <p className="mt-1 text-[#64748B]">
+                    <p className="mt-1 text-[#8fa394]">
                       Capture retry: {enroll.retry.replace(/_/g, " ")}. Adjust
                       your finger and try again.
                     </p>
@@ -805,7 +841,7 @@ function AdminAuthenticatorPage({
           {enroll.phase === "done" && enroll.result && (
             <>
               {sync.status === "saving" && (
-                <div className="rounded-md border border-[#D6D6D6] bg-[#F5F5F5] px-3 py-2 text-sm">
+                <div className="rounded-2xl border border-[#eef1ef] bg-[#fafbfa] px-3 py-2 text-sm">
                   Fingerprint enrolled on device. Saving to ARIS…
                 </div>
               )}
@@ -854,8 +890,8 @@ function AdminAuthenticatorPage({
             <span
               className={`rounded-full border px-2.5 py-0.5 text-xs ${
                 a.tokenConfigured
-                  ? "border-[#047857] bg-[#047857]/10 text-[#064E3B]"
-                  : "border-[#D6D6D6] bg-white text-[#64748B]"
+                  ? "border-[#cfe6d8] bg-[#eaf4ee] text-[#2f7043]"
+                  : "border-[#e2e8e4] bg-white text-[#8fa394]"
               }`}
             >
               {a.tokenConfigured ? "Configured" : "Not configured"}
@@ -863,7 +899,7 @@ function AdminAuthenticatorPage({
           }
         >
           {dev && !dev.enrollAuthRequired && (
-            <p className="text-sm text-[#64748B]">
+            <p className="text-sm text-[#8fa394]">
               The device does not require a token.
             </p>
           )}
@@ -952,7 +988,7 @@ function AdminAuthenticatorPage({
             </button>
           </div>
           {advOut && (
-            <pre className="mt-3 max-h-64 overflow-auto rounded-md bg-[#EDEDED] p-3 text-xs">
+            <pre className="mt-3 max-h-64 overflow-auto rounded-xl border border-[#eef1ef] bg-[#fafbfa] p-3 text-xs">
               {advOut}
             </pre>
           )}
@@ -961,7 +997,7 @@ function AdminAuthenticatorPage({
             Destructive (requires enrollment token)
           </h3>
           <div className="mt-2 flex flex-wrap items-end gap-2">
-            <label className="grid gap-1 text-xs text-[#64748B]">
+            <label className="grid gap-1 text-xs text-[#8fa394]">
               Slot
               <input
                 type="number"
@@ -988,7 +1024,7 @@ function AdminAuthenticatorPage({
           </div>
           {confirm && (
             <div
-              className="mt-3 space-y-2 rounded-md border border-red-500 bg-white p-3 text-sm"
+              className="mt-3 space-y-2 rounded-2xl border border-[#f0cfcb] bg-white p-3 text-sm"
               role="alertdialog"
             >
               {confirm === "delete" ? (

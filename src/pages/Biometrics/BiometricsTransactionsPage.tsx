@@ -15,6 +15,7 @@ import Pager, {
   input as inputCls,
 } from "../../components/theme";
 import { saveFile } from "../../services/arExportServices";
+import { BRAND_DARK } from "@/config/navigation";
 
 /* ─── Export ───────────────────────────────────────────────────────────────── */
 
@@ -164,21 +165,36 @@ export default function BiometricsTransactionsPage() {
   };
 
   return (
-    <div className="pb-8">
-      <div className="grid gap-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="flex flex-col gap-4 pb-4">
+      <section
+        className="relative overflow-hidden rounded-3xl p-5 sm:p-6"
+        style={{
+          backgroundColor: BRAND_DARK,
+          backgroundImage: [
+            "radial-gradient(circle at 88% 0%, rgba(58,125,78,0.40), transparent 46%)",
+            "radial-gradient(circle at 0% 115%, rgba(58,125,78,0.20), transparent 42%)",
+          ].join(", "),
+        }}
+      >
+        <div className="relative grid items-center gap-5 sm:grid-cols-[minmax(0,1fr)_auto]">
           <div>
-            <h1
-              className="text-[22px] font-bold tracking-tight"
-              style={{ color: "#111c14" }}
+            <p
+              className="text-[11px] font-semibold uppercase tracking-[0.2em]"
+              style={{ color: "#4a9d62" }}
             >
+              Activity logs
+            </p>
+            <h1 className="mt-2 text-[24px] font-bold leading-tight tracking-tight text-white">
               Biometric Transactions
             </h1>
-            <p className="mt-0.5 text-[13.5px]" style={{ color: "#8fa394" }}>
+            <p
+              className="mt-1.5 max-w-[540px] text-[14px] leading-relaxed"
+              style={{ color: "#9fbba8" }}
+            >
               Raw punch logs from the authenticator terminal.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
               <button
                 type="button"
@@ -235,8 +251,9 @@ export default function BiometricsTransactionsPage() {
             </button>
           </div>
         </div>
+      </section>
 
-        <section className={`${card}`}>
+      <section className={card}>
           <form
             className="flex flex-wrap items-end gap-3"
             onSubmit={(e) => {
@@ -244,7 +261,7 @@ export default function BiometricsTransactionsPage() {
               void applyTransactionFilters(draft);
             }}
           >
-            <label className="grid gap-1 text-xs text-[#64748B]">
+            <label className="grid gap-1 text-xs text-[#8fa394]">
               Start date
               <input
                 type="date"
@@ -255,7 +272,7 @@ export default function BiometricsTransactionsPage() {
                 }
               />
             </label>
-            <label className="grid gap-1 text-xs text-[#64748B]">
+            <label className="grid gap-1 text-xs text-[#8fa394]">
               End date
               <input
                 type="date"
@@ -365,8 +382,7 @@ export default function BiometricsTransactionsPage() {
             disabled={s.loading}
             onChange={(p) => void loadTransactions(p)}
           />
-        </section>
-      </div>
+      </section>
     </div>
   );
 }
