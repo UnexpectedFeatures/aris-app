@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
-import { BRAND } from "@/config/navigation";
-import { Card, PageTitle, Badge, Tabs, initialsColor, GhostButton } from "@/components/ui";
+import { BRAND, BRAND_DARK } from "@/config/navigation";
+import { Card, Badge, Tabs, initialsColor, GhostButton } from "@/components/ui";
 import { useResource } from "@/hooks/useResource";
 import { saveResource } from "@/services/dataSource";
 
@@ -194,12 +194,36 @@ export default function ProfAnnouncements() {
   const error = errorPosts || errorNotifs;
 
   return (
-    <div className="pb-4">
-      <PageTitle
-        title="Notifications"
-        subtitle="View your system reminders and notifications."
-        action={
-          unreadCount > 0 ? (
+    <div className="pb-2">
+      <section
+        className="relative mb-4 overflow-hidden rounded-3xl p-5 sm:p-6"
+        style={{
+          backgroundColor: BRAND_DARK,
+          backgroundImage: [
+            "radial-gradient(circle at 88% 0%, rgba(58,125,78,0.40), transparent 46%)",
+            "radial-gradient(circle at 0% 115%, rgba(58,125,78,0.20), transparent 42%)",
+          ].join(", "),
+        }}
+      >
+        <div className="relative grid items-center gap-5 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <div>
+            <p
+              className="text-[11px] font-semibold uppercase tracking-[0.2em]"
+              style={{ color: "#4a9d62" }}
+            >
+              Your updates
+            </p>
+            <h1 className="mt-2 text-[24px] font-bold leading-tight tracking-tight text-white">
+              Notifications
+            </h1>
+            <p
+              className="mt-1.5 max-w-[540px] text-[14px] leading-relaxed"
+              style={{ color: "#9fbba8" }}
+            >
+              View your system reminders and notifications.
+            </p>
+          </div>
+          {unreadCount > 0 ? (
             <GhostButton onClick={markAllAsRead}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-[#3a7d4e]">
                 <path d="M18 6L7 17l-5-5" />
@@ -208,21 +232,30 @@ export default function ProfAnnouncements() {
               Mark all as read
             </GhostButton>
           ) : (
-            <span className="text-[12.5px] font-medium text-[#8fa394] flex items-center gap-1.5 py-1.5 px-3 rounded-xl bg-[#f0f4f1]">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5 text-[#3a7d4e]">
+            <span
+              className="flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[12.5px] font-medium"
+              style={{
+                color: "#c8d6cb",
+                background: "rgba(255,255,255,0.05)",
+                borderColor: "rgba(255,255,255,0.12)",
+              }}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-3.5 w-3.5 text-[#4a9d62]">
                 <path d="M20 6L9 17l-5-5" />
               </svg>
               All caught up
             </span>
-          )
-        }
-      />
+          )}
+        </div>
+      </section>
 
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
         <div>
-          <div className="mb-4">
-            <Tabs tabs={tabs} value={tab} onChange={setTab} />
-          </div>
+          <Card className="mb-4 p-3">
+            <div className="overflow-x-auto">
+              <Tabs tabs={tabs} value={tab} onChange={setTab} />
+            </div>
+          </Card>
           {error && <p className="mb-3 text-[12px] text-red-600">{error}</p>}
           {loading && <p className="mb-3 text-[12px]" style={{ color: "#8fa394" }}>Loading notifications...</p>}
           <div className="space-y-3">

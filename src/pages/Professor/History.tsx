@@ -2,12 +2,11 @@
 import { useState, useMemo, useEffect, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { useAuth } from "@/app/authContext";
-import { BRAND } from "@/config/navigation";
+import { BRAND, BRAND_DARK } from "@/config/navigation";
 import { useResource } from "@/hooks/useResource";
 import { type AuditLog, type AuditApiResponse } from "@/data/demoAuditLogs";
 import {
   Card,
-  PageTitle,
   GhostButton,
   SearchInput,
   Badge,
@@ -1131,22 +1130,49 @@ export default function ProfHistory() {
 
   return (
     <div className="pb-2">
-      <PageTitle
-        title="Submission History"
-        subtitle="Every AR / DTR you have filed, with its verification outcome."
-        action={
-          <div className="flex items-center gap-2">
+      <section
+        className="relative mb-4 overflow-hidden rounded-3xl p-5 sm:p-6"
+        style={{
+          backgroundColor: BRAND_DARK,
+          backgroundImage: [
+            "radial-gradient(circle at 88% 0%, rgba(58,125,78,0.40), transparent 46%)",
+            "radial-gradient(circle at 0% 115%, rgba(58,125,78,0.20), transparent 42%)",
+          ].join(", "),
+        }}
+      >
+        <div className="relative grid items-center gap-5 lg:grid-cols-[minmax(0,1fr)_auto]">
+          <div>
+            <p
+              className="text-[11px] font-semibold uppercase tracking-[0.2em]"
+              style={{ color: "#4a9d62" }}
+            >
+              Submission archive
+            </p>
+            <h1 className="mt-2 text-[24px] font-bold leading-tight tracking-tight text-white">
+              Submission History
+            </h1>
+            <p
+              className="mt-1.5 max-w-[540px] text-[14px] leading-relaxed"
+              style={{ color: "#9fbba8" }}
+            >
+              Every AR / DTR you have filed, with its verification outcome.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
             <div
-              className="flex items-center gap-1 p-0.5 rounded-xl border"
-              style={{ borderColor: "#e2e8e4", background: "#f7f9f8" }}
+              className="flex items-center gap-1 rounded-xl border p-0.5"
+              style={{
+                borderColor: "rgba(255,255,255,0.12)",
+                background: "rgba(255,255,255,0.05)",
+              }}
             >
               <button
                 type="button"
                 onClick={() => setViewMode("separated")}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-colors cursor-pointer"
+                className="flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-semibold transition-colors"
                 style={{
                   background: viewMode === "separated" ? "#fff" : "transparent",
-                  color: viewMode === "separated" ? "#111c14" : "#5a6b5e",
+                  color: viewMode === "separated" ? "#111c14" : "#b6c3ba",
                   boxShadow:
                     viewMode === "separated" ? "0 1px 2px rgba(0,0,0,0.06)" : "none",
                 }}
@@ -1166,10 +1192,10 @@ export default function ProfHistory() {
               <button
                 type="button"
                 onClick={() => setViewMode("unified")}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-colors cursor-pointer"
+                className="flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-semibold transition-colors"
                 style={{
                   background: viewMode === "unified" ? "#fff" : "transparent",
-                  color: viewMode === "unified" ? "#111c14" : "#5a6b5e",
+                  color: viewMode === "unified" ? "#111c14" : "#b6c3ba",
                   boxShadow:
                     viewMode === "unified" ? "0 1px 2px rgba(0,0,0,0.06)" : "none",
                 }}
@@ -1251,8 +1277,8 @@ export default function ProfHistory() {
               )}
             </div>
           </div>
-        }
-      />
+        </div>
+      </section>
 
       {latestSubmission && (
         <LatestSubmissionCard
@@ -1271,11 +1297,11 @@ export default function ProfHistory() {
               { label: "Pending Review", value: unifiedStats.pending, color: "#996515" },
               { label: "Blocked", value: unifiedStats.blocked, color: "#c0392b" },
             ].map((s) => (
-              <Card key={s.label} className="p-3.5 text-center">
-                <p className="text-[22px] font-bold tabular-nums" style={{ color: s.color }}>
+              <Card key={s.label} className="py-4">
+                <p className="text-[28px] font-bold leading-none tracking-tight tabular-nums" style={{ color: s.color }}>
                   {s.value}
                 </p>
-                <p className="text-[11.5px] font-medium mt-0.5" style={{ color: "#8fa394" }}>
+                <p className="mt-1.5 text-[12px] font-medium" style={{ color: "#8fa394" }}>
                   {s.label}
                 </p>
               </Card>
