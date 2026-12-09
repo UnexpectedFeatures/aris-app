@@ -34,8 +34,7 @@ import {
   fetchMeetingsFromDb,
 } from "@/services/meetingService";
 import { type MinimalCourseInfo } from "@/services/meetAutofillService";
-import { loadResource } from "@/services/dataSource";
-import { supabase } from "@/services/supabase";
+import { fetchAllocatedProfessorCourses } from "@/services/professorCourses";
 import { useAuthenticator } from "@/services/useAuthenticator";
 import {
   buildMeetUrl,
@@ -679,28 +678,13 @@ export default function ProfMeet() {
   );
   const [instantCourse, setInstantCourse] = useState("");
 
-  // Load professor's assigned curriculum courses
+  // Load professor's allocated curriculum courses
   useEffect(() => {
     let isCancelled = false;
     async function loadCourses() {
-      let list: MinimalCourseInfo[] = [];
-      try {
-        const res = await loadResource<MinimalCourseInfo[]>(
-          `/professor/courses?email=${encodeURIComponent(user.email)}`,
-          [],
-        );
-        if (Array.isArray(res) && res.length > 0) list = res;
-      } catch {}
-      if (list.length === 0 && supabase) {
-        try {
-          const { data } = await supabase
-            .from("curriculum_courses")
-            .select("code, title, units")
-            .eq("is_active", true)
-            .order("code", { ascending: true });
-          if (data && data.length > 0) list = data;
-        } catch {}
-      }
+      const list: MinimalCourseInfo[] = await fetchAllocatedProfessorCourses(
+        user.email,
+      );
       if (!isCancelled) {
         setAvailableCourses(list);
         if (list.length > 0) {

@@ -16,6 +16,7 @@ import { useAuth } from "@/app/authContext";
 import { loadResource, saveResource } from "@/services/dataSource";
 import { supabase } from "@/services/supabase";
 import { fetchProgramCodes } from "@/services/programService";
+import { fetchAllocatedProfessorCourses } from "@/services/professorCourses";
 import {
   getPendingMeetTeachingLoadAutofills,
   clearPendingMeetTeachingLoadAutofills,
@@ -1486,41 +1487,9 @@ export default function ProfSubmit() {
 
     async function loadData() {
       setLoadingCourses(true);
-      let fetchedCourses: DbCourse[] = [];
-
-      // A. Try API endpoint
-      try {
-        const res = await loadResource<DbCourse[]>(
-          `/professor/courses?email=${encodeURIComponent(user.email)}`,
-          [],
-        );
-        if (Array.isArray(res) && res.length > 0) {
-          fetchedCourses = res;
-        }
-      } catch (err) {
-        console.warn("Could not load from /professor/courses:", err);
-      }
-
-      // B. If empty, try Supabase directly
-      if (fetchedCourses.length === 0 && supabase) {
-        try {
-          const { data, error } = await supabase
-            .from("curriculum_courses")
-            .select("id, code, title, units, department_name, description")
-            .eq("is_active", true)
-            .order("code", { ascending: true });
-
-          if (!error && Array.isArray(data) && data.length > 0) {
-            fetchedCourses = data;
-          }
-        } catch (sbErr) {
-          console.warn("Supabase curriculum fallback error:", sbErr);
-        }
-      }
-
-      if (fetchedCourses.length === 0) {
-        fetchedCourses = [];
-      }
+      const fetchedCourses: DbCourse[] = await fetchAllocatedProfessorCourses(
+        user.email,
+      );
 
       if (!isCancelled) {
         setAvailableCourses(fetchedCourses);
@@ -3279,8 +3248,8 @@ export default function ProfSubmit() {
               </div>
             ) : availableCourses.length === 0 ? (
               <div className="py-6 text-center text-[13px] text-gray-500 bg-gray-50 rounded-xl">
-                No active courses assigned to your department in the curriculum
-                catalog.
+                No courses allocated to your teaching load yet. Ask your
+                administrator to assign your courses in Professor Allocation.
               </div>
             ) : unaddedCourses.length === 0 ? (
               <div className="py-6 px-4 text-center rounded-xl bg-[#eaf4ee] border border-[#cfe3d6]">
