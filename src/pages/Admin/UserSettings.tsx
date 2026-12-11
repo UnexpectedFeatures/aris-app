@@ -17,6 +17,18 @@ const MUTED = "#8fa394";
 const SOFT = "#5a6b5e";
 const BRAND_LIGHT = "#4a9d62";
 
+function formatPhilippinePhoneNumber(phone: string) {
+  const digits = phone.replace(/\D/g, "");
+  const mobileNumber = digits.startsWith("63")
+    ? digits.slice(2)
+    : digits.startsWith("0")
+      ? digits.slice(1)
+      : digits;
+
+  if (mobileNumber.length !== 10) return `+63 ${mobileNumber}`;
+  return `+63 ${mobileNumber.slice(0, 3)} ${mobileNumber.slice(3, 6)} ${mobileNumber.slice(6)}`;
+}
+
 function Row({
   title,
   desc,
@@ -631,7 +643,11 @@ export default function UserSettings() {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field
                 label="Phone number"
-                value={profile.phone || "Not provided"}
+                value={
+                  profile.phone
+                    ? formatPhilippinePhoneNumber(profile.phone)
+                    : "Not provided"
+                }
                 empty={!profile.phone}
               />
               <Field

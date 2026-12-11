@@ -422,7 +422,7 @@ export default function ProfileDetailsModal({
                         firstname: e.target.value.replace(NAME_STRIP, ""),
                       })
                     }
-                    maxLength={100}
+                    maxLength={30}
                     aria-invalid={!!firstErr}
                     className={`${fieldClass} ${firstErr ? FIELD_ERROR : ""}`}
                   />
@@ -444,7 +444,7 @@ export default function ProfileDetailsModal({
                         middlename: e.target.value.replace(NAME_STRIP, ""),
                       })
                     }
-                    maxLength={100}
+                    maxLength={30}
                     aria-invalid={!!middleErr}
                     className={`${fieldClass} ${middleErr ? FIELD_ERROR : ""}`}
                   />
@@ -464,7 +464,7 @@ export default function ProfileDetailsModal({
                         lastname: e.target.value.replace(NAME_STRIP, ""),
                       })
                     }
-                    maxLength={100}
+                    maxLength={30}
                     aria-invalid={!!lastErr}
                     className={`${fieldClass} ${lastErr ? FIELD_ERROR : ""}`}
                   />
