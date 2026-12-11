@@ -41,7 +41,14 @@ const LABEL = "mb-1 block pl-0.5 text-[12px] font-medium text-[#536258]";
 const NAME_ALLOWED_CHARACTERS = /[^a-zA-ZÀ-ÖØ-öø-ÿ' -]/g;
 const NAME_INVALID_CHARACTERS = /[^a-zA-ZÀ-ÖØ-öø-ÿ' -]/;
 const PHONE_ALLOWED_CHARACTERS = /\D/g;
-const PHONE_INVALID_CHARACTERS = /\D/;
+const PHILIPPINE_MOBILE_NUMBER = /^639\d{9}$/;
+
+function normalizePhilippinePhoneNumber(phone?: string) {
+  const digits = (phone || "").replace(PHONE_ALLOWED_CHARACTERS, "");
+  if (!digits) return "";
+  if (digits.startsWith("63")) return digits;
+  return `63${digits.startsWith("0") ? digits.slice(1) : digits}`;
+}
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -104,7 +111,10 @@ export default function ProfileDetailsModal({
         department: data.department || "",
         roleOrRank: data.roleOrRank || "",
         status: data.status || "Active",
-        phone: data.phone === "Not provided" ? "" : (data.phone || ""),
+        phone:
+          data.phone === "Not provided"
+            ? ""
+            : normalizePhilippinePhoneNumber(data.phone),
         address: data.address === "Not provided" ? "" : (data.address || ""),
         oauthConnected: data.oauthConnected ?? false,
         password: "",
@@ -159,12 +169,12 @@ export default function ProfileDetailsModal({
       setSaveError("Names may contain letters, spaces, apostrophes, and hyphens only.");
       return;
     }
-    if ((formData.phone || "").length > 25 || PHONE_INVALID_CHARACTERS.test(formData.phone || "")) {
-      setSaveError("Phone number must contain numerical characters only and be limited to 25 characters.");
+    const phone = formData.phone?.trim() || "";
+    if (phone && !PHILIPPINE_MOBILE_NUMBER.test(phone)) {
+      setSaveError("Enter a valid mobile phone number.");
       return;
     }
     NAME_ALLOWED_CHARACTERS.lastIndex = 0;
-    PHONE_ALLOWED_CHARACTERS.lastIndex = 0;
     if (formData.password && !isPasswordValid(formData.password)) {
       setSaveError("Password needs 8–15 characters with a capital letter, a number, and a symbol.");
       return;
@@ -331,21 +341,35 @@ export default function ProfileDetailsModal({
                 </div>
                 <div>
                   <label className={LABEL}>Phone</label>
-                  <input
-                    readOnly={!isEditing}
-                    type="tel"
-                    placeholder={isEditing ? "e.g. 639123456789" : "Not provided"}
-                    value={isEditing ? (formData.phone || "") : (formData.phone || "Not provided")}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        phone: e.target.value.replace(PHONE_ALLOWED_CHARACTERS, "").slice(0, 25),
-                      })
-                    }
-                    maxLength={25}
-                    inputMode="numeric"
-                    className={fieldClass}
-                  />
+                  <div className="relative">
+                    {(isEditing || formData.phone) && (
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[13px] text-[#536258]">
+                        +63
+                      </span>
+                    )}
+                    <input
+                      readOnly={!isEditing}
+                      type="tel"
+                      placeholder={isEditing ? "9XX XXX XXXX" : "Not provided"}
+                      value={
+                        isEditing || formData.phone
+                          ? (formData.phone || "").replace(/^63/, "")
+                          : "Not provided"
+                      }
+                      onChange={(e) => {
+                        const digits = e.target.value
+                          .replace(PHONE_ALLOWED_CHARACTERS, "")
+                          .slice(0, 10);
+                        setFormData({
+                          ...formData,
+                          phone: digits ? `63${digits}` : "",
+                        });
+                      }}
+                      maxLength={10}
+                      inputMode="numeric"
+                      className={`${fieldClass} ${isEditing || formData.phone ? "pl-12" : ""}`}
+                    />
+                  </div>
                 </div>
                 <div className="sm:col-span-2">
                   <label className={LABEL}>Address</label>
