@@ -167,7 +167,7 @@ export default function BiometricsTransactionsPage() {
   return (
     <div className="flex flex-col gap-4 pb-4">
       <section
-        className="relative overflow-hidden rounded-3xl p-5 sm:p-6"
+        className="relative rounded-3xl p-5 sm:p-6"
         style={{
           backgroundColor: BRAND_DARK,
           backgroundImage: [
