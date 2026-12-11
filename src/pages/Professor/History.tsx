@@ -1131,7 +1131,7 @@ export default function ProfHistory() {
   return (
     <div className="pb-2">
       <section
-        className="relative mb-4 overflow-hidden rounded-3xl p-5 sm:p-6"
+        className="relative mb-4 rounded-3xl p-5 sm:p-6"
         style={{
           backgroundColor: BRAND_DARK,
           backgroundImage: [
