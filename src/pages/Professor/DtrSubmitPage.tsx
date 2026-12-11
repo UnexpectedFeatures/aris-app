@@ -1,8 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { Loader2, Send } from "lucide-react";
 import { dtrTable } from "@/components/ui";
-import { SubmitPageHeader, StickyActionBar, actionBtn } from "@/components/SubmitUi";
+import {
+  FieldLabel,
+  SectionCard,
+  SectionHeader,
+  SubmitPageHeader,
+  StickyActionBar,
+  actionBtn,
+  inputCls,
+  inputStyle,
+} from "@/components/SubmitUi";
 import Pager from "@/components/theme";
 import {
   applyTransactionFilters,
@@ -14,14 +23,15 @@ import { fetchBiometricsTransactions } from "@/services/biometricsService";
 import { useAuth } from "@/app/authContext";
 import { saveResource } from "@/services/dataSource";
 import DtrFormatHeader from "@/components/DtrFormatHeader";
-import DtrPreviewModal from "@/components/DtrPreviewModal";
 import DocxViewer from "@/components/DocxViewer";
 import { fetchMainDtrFormat } from "@/services/dtrFormatService";
 import {
-  buildDtrDocx,
+  buildDtrExport,
+  bytesToBase64,
   exportDocx,
-  exportPdf,
+  resolveFieldValues,
   safeFileName,
+  scanTemplateFields,
   type DtrExportData,
   type DtrExportRow,
 } from "@/services/dtrExportService";
@@ -134,12 +144,16 @@ export default function DtrSubmitPage() {
   const [monthsLoading, setMonthsLoading] = useState(true);
 
   // Preview / export state
-  const [previewData, setPreviewData] = useState<DtrExportData | null>(null);
   const [isPreparing, setIsPreparing] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
-  const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
-  const pdfRef = useRef<HTMLDivElement | null>(null);
-  const pdfRenderedRef = useRef<(() => void) | null>(null);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [previewSource, setPreviewSource] = useState<DtrExportData | null>(
+    null,
+  );
+  const [previewBytes, setPreviewBytes] = useState<Uint8Array | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const templateRef = useRef<Uint8Array | null>(null);
+  const previewRef = useRef<HTMLDivElement | null>(null);
 
   const handleDuplicateModalClose = () => setShowDuplicateModal(false);
   const handleDuplicateModalConfirm = () => {
@@ -267,24 +281,98 @@ export default function DtrSubmitPage() {
     return false;
   };
 
-  const handleSubmit = async () => {
-    setIsSubmitting(true);
+  /* ── DTR format fields + export data ── */
+  const [templateFields, setTemplateFields] = useState<string[]>([]);
+  const [fieldOverrides, setFieldOverrides] = useState<Record<string, string>>(
+    {},
+  );
+  const [fieldsLoading, setFieldsLoading] = useState(false);
+
+  // Page-level data (no punch rows) used to prefill the format fields
+  const fieldData = useMemo<DtrExportData>(() => {
+    let periodLabel = "";
+    try {
+      periodLabel = getDtrDateRange(month, period).periodLabel;
+    } catch {
+      /* invalid month: leave blank */
+    }
+    return {
+      period: periodLabel,
+      facultyName: user?.name?.toUpperCase() ?? "Faculty",
+      facultyNumber: user?.employee_id ?? "—",
+      college: DTR_COLLEGE,
+      rows: [],
+    };
+  }, [month, period, user?.name, user?.employee_id]);
+
+  const fieldValues = useMemo(
+    () => resolveFieldValues(templateFields, fieldOverrides, fieldData),
+    [templateFields, fieldOverrides, fieldData],
+  );
+
+  const rescanTemplate = async (): Promise<string[]> => {
+    setFieldsLoading(true);
+    try {
+      const { bytes } = await fetchMainDtrFormat();
+      templateRef.current = bytes;
+      const fields = scanTemplateFields(bytes);
+      setTemplateFields(fields);
+      return fields;
+    } catch {
+      templateRef.current = null;
+      setTemplateFields([]);
+      return [];
+    } finally {
+      setFieldsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void rescanTemplate();
+  }, []);
+
+  // The format may have been re-uploaded since the form was built.
+  const assertFieldsCurrent = (fields: string[]) => {
+    if (fields.join("\n") === templateFields.join("\n")) return;
+    setTemplateFields(fields);
+    throw new Error(
+      "The DTR format changed. Review the updated format fields, then try again.",
+    );
+  };
+
+  // Pulls every page of punches for the selected period, not just the displayed one
+  const buildExportData = async (): Promise<DtrExportData> => {
+    const { startDate, endDate } = getDtrDateRange(month, period);
+    const punches = await fetchAllPunches(startDate, endDate);
+    return { ...fieldData, rows: punches.map(punchToRow) };
+  };
+
+  /* ── Submit ── */
+  const handleSubmit = () => {
     setSubmitError(null);
     setSubmitNotice(null);
 
     // Check for existing submission in the same month/period
-    const { startDate, endDate, periodLabel } = getDtrDateRange(month, period);
-    const hasExisting = checkExistingSubmission(periodLabel);
-
-    if (hasExisting && !duplicateModalConfirmed) {
-      setShowDuplicateModal(true);
+    const { periodLabel } = getDtrDateRange(month, period);
+    if (checkExistingSubmission(periodLabel) && !duplicateModalConfirmed) {
       setDuplicatePeriod(periodLabel);
-      setIsSubmitting(false);
+      setShowDuplicateModal(true);
       return;
     }
+    void requestFields("submit");
+  };
 
-    // If we get here, either no duplicate or user confirmed the modal
+  const runSubmit = async () => {
+    setIsSubmitting(true);
+    setSubmitError(null);
+    setSubmitNotice(null);
+
     try {
+      const { startDate, endDate, periodLabel } = getDtrDateRange(
+        month,
+        period,
+      );
+
       // Pull every page for the period, not just the one currently displayed
       const punches = await fetchAllPunches(startDate, endDate);
       const punchCount = punches.length;
@@ -346,6 +434,37 @@ export default function DtrSubmitPage() {
         },
       };
 
+      // Build the filled DTR document and attach it to the submission.
+      let payload: Record<string, unknown>;
+      try {
+        const { bytes, fields, values } = await buildDtrExport(
+          { ...fieldData, rows: dtrRows },
+          fieldOverrides,
+        );
+        assertFieldsCurrent(fields);
+        payload = {
+          ...record,
+          record: {
+            ...record.record,
+            templateFields: values,
+            exportFile: {
+              name: `${safeFileName(`DTR_${facultyName}_${periodLabel}`)}.docx`,
+              mimetype:
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+              content: bytesToBase64(bytes),
+            },
+          },
+        };
+      } catch (err) {
+        setSubmitError(
+          err instanceof Error
+            ? err.message
+            : "Unable to build the DTR document.",
+        );
+        setIsSubmitting(false);
+        return;
+      }
+
       // Sync local demo audit store so History immediately shows the new submission
       try {
         const auditKeys = [
@@ -404,7 +523,7 @@ export default function DtrSubmitPage() {
 
       // 1. Try the dedicated DTR endpoint first
       try {
-        await saveResource("/professor/dtr-submissions", record);
+        await saveResource("/professor/dtr-submissions", payload);
         navigate("/prof/history");
         return;
       } catch {
@@ -413,9 +532,9 @@ export default function DtrSubmitPage() {
 
       // 2. Fallback: generic accomplishment-reports / submissions endpoint
       try {
-        await saveResource("/professor/accomplishment-reports", record);
+        await saveResource("/professor/accomplishment-reports", payload);
       } catch {
-        await saveResource("/professor/submissions", record);
+        await saveResource("/professor/submissions", payload);
       }
 
       navigate("/prof/history");
@@ -429,27 +548,15 @@ export default function DtrSubmitPage() {
     }
   };
 
-  /* ── Preview & export (uploaded DTR format + punches appended as a new page) ── */
+  /* ── Preview (DTR format + punches appended as a new page) ── */
   const canExport = loaded && !loading && !error && records.length > 0;
-
-  // Pulls every page of punches for the selected period, not just the displayed one
-  const buildExportData = async (): Promise<DtrExportData> => {
-    const { startDate, endDate, periodLabel } = getDtrDateRange(month, period);
-    const punches = await fetchAllPunches(startDate, endDate);
-    return {
-      period: periodLabel,
-      facultyName: user?.name?.toUpperCase() ?? "Faculty",
-      facultyNumber: user?.employee_id ?? "—",
-      college: DTR_COLLEGE,
-      rows: punches.map(punchToRow),
-    };
-  };
 
   const handlePreview = async () => {
     setIsPreparing(true);
     setSubmitError(null);
     try {
-      setPreviewData(await buildExportData());
+      setPreviewSource(await buildExportData());
+      setIsPreviewOpen(true);
     } catch (err) {
       setSubmitError(
         err instanceof Error ? err.message : "Unable to prepare preview.",
@@ -459,33 +566,126 @@ export default function DtrSubmitPage() {
     }
   };
 
-  const handleExport = async (kind: "docx" | "pdf") => {
-    setIsExporting(true);
-    setSubmitError(null);
-    try {
-      const data = await buildExportData();
-      const { bytes } = await fetchMainDtrFormat();
-      const out = await buildDtrDocx(bytes, data);
-      const base = safeFileName(`DTR_${data.facultyName}_${data.period}`);
+  // Rebuilds the preview whenever the punches or the format fields change
+  useEffect(() => {
+    if (!isPreviewOpen || !previewSource) return;
+    let cancelled = false;
+    setPreviewLoading(true);
 
-      if (kind === "docx") {
-        await exportDocx(out, base);
-      } else {
-        // PDF is captured from the rendered pages, so wait for the viewer
-        await new Promise<void>((resolve) => {
-          pdfRenderedRef.current = resolve;
-          setPdfBytes(out);
-        });
-        if (!pdfRef.current) throw new Error("Preview not ready");
-        await exportPdf(pdfRef.current, base);
+    (async () => {
+      try {
+        const { bytes } = await buildDtrExport(
+          previewSource,
+          fieldOverrides,
+          templateRef.current?.slice(),
+        );
+        if (!cancelled) setPreviewBytes(bytes);
+      } catch (err) {
+        if (cancelled) return;
+        setSubmitError(
+          err instanceof Error ? err.message : "Unable to build preview",
+        );
+        setIsPreviewOpen(false);
+      } finally {
+        if (!cancelled) setPreviewLoading(false);
       }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isPreviewOpen, previewSource, fieldOverrides]);
+
+  // Prints the preview pages through the browser's own renderer.
+  const printPreview = (fileName: string) => {
+    const src = previewRef.current;
+    const firstPage = src?.querySelector<HTMLElement>("section.docx");
+    if (!src || !firstPage) throw new Error("Preview not ready");
+    const { width, height } = firstPage.getBoundingClientRect();
+
+    const root = document.createElement("div");
+    root.className = "dtr-print-root";
+    root.innerHTML = src.innerHTML;
+
+    const style = document.createElement("style");
+    style.textContent = `
+      @page { size: ${width}px ${height}px; margin: 0; }
+      @media screen { .dtr-print-root { display: none; } }
+      @media print {
+        body > *:not(.dtr-print-root) { display: none !important; }
+        .dtr-print-root .docx-wrapper { background: none !important; padding: 0 !important; }
+        .dtr-print-root section.docx { box-shadow: none !important; margin: 0 !important; break-after: page; }
+      }`;
+
+    const previousTitle = document.title;
+    const cleanup = () => {
+      root.remove();
+      style.remove();
+      document.title = previousTitle;
+      window.removeEventListener("afterprint", cleanup);
+    };
+    window.addEventListener("afterprint", cleanup);
+    document.title = fileName;
+    document.head.appendChild(style);
+    document.body.appendChild(root);
+    window.print();
+  };
+
+  const exportFromPreview = async (kind: "docx" | "pdf") => {
+    if (!previewBytes || !previewSource) return;
+    setSubmitError(null);
+    const base = safeFileName(
+      `DTR_${previewSource.facultyName}_${previewSource.period}`,
+    );
+
+    if (kind === "pdf") {
+      try {
+        printPreview(base);
+      } catch (err) {
+        setSubmitError(err instanceof Error ? err.message : "Export failed");
+      }
+      return;
+    }
+
+    setIsExporting(true);
+    try {
+      await exportDocx(previewBytes, base);
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : "Export failed");
     } finally {
-      pdfRenderedRef.current = null;
-      setPdfBytes(null);
       setIsExporting(false);
     }
+  };
+
+  const closePreview = () => {
+    setIsPreviewOpen(false);
+    setPreviewBytes(null);
+    setPreviewSource(null);
+  };
+
+  /* ── Fill-in dialog shown before preview / submit ── */
+  type FieldsAction = "preview" | "submit";
+  const [fieldsAction, setFieldsAction] = useState<FieldsAction | null>(null);
+
+  const runAction = (action: FieldsAction) => {
+    if (action === "preview") void handlePreview();
+    else void runSubmit();
+  };
+
+  // Rescans the format, then asks for its fields. No {tags} → runs straight away.
+  const requestFields = async (action: FieldsAction) => {
+    const fields = await rescanTemplate();
+    if (fields.length === 0) {
+      runAction(action);
+      return;
+    }
+    setFieldsAction(action);
+  };
+
+  const confirmFields = () => {
+    const action = fieldsAction;
+    setFieldsAction(null);
+    if (action) runAction(action);
   };
 
   return (
@@ -498,6 +698,40 @@ export default function DtrSubmitPage() {
 
       <DtrFormatHeader />
 
+      {showDuplicateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm bg-black/40">
+          <div
+            className={`bg-white rounded-xl p-6 max-w-md w-full shadow-2xl transition-all duration-300 ease-out ${modalAnimate ? "scale-100 opacity-100" : "scale-95 opacity-0"}`}
+          >
+            <h3 className="text-xl font-bold text-[#111c14] mb-4">
+              DTR Already Submitted
+            </h3>
+            <p className="text-[#5a6b5e] mb-6">
+              You have already submitted a DTR for {duplicatePeriod}. Would you
+              like to submit again for this month?
+            </p>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={handleDuplicateModalClose}
+                className="flex-1 rounded-xl border px-5 py-2.5 text-[13px] font-semibold text-[#5a6b5e] transition-all hover:bg-[#f7f9f8] active:scale-[0.98]"
+                style={{ borderColor: "#e2e8e4" }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDuplicateModalConfirm}
+                className="flex-1 rounded-xl px-5 py-2.5 text-[13px] font-bold text-white transition-all active:scale-[0.98]"
+                style={{ background: "#3a7d4e" }}
+              >
+                Submit Anyway
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -506,44 +740,6 @@ export default function DtrSubmitPage() {
         className="mb-6 rounded-3xl bg-white p-5 shadow-[0_1px_2px_rgba(16,32,20,0.05)]"
         style={{ fontFamily: "inherit" }}
       >
-        {showDuplicateModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm bg-black/40">
-            <div
-              className={`bg-white rounded-xl p-6 max-w-md w-full shadow-2xl transition-all duration-300 ease-out ${modalAnimate ? "scale-100 opacity-100" : "scale-95 opacity-0"}`}
-              style={{}}
-            >
-              <h3 className="text-xl font-bold text-[#111c14] mb-4">
-                DTR Already Submitted
-              </h3>
-              <p className="text-[#5a6b5e] mb-6">
-                You have already submitted a DTR for {duplicatePeriod}. Would
-                you like to submit again for this month?
-              </p>
-              <div className="flex gap-3">
-                <button
-                  type="button"
-                  onClick={handleDuplicateModalClose}
-                  className="flex-1 rounded-xl border px-5 py-2.5 text-[13px] font-semibold text-[#5a6b5e] transition-all hover:bg-[#f7f9f8] active:scale-[0.98]"
-                  style={{ borderColor: "#e2e8e4" }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDuplicateModalConfirm}
-                  className="flex-1 rounded-xl px-5 py-2.5 text-[13px] font-bold text-white transition-all active:scale-[0.98]"
-                  style={{
-                    background:
-                      "#3a7d4e",
-                  }}
-                >
-                  Submit Anyway
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
           <label className="grid text-[11px] font-bold uppercase tracking-wider text-[#5a6b5e]">
             Month and year
@@ -600,7 +796,7 @@ export default function DtrSubmitPage() {
       </form>
 
       <section
-        className="rounded-3xl bg-white p-5 shadow-[0_1px_2px_rgba(16,32,20,0.05)]"
+        className="mb-6 rounded-3xl bg-white p-5 shadow-[0_1px_2px_rgba(16,32,20,0.05)]"
         aria-live="polite"
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -633,9 +829,16 @@ export default function DtrSubmitPage() {
         {submitError && (
           <div
             role="alert"
-            className="mb-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-700"
+            className="mb-3 flex items-center justify-between rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-700"
           >
-            {submitError}
+            <span>{submitError}</span>
+            <button
+              type="button"
+              onClick={() => setSubmitError(null)}
+              className="text-sm font-bold text-red-500 hover:text-red-700"
+            >
+              ✕
+            </button>
           </div>
         )}
 
@@ -722,26 +925,63 @@ export default function DtrSubmitPage() {
         )}
       </section>
 
+      {/* ── DTR Format Fields (scanned from the uploaded template) ── */}
+      <SectionCard>
+        <SectionHeader
+          num="{ }"
+          title="DTR Format Fields"
+          subtitle="Scanned from the {placeholders} in the uploaded DTR format. Filled in on preview and submit."
+          actions={
+            <button
+              type="button"
+              onClick={() => void rescanTemplate()}
+              disabled={fieldsLoading}
+              className="px-3 py-1.5 rounded-lg text-[12px] font-bold border border-[#3a7d4e] text-[#3a7d4e] hover:bg-[#eaf4ee] transition-colors disabled:opacity-50"
+            >
+              {fieldsLoading ? "Scanning…" : "Rescan format"}
+            </button>
+          }
+        />
+        {templateFields.length === 0 ? (
+          <p className="text-[12.5px] text-[#718576]">
+            {fieldsLoading
+              ? "Scanning DTR format…"
+              : "No {placeholders} found in the DTR format."}
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {templateFields.map((field) => (
+              <div key={field}>
+                <FieldLabel>
+                  {field.replace(/([a-z])([A-Z])/g, "$1 $2")}
+                </FieldLabel>
+                <input
+                  type="text"
+                  value={fieldValues[field] ?? ""}
+                  onChange={(e) =>
+                    setFieldOverrides((prev) => ({
+                      ...prev,
+                      [field]: e.target.value,
+                    }))
+                  }
+                  className={inputCls}
+                  style={inputStyle}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+      </SectionCard>
+
       <StickyActionBar status="Review your records before submitting">
         <button
           type="button"
-          disabled={!canExport || isPreparing || isExporting}
-          onClick={() => void handlePreview()}
+          disabled={!canExport || isPreparing || isExporting || fieldsLoading}
+          onClick={() => void requestFields("preview")}
           className={actionBtn.ghost}
         >
-          {isPreparing ? "Preparing…" : "Preview"}
+          {isPreparing ? "Preparing…" : "Preview and Export"}
         </button>
-        {(["docx", "pdf"] as const).map((kind) => (
-          <button
-            key={kind}
-            type="button"
-            disabled={!canExport || isPreparing || isExporting}
-            onClick={() => void handleExport(kind)}
-            className={actionBtn.outline + " uppercase"}
-          >
-            {isExporting ? "Exporting…" : "Export " + kind}
-          </button>
-        ))}
         <button
           type="button"
           onClick={() => navigate("/prof/submit")}
@@ -751,7 +991,7 @@ export default function DtrSubmitPage() {
         </button>
         <button
           type="button"
-          onClick={() => void handleSubmit()}
+          onClick={handleSubmit}
           disabled={
             !loaded ||
             loading ||
@@ -775,27 +1015,156 @@ export default function DtrSubmitPage() {
         </button>
       </StickyActionBar>
 
-      {/* Preview: mounted only once the punch data is ready so the modal builds from it */}
-      {previewData && (
-        <DtrPreviewModal
-          open
-          onClose={() => setPreviewData(null)}
-          data={previewData}
-        />
+      {/* ── Fill-in dialog ── */}
+      {fieldsAction && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setFieldsAction(null);
+          }}
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              confirmFields();
+            }}
+            onKeyDown={(e) => e.key === "Escape" && setFieldsAction(null)}
+            className="flex max-h-[90vh] w-full max-w-[560px] flex-col rounded-2xl border border-[#e2e8e4] bg-white shadow-2xl"
+          >
+            <header className="border-b border-[#eef2ef] px-6 py-4">
+              <h3 className="text-[15px] font-bold text-[#111c14]">
+                Fill in DTR Format Details
+              </h3>
+              <p className="text-[11.5px] text-[#718076]">
+                These fill the {"{placeholders}"} in the DTR format before it is{" "}
+                {fieldsAction === "submit" ? "submitted" : "previewed"}.
+              </p>
+            </header>
+
+            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
+              {templateFields.map((field, i) => {
+                const value = fieldValues[field] ?? "";
+                return (
+                  <div key={field}>
+                    <FieldLabel>
+                      {field.replace(/([a-z])([A-Z])/g, "$1 $2")}
+                    </FieldLabel>
+                    <input
+                      type="text"
+                      autoFocus={i === 0}
+                      value={value}
+                      onChange={(e) =>
+                        setFieldOverrides((prev) => ({
+                          ...prev,
+                          [field]: e.target.value,
+                        }))
+                      }
+                      className={inputCls}
+                      style={{
+                        ...inputStyle,
+                        borderColor: value.trim() ? "#e2e8e4" : "#fcd34d",
+                      }}
+                    />
+                    {!value.trim() && (
+                      <p className="mt-1 text-[11px] text-amber-700">
+                        Empty. This will print blank.
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <footer className="flex justify-end gap-2 border-t border-[#eef2ef] px-6 py-4">
+              <button
+                type="button"
+                onClick={() => setFieldsAction(null)}
+                className="px-4 py-2 rounded-xl text-[12px] font-semibold text-gray-600 hover:bg-gray-100"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded-xl px-5 py-2 text-[12px] font-bold text-white"
+                style={{ background: "#3a7d4e" }}
+              >
+                {fieldsAction === "submit"
+                  ? "Continue & Submit"
+                  : "Continue to Preview"}
+              </button>
+            </footer>
+          </form>
+        </div>
       )}
 
-      {/* Off-screen render target used to capture the PDF export */}
-      {pdfBytes && (
-        <div style={{ position: "fixed", left: -99999, top: 0 }}>
-          <DocxViewer
-            bytes={pdfBytes}
-            containerRef={pdfRef}
-            onRendered={() => pdfRenderedRef.current?.()}
-            onError={(e) => {
-              setSubmitError(e.message);
-              pdfRenderedRef.current?.();
-            }}
-          />
+      {/* ── PREVIEW MODAL: template + appended DTR page ── */}
+      {isPreviewOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closePreview();
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label="Export preview"
+            onKeyDown={(e) => e.key === "Escape" && closePreview()}
+            className="flex max-h-[92vh] w-full max-w-[960px] flex-col rounded-2xl border border-[#e2e8e4] bg-white shadow-2xl"
+          >
+            <header className="flex items-center justify-between border-b border-[#eef2ef] px-5 py-3.5">
+              <div>
+                <h3 className="text-[15px] font-bold text-[#111c14]">
+                  Export Preview
+                </h3>
+                <p className="text-[11.5px] text-[#718576]">
+                  DTR format template with your punch records on the last pages.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closePreview}
+                className="text-gray-400 hover:text-gray-700 text-[20px] leading-none"
+              >
+                ✕
+              </button>
+            </header>
+            <div className="flex-1 overflow-auto bg-[#f0f2f0] p-4">
+              {previewLoading && !previewBytes && (
+                <p className="py-10 text-center text-[12.5px] text-gray-500">
+                  Building preview…
+                </p>
+              )}
+              <DocxViewer
+                bytes={previewBytes}
+                containerRef={previewRef}
+                onError={(e) => setSubmitError(e.message)}
+              />
+            </div>
+            <footer className="flex justify-end gap-2 border-t border-[#eef2ef] px-5 py-3">
+              <button
+                type="button"
+                onClick={closePreview}
+                className="px-4 py-2 rounded-xl text-[12px] font-semibold text-gray-600 hover:bg-gray-100"
+              >
+                Close
+              </button>
+              {(["docx", "pdf"] as const).map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  disabled={isExporting || previewLoading || !previewBytes}
+                  onClick={() => void exportFromPreview(kind)}
+                  className="rounded-xl border px-4 py-2 text-[12px] font-bold uppercase disabled:opacity-50"
+                  style={{ borderColor: "#3a7d4e", color: "#3a7d4e" }}
+                >
+                  {isExporting
+                    ? "Exporting…"
+                    : `${kind === "pdf" ? "Print or" : ""} Export ${kind}`}
+                </button>
+              ))}
+            </footer>
+          </section>
         </div>
       )}
     </div>

@@ -1,11 +1,17 @@
-import JSZip from "jszip";
+/* eslint-disable preserve-caught-error */
+import PizZip from "pizzip";
+import Docxtemplater from "docxtemplater";
+import { scanTemplateFields } from "@/services/arExportServices";
+import { fetchMainDtrFormat } from "./dtrFormatService";
 
-// Save/export helpers are format-agnostic, so they're shared with AR
+// Format-agnostic helpers are shared with AR
 export {
+  bytesToBase64,
   exportDocx,
   exportImages,
   exportPdf,
   safeFileName,
+  scanTemplateFields,
 } from "@/services/arExportServices";
 
 /** One punch as shown in the DTR table: [date, time, state, area] */
@@ -24,7 +30,46 @@ export type DtrExportData = {
   rows: DtrExportRow[];
 };
 
-/* ───────────── WordprocessingML helpers ───────────── */
+/* ───────────── Template fields ({placeholders} in the DTR format) ───────────── */
+
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** Field names (normalized) that prefill from data already on the page. */
+const PREFILL: [string[], (d: DtrExportData) => string][] = [
+  [["period", "reportingperiod"], (d) => d.period],
+  [["name", "facultyname", "submittedby"], (d) => d.facultyName],
+  [
+    ["facultynumber", "facultyno", "facultyid", "employeeid"],
+    (d) => d.facultyNumber,
+  ],
+  [
+    [
+      "college",
+      "department",
+      "office",
+      "officedepartment",
+      "collegedepartment",
+      "school",
+    ],
+    (d) => d.college,
+  ],
+];
+
+/** User-typed overrides win; otherwise prefill from page data; otherwise "". */
+export function resolveFieldValues(
+  fields: string[],
+  overrides: Record<string, string>,
+  data: DtrExportData,
+): Record<string, string> {
+  return Object.fromEntries(
+    fields.map((field) => {
+      const preset = PREFILL.find(([keys]) => keys.includes(norm(field)));
+      return [field, overrides[field] ?? preset?.[1](data) ?? ""];
+    }),
+  );
+}
+
+/* ───────────── WordprocessingML helpers (appended page) ───────────── */
 
 const esc = (value: unknown) =>
   String(value ?? "")
@@ -173,21 +218,75 @@ function buildDtrPage(data: DtrExportData, width: number): string {
   ].join("");
 }
 
+/* ───────────── Build ───────────── */
+
+function templateErrorMessage(err: unknown) {
+  const errors = (
+    err as {
+      properties?: { errors?: { properties?: { explanation?: string } }[] };
+    }
+  )?.properties?.errors;
+  if (Array.isArray(errors) && errors.length) {
+    const details = errors
+      .map((e) => e.properties?.explanation)
+      .filter(Boolean)
+      .join("; ");
+    return `The DTR format has invalid placeholders: ${details}`;
+  }
+  return err instanceof Error
+    ? err.message
+    : "The DTR format is not a valid .docx file";
+}
+
+function trimTrailingEmptyParagraphs(head: string): string {
+  const TRAILING_PARA =
+    /<w:p(?:\s[^>]*)?>(?:(?!<w:p[\s>]|<\/w:p>)[\s\S])*<\/w:p>\s*$/;
+  const KEEP =
+    /<w:(?:drawing|pict|object|fldChar|fldSimple|sectPr)\b|<w:br\b[^>]*w:type="page"/;
+
+  for (let i = 0; i < 200; i++) {
+    const match = TRAILING_PARA.exec(head);
+    if (!match) break;
+    const p = match[0];
+    if (KEEP.test(p)) break;
+    const text = [...p.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)]
+      .map((m) => m[1])
+      .join("")
+      .trim();
+    if (text) break;
+    head = head.slice(0, match.index);
+  }
+  return head;
+}
+
 /**
- * Returns the template docx with the DTR records appended as a NEW page
- * (page-break + generated content before the body-level <w:sectPr>).
- * The template's own content is not touched.
+ * 1. Fills the template's {placeholders} with `fieldValues`.
+ * 2. Appends the DTR page (new page) before the body-level <w:sectPr>.
  */
-export async function buildDtrDocx(
+export function buildDtrDocx(
   template: Uint8Array,
   data: DtrExportData,
-): Promise<Uint8Array> {
-  const zip = await JSZip.loadAsync(template);
-  const entry = zip.file("word/document.xml");
-  if (!entry) throw new Error("The DTR format is not a valid .docx file");
+  fieldValues: Record<string, string>,
+): Uint8Array {
+  let doc: Docxtemplater;
+  try {
+    doc = new Docxtemplater(new PizZip(template), {
+      paragraphLoop: true,
+      linebreaks: true,
+      nullGetter: () => "",
+      // Exact tag text as key, so labels with spaces or "/" work.
+      parser: (tag: string) => ({
+        get: (scope: Record<string, string>) => scope[tag.trim()] ?? "",
+      }),
+    });
+    doc.render(fieldValues);
+  } catch (err) {
+    throw new Error(templateErrorMessage(err));
+  }
 
-  const xml = await entry.async("string");
-  const page = buildDtrPage(data, readContentWidth(xml));
+  const zip = doc.getZip();
+  const xml = zip.file("word/document.xml")?.asText();
+  if (!xml) throw new Error("The DTR format is not a valid .docx file");
 
   const bodyEnd = xml.lastIndexOf("</w:body>");
   if (bodyEnd === -1) throw new Error("The DTR format has no document body");
@@ -195,7 +294,25 @@ export async function buildDtrDocx(
   let at = xml.lastIndexOf("<w:sectPr");
   // A sectPr nested inside a paragraph is not the body-level one.
   if (at === -1 || xml.slice(at, bodyEnd).includes("</w:p>")) at = bodyEnd;
+  const page = buildDtrPage(data, readContentWidth(xml));
+  const head = trimTrailingEmptyParagraphs(xml.slice(0, at));
+  zip.file("word/document.xml", head + page + xml.slice(at));
+  return zip.generate({ type: "uint8array", compression: "DEFLATE" });
+}
 
-  zip.file("word/document.xml", xml.slice(0, at) + page + xml.slice(at));
-  return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+/**
+ * Shared by preview, export and submit.
+ * Fetches the main DTR format (unless `template` is given), scans it, resolves
+ * field values, and builds the final docx. Returns the scanned `fields` so
+ * callers can detect that the format changed since the form was built.
+ */
+export async function buildDtrExport(
+  data: DtrExportData,
+  overrides: Record<string, string>,
+  template?: Uint8Array,
+) {
+  const src = template ?? (await fetchMainDtrFormat()).bytes;
+  const fields = scanTemplateFields(src);
+  const values = resolveFieldValues(fields, overrides, data);
+  return { bytes: buildDtrDocx(src, data, values), fields, values };
 }

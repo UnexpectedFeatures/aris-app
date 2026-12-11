@@ -20,6 +20,7 @@ const formatSize = (size: number | null) =>
 /** Small collapsible header (collapsed by default) for managing the DTR format .docx. */
 export default function DtrFormatHeader() {
   const [open, setOpen] = useState(false);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [files, setFiles] = useState<DtrFormatFile[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -27,6 +28,9 @@ export default function DtrFormatHeader() {
   const [viewName, setViewName] = useState<string | null>(null);
   const [viewBytes, setViewBytes] = useState<Uint8Array | null>(null);
   const [viewLoading, setViewLoading] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<DtrFormatFile | null>(
+    null,
+  );
   const inputRef = useRef<HTMLInputElement | null>(null);
   const viewerRef = useRef<HTMLDivElement | null>(null);
 
@@ -46,6 +50,15 @@ export default function DtrFormatHeader() {
   useEffect(() => {
     void refresh();
   }, []);
+
+  useEffect(() => {
+    if (!pendingDelete) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPendingDelete(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pendingDelete]);
 
   const main = files.find((f) => f.is_main);
 
@@ -71,10 +84,17 @@ export default function DtrFormatHeader() {
   const closeView = () => {
     setViewName(null);
     setViewBytes(null);
+    setIsPreviewOpen(false);
   };
 
   const handleDelete = (file: DtrFormatFile) => {
-    if (!window.confirm(`Delete "${displayFormatName(file.name)}"?`)) return;
+    setPendingDelete(file);
+  };
+
+  const confirmDelete = () => {
+    const file = pendingDelete;
+    if (!file) return;
+    setPendingDelete(null);
     if (viewName === file.name) closeView();
     void run(`delete:${file.name}`, () => deleteDtrFormat(file.name));
   };
@@ -86,6 +106,7 @@ export default function DtrFormatHeader() {
     setError(null);
     try {
       setViewBytes((await fetchDtrFormat(file.name)).bytes);
+      setIsPreviewOpen(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to load file");
       setViewName(null);
@@ -197,7 +218,7 @@ export default function DtrFormatHeader() {
                     <button
                       type="button"
                       onClick={() => handleView(f)}
-                      disabled={viewLoading}
+                      disabled={isPreviewOpen || viewLoading}
                       className={`${small} border-[#e2e8e4] text-[#3d4a41] hover:bg-[#f7f9f8]`}
                     >
                       View
@@ -254,6 +275,51 @@ export default function DtrFormatHeader() {
               />
             </div>
           )}
+        </div>
+      )}
+
+      {pendingDelete && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
+          onClick={() => setPendingDelete(null)}
+          role="presentation"
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="dtr-delete-title"
+            className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3
+              id="dtr-delete-title"
+              className="text-[14px] font-bold text-[#111c14]"
+            >
+              Delete DTR format?
+            </h3>
+            <p className="mt-1.5 text-[12.5px] text-[#718576]">
+              "{displayFormatName(pendingDelete.name)}" will be permanently
+              deleted.
+              {pendingDelete.is_main && " This is the current main format."}
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                autoFocus
+                onClick={() => setPendingDelete(null)}
+                className={`${small} border-[#e2e8e4] text-[#3d4a41] hover:bg-[#f7f9f8]`}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmDelete}
+                className={`${small} border-red-500 bg-red-500 text-white hover:bg-red-600`}
+              >
+                Delete
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
