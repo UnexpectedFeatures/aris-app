@@ -15,7 +15,7 @@ import StaffOverview from "@/pages/Staff/Overview";
 import StaffApprovals from "@/pages/Staff/Approvals";
 import StaffAnnouncements from "@/pages/Professor/Announcements";
 import AuthenticatorPage from "@/pages/Biometrics/AuthenticatorPage";
-import BiometricsTransactionsPage from "@/pages/Biometrics/BiometricsTransactionsPage";
+import DtrLogsPage from "@/pages/Biometrics/DtrLogs";
 import DtrSubmitPage from "@/pages/Professor/DtrSubmitPage";
 
 function StaffRootWithAuth() {
@@ -99,7 +99,7 @@ export const desktopRouter = createHashRouter([
       { path: "history", Component: ProfHistory },
       { path: "biometrics", Component: AuthenticatorPage },
       // { path: "dtr", Component: DtrPage },
-      { path: "transactions", Component: BiometricsTransactionsPage },
+      { path: "transactions", Component: DtrLogsPage },
       { path: "meet", Component: ProfMeet },
       { path: "summaries", Component: ProfSummaries },
       { path: "tickets", Component: Tickets },
