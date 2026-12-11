@@ -52,8 +52,8 @@ const NAME_VALID = /^[a-zA-ZÀ-ÖØ-öø-ÿ]+(?:[' -][a-zA-ZÀ-ÖØ-öø-ÿ]+)*$
 const EMAIL_VALID = /^[a-zA-Z0-9._%+-]+@gmail\.com$/i;
 
 const PHONE_STRIP = /\D/g;
-const PHONE_PREFIX_OK = /^(?:0|09\d*|6|63\d*)$/; // valid while typing
-const PHONE_VALID = /^(?:09\d{9}|63\d{10})$/; // complete number
+const PHONE_PREFIX_OK = /^63(?:9\d{0,9})?$/; // valid while typing
+const PHONE_VALID = /^639\d{9}$/; // complete number
 
 const ADDRESS_STRIP = /[^a-zA-Z0-9À-ÖØ-öø-ÿ\s.,#'/()-]/g;
 const ADDRESS_VALID = /^[a-zA-Z0-9À-ÖØ-öø-ÿ][a-zA-Z0-9À-ÖØ-öø-ÿ\s.,#'/()-]*$/;
@@ -62,13 +62,19 @@ const ADDRESS_VALID = /^[a-zA-Z0-9À-ÖØ-öø-ÿ][a-zA-Z0-9À-ÖØ-öø-ÿ\s.,#
 const nameMsg = (label: string) =>
   `${label} may only contain letters, spaces, apostrophes, and hyphens (no doubled or leading/trailing symbols).`;
 const EMAIL_MSG = "Email must be a Gmail address (e.g. name@gmail.com).";
-const PHONE_PREFIX_MSG = "Phone must start with 09 or 63.";
-const PHONE_LENGTH_MSG =
-  "Phone must be 09 + 9 digits (11 total) or 63 + 10 digits (12 total).";
+const PHONE_PREFIX_MSG = "Mobile number must start with 9 after +63.";
+const PHONE_LENGTH_MSG = "Enter 10 digits after +63.";
 const ADDRESS_MSG =
   "Address may contain letters, numbers, spaces, and . , # ' / ( ) - only.";
 const PASSWORD_MSG =
   "Password must be 8–15 characters with a capital letter, a number, and a symbol.";
+
+function normalizePhilippinePhone(phone: string) {
+  const digits = phone.replace(PHONE_STRIP, "");
+  if (!digits) return "";
+  if (digits.startsWith("63")) return digits;
+  return `63${digits.startsWith("0") ? digits.slice(1) : digits}`;
+}
 
 type FieldKey =
   | "firstname"
@@ -167,7 +173,10 @@ export default function ProfileDetailsModal({
         department: data.department || "",
         roleOrRank: data.roleOrRank || "",
         status: data.status || "Active",
-        phone: data.phone === "Not provided" ? "" : data.phone || "",
+        phone:
+          data.phone === "Not provided"
+            ? ""
+            : normalizePhilippinePhone(data.phone || ""),
         address: data.address === "Not provided" ? "" : data.address || "",
         oauthConnected: data.oauthConnected ?? false,
         password: "",
@@ -177,11 +186,6 @@ export default function ProfileDetailsModal({
       setSaveError(null);
     }
   }, [isOpen, data, initialMode]);
-
-  const contactNumberLength = () => {
-    if (formData.phone?.toString().startsWith("63")) return 12;
-    return 11;
-  };
 
   // Lock body scroll while modal is open
   useEffect(() => {
@@ -500,26 +504,36 @@ export default function ProfileDetailsModal({
                 </div>
                 <div>
                   <label className={LABEL}>Phone</label>
-                  <input
-                    readOnly={!isEditing}
-                    type="tel"
-                    placeholder={
-                      isEditing ? "e.g. 639123456789" : "Not provided"
-                    }
-                    value={isEditing ? phone : phone || "Not provided"}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        phone: e.target.value
+                  <div className="relative">
+                    {(isEditing || phone) && (
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[13px] text-[#536258]">
+                        +63
+                      </span>
+                    )}
+                    <input
+                      readOnly={!isEditing}
+                      type="tel"
+                      placeholder={isEditing ? "9XX XXX XXXX" : "Not provided"}
+                      value={
+                        isEditing || phone
+                          ? phone.replace(/^63/, "")
+                          : "Not provided"
+                      }
+                      onChange={(e) => {
+                        const digits = e.target.value
                           .replace(PHONE_STRIP, "")
-                          .slice(0, 25),
-                      })
-                    }
-                    maxLength={contactNumberLength()}
-                    inputMode="numeric"
-                    aria-invalid={!!phoneErr}
-                    className={`${fieldClass} ${phoneErr ? FIELD_ERROR : ""}`}
-                  />
+                          .slice(0, 10);
+                        setFormData({
+                          ...formData,
+                          phone: digits ? `63${digits}` : "",
+                        });
+                      }}
+                      maxLength={10}
+                      inputMode="numeric"
+                      aria-invalid={!!phoneErr}
+                      className={`${fieldClass} ${phoneErr ? FIELD_ERROR : ""} ${isEditing || phone ? "pl-12" : ""}`}
+                    />
+                  </div>
                   {phoneErr && <FieldError>{phoneErr}</FieldError>}
                 </div>
                 <div className="sm:col-span-2">
