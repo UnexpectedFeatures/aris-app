@@ -5,6 +5,7 @@ import ProfOverview from "@/pages/Professor/Overview";
 import ProfAnnouncements from "@/pages/Professor/Announcements";
 import ProfSubmit from "@/pages/Professor/Submit";
 import ProfHistory from "@/pages/Professor/History";
+import ProfHistoryDetail from "@/pages/Professor/HistoryDetail";
 import ProfMeet from "@/pages/Professor/Meet";
 import ProfSummaries from "@/pages/Professor/Summaries";
 import Tickets from "@/pages/Professor/Tickets";
@@ -97,6 +98,7 @@ export const desktopRouter = createHashRouter([
       { path: "submit", Component: ProfSubmit },
       { path: "submit/dtr", Component: DtrSubmitPage },
       { path: "history", Component: ProfHistory },
+      { path: "history/:id", Component: ProfHistoryDetail },
       { path: "biometrics", Component: AuthenticatorPage },
       // { path: "dtr", Component: DtrPage },
       { path: "transactions", Component: DtrLogsPage },
