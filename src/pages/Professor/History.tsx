@@ -11,9 +11,7 @@ import {
   SearchInput,
   Badge,
   Tabs,
-  Modal,
   statusTone,
-  SubmissionDetail,
   StatCard,
   StatGrid,
   type RecordKind,
@@ -57,7 +55,7 @@ export type LatestSubmission = {
   rawRecord?: HistoryRecord;
 };
 
-/* ─── Export ───────────────────────────────────────────────────────────────── */
+/* â”€â”€â”€ Export â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 type ExportFormat = "csv" | "xlsx" | "pdf";
 
@@ -163,7 +161,7 @@ async function exportRecords(
   doc.setFontSize(10);
   doc.setTextColor(120);
   doc.text(
-    `${userName ? `${userName} · ` : ""}Generated ${stamp} · ${records.length} record${records.length === 1 ? "" : "s"}`,
+    `${userName ? `${userName} Â· ` : ""}Generated ${stamp} Â· ${records.length} record${records.length === 1 ? "" : "s"}`,
     40,
     58,
   );
@@ -184,7 +182,7 @@ async function exportRecords(
   );
 }
 
-/* ─── Latest submission routing ────────────────────────────────────────────── */
+/* â”€â”€â”€ Latest submission routing â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 
 type StageState = "done" | "current" | "pending" | "rejected";
 
@@ -547,7 +545,7 @@ function StageNode({ s }: { s: RoutingStage }) {
         className="text-[10.5px] mt-1 tabular-nums"
         style={{ color: s.state === "pending" ? "#c8d2cb" : "#8fa394" }}
       >
-        {s.when ?? "—"}
+        {s.when ?? "â€”"}
       </p>
     </div>
   );
@@ -601,7 +599,7 @@ function LatestSubmissionCard({
             Latest Submission
           </p>
           <p className="text-[12px] mt-0.5" style={{ color: "#8fa394" }}>
-            {submission.type} · {submission.period} · {submission.units} · filed{" "}
+            {submission.type} Â· {submission.period} Â· {submission.units} Â· filed{" "}
             {submission.filed}
           </p>
         </div>
@@ -680,8 +678,8 @@ function LatestSubmissionCard({
           {isApproved
             ? "Fully verified and approved for payroll processing."
             : isRejected
-              ? `Disapproved at the ${submission.currentStage} stage — returned for faculty correction.`
-              : `Currently with the ${submission.currentStage} since ${submission.currentSince} — next stop: ${nextStop}.`}
+              ? `Disapproved at the ${submission.currentStage} stage â€” returned for faculty correction.`
+              : `Currently with the ${submission.currentStage} since ${submission.currentSince} â€” next stop: ${nextStop}.`}
         </span>
       </div>
 
@@ -800,8 +798,14 @@ export default function ProfHistory() {
   const { user } = useAuth();
 
   const handleRevise = (recordToRevise: HistoryRecord) => {
-    setSelected(null);
     navigate("/prof/submit", { state: { reviseSubmission: recordToRevise } });
+  };
+
+  const openDetail = (row: HistoryRecord, idx: number) => {
+    const key = row.id || row.record.reference;
+    navigate(`/prof/history/${encodeURIComponent(key)}`, {
+      state: { row, idx },
+    });
   };
   const emailQuery = user?.email
     ? `?email=${encodeURIComponent(user.email)}`
@@ -850,8 +854,8 @@ export default function ProfHistory() {
               ? "Rejected"
               : "Pending";
 
-      const units = log.target?.includes("·")
-        ? log.target.split("·")[1].trim()
+      const units = log.target?.includes("Â·")
+        ? log.target.split("Â·")[1].trim()
         : log.record?.tables?.length
           ? `${log.record.tables.length} course${log.record.tables.length === 1 ? "" : "s"}`
           : log.type === "DTR"
@@ -859,8 +863,8 @@ export default function ProfHistory() {
             : "3 courses";
       const period =
         log.record?.period ||
-        (log.target?.includes("·")
-          ? log.target.split("·")[0].trim()
+        (log.target?.includes("Â·")
+          ? log.target.split("Â·")[0].trim()
           : "Current Cycle");
       const submitted = log.record?.reviewedAt || log.time || "Recently";
 
@@ -911,7 +915,7 @@ export default function ProfHistory() {
         isPastFlow: resolvedIsPastFlow,
         currentStageIndex: resolvedStageIndex,
         event: log.action
-          ? `${log.action} · ${log.target}`
+          ? `${log.action} Â· ${log.target}`
           : log.target || `${log.type} submitted`,
         record: log.record,
       } as HistoryRecord;
@@ -1006,20 +1010,7 @@ export default function ProfHistory() {
   const [searchQuery, setSearchQuery] = useState("");
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [selected, setSelected] = useState<{
-    row: HistoryRecord;
-    idx: number;
-  } | null>(null);
   const tabs = ["All", "AR", "DTR"];
-  const initials = user?.name
-    ? user.name
-        .split(" ")
-        .map((n) => n[0])
-        .filter(Boolean)
-        .slice(0, 2)
-        .join("")
-        .toUpperCase()
-    : "ME";
 
   const rows = records.filter((r) => {
     if (tab !== "All" && r.type !== tab) return false;
@@ -1382,7 +1373,7 @@ export default function ProfHistory() {
                 return (
                   <div
                     key={item.id}
-                    onClick={() => setSelected({ row: item, idx: gi })}
+                    onClick={() => openDetail(item, gi)}
                     className="flex-1 rounded-xl border p-4 text-left transition-all hover:shadow-md cursor-pointer min-h-[120px] flex flex-col justify-between"
                     style={{
                       borderColor:
@@ -1405,7 +1396,7 @@ export default function ProfHistory() {
                         {item.units || (kind === "AR" ? "Teaching Load" : "Biometric Punches")}
                       </p>
                       <p className="text-[11px] truncate mt-0.5" style={{ color: "#8fa394" }}>
-                        Ref {item.record?.reference || item.id || "—"}
+                        Ref {item.record?.reference || item.id || "â€”"}
                       </p>
                     </div>
 
@@ -1421,7 +1412,7 @@ export default function ProfHistory() {
                           {item.stage || "Checker"}
                         </span>
                         <span className="text-[10.5px] truncate" style={{ color: "#b6c3ba" }}>
-                          · {formatManilaTimestamp(item.submitted)}
+                          Â· {formatManilaTimestamp(item.submitted)}
                         </span>
                       </div>
                       {isRejected && (
@@ -1496,10 +1487,10 @@ export default function ProfHistory() {
         <>
           <StatGrid className="mb-4">
             {[
-              ["Total Filed", loading ? "—" : String(records.length)],
-              ["Approved", loading ? "—" : String(approvedCount)],
-              ["Pending", loading ? "—" : String(pendingCount)],
-              ["Rejected", loading ? "—" : String(rejectedCount)],
+              ["Total Filed", loading ? "â€”" : String(records.length)],
+              ["Approved", loading ? "â€”" : String(approvedCount)],
+              ["Pending", loading ? "â€”" : String(pendingCount)],
+              ["Rejected", loading ? "â€”" : String(rejectedCount)],
             ].map(([l, v]) => (
               <StatCard key={l} label={l} value={v} />
             ))}
@@ -1540,11 +1531,11 @@ export default function ProfHistory() {
                   key={r.id || i}
                   role="button"
                   tabIndex={0}
-                  onClick={() => setSelected({ row: r, idx: i })}
+                  onClick={() => openDetail(r, i)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
-                      setSelected({ row: r, idx: i });
+                      openDetail(r, i);
                     }
                   }}
                   title="View submission detail"
@@ -1621,173 +1612,6 @@ export default function ProfHistory() {
           </Card>
         </>
       )}
-
-      <Modal
-        isOpen={!!selected}
-        onClose={() => setSelected(null)}
-        title={
-          selected
-            ? `${selected.row.type === "AR" ? "AR" : "DTR"} Submission Detail`
-            : "Submission Detail"
-        }
-        size="lg"
-        align="left"
-        actions={
-          <div className="flex items-center gap-2">
-            <GhostButton onClick={() => setSelected(null)}>Close</GhostButton>
-            {selected &&
-              (selected.row.status === "Rejected" ||
-                selected.row.status === "Disapproved") && (
-                <button
-                  type="button"
-                  onClick={() => handleRevise(selected.row)}
-                  className="px-4 py-2 rounded-xl text-[12.5px] font-bold text-white shadow-xs transition-transform active:scale-98 flex items-center gap-1.5 cursor-pointer"
-                  style={{ background: "#c0392b" }}
-                >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    className="w-4 h-4"
-                  >
-                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                  </svg>
-                  Edit &amp; Resubmit Changes
-                </button>
-              )}
-          </div>
-        }
-      >
-        {selected && (
-          <div className="space-y-4">
-            {/* Approval Flow Timeline Rail */}
-            <div
-              className="rounded-2xl p-4 border"
-              style={{ background: "#fafbfa", borderColor: "#eef1ef" }}
-            >
-              <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
-                <span className="text-[12px] font-bold text-[#111c14] uppercase tracking-wider">
-                  Approval Process Flow
-                </span>
-                {selected.row.isPastFlow ? (
-                  <Badge tone="amber">Past Flow (Preserved)</Badge>
-                ) : (
-                  <Badge tone="green">Active Flow Pipeline</Badge>
-                )}
-              </div>
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {(
-                  selected.row.stages && selected.row.stages.length > 0
-                    ? selected.row.stages
-                    : [
-                        { label: "Checker" },
-                        { label: "Secretary" },
-                        { label: "HR" },
-                        { label: "Accounting" },
-                      ]
-                ).map((stg: any, sIdx: number) => {
-                  const isDone =
-                    selected.row.status === "Approved" ||
-                    sIdx < (selected.row.currentStageIndex ?? 0);
-                  const isRejected =
-                    (selected.row.status === "Rejected" ||
-                      selected.row.status === "Disapproved") &&
-                    sIdx === (selected.row.currentStageIndex ?? 0);
-                  const isCurrent =
-                    !isDone &&
-                    !isRejected &&
-                    sIdx === (selected.row.currentStageIndex ?? 0);
-
-                  const bg = isRejected
-                    ? "#fbecec"
-                    : isDone
-                      ? "#eaf4ee"
-                      : isCurrent
-                        ? "#fbf1de"
-                        : "#f4f6f5";
-                  const fg = isRejected
-                    ? "#c0392b"
-                    : isDone
-                      ? "#2f7043"
-                      : isCurrent
-                        ? "#996515"
-                        : "#8fa394";
-
-                  return (
-                    <span
-                      key={stg.stage_key || `${stg.label}-${sIdx}`}
-                      className="flex items-center gap-1.5"
-                    >
-                      {sIdx > 0 && (
-                        <svg
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="#d6ded8"
-                          strokeWidth="2.4"
-                          strokeLinecap="round"
-                          className="w-3 h-3 flex-shrink-0"
-                        >
-                          <path d="M9 6l6 6-6 6" />
-                        </svg>
-                      )}
-                      <span
-                        className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold"
-                        style={{
-                          background: bg,
-                          color: fg,
-                          boxShadow: isCurrent
-                            ? "0 0 0 1px #e6cf9b inset"
-                            : "none",
-                        }}
-                      >
-                        {isDone && (
-                          <svg
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="3"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            className="w-3 h-3"
-                          >
-                            <path d="M5 13l4 4L19 7" />
-                          </svg>
-                        )}
-                        {isRejected && (
-                          <svg
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="3"
-                            strokeLinecap="round"
-                            className="w-3 h-3"
-                          >
-                            <path d="M6 6l12 12M18 6L6 18" />
-                          </svg>
-                        )}
-                        {stg.label}
-                      </span>
-                    </span>
-                  );
-                })}
-              </div>
-            </div>
-
-            <SubmissionDetail
-              record={selected.row.record}
-              type={selected.row.type}
-              status={selected.row.status}
-              initials={initials}
-              colorIndex={selected.idx}
-              loggedAt={selected.row.submitted}
-              event={selected.row.event}
-              onRevise={() => handleRevise(selected.row)}
-            />
-          </div>
-        )}
-      </Modal>
     </div>
   );
 }

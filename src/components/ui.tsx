@@ -406,6 +406,9 @@ export function Modal({
 export type RecordTable = {
   title: string;
   meta?: string;
+  datesHeld?: string;
+  topics?: string;
+  tasks?: string;
   columns: string[];
   rows: (string | number)[][];
 };

@@ -27,7 +27,6 @@ import {
   type MeetTeachingLoadAutofill,
 } from "@/services/meetAutofillService";
 import { fetchMeetingsFromDb } from "@/services/meetingService";
-import ArFormatHeader from "@/components/ArFormatHeader";
 import DocxViewer from "@/components/DocxViewer";
 import { fetchMainArFormat } from "@/services/arFormatService";
 import {
@@ -2342,7 +2341,6 @@ export default function ProfSubmit() {
         </div>
       )}
 
-      <ArFormatHeader />
       <form
         id="submit-form"
         onSubmit={handleSubmit}

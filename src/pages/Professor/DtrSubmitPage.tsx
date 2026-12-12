@@ -22,7 +22,6 @@ import {
 import { fetchBiometricsTransactions } from "@/services/biometricsService";
 import { useAuth } from "@/app/authContext";
 import { saveResource } from "@/services/dataSource";
-import DtrFormatHeader from "@/components/DtrFormatHeader";
 import DocxViewer from "@/components/DocxViewer";
 import { fetchMainDtrFormat } from "@/services/dtrFormatService";
 import {
@@ -695,8 +694,6 @@ export default function DtrSubmitPage() {
         title="Submit DTR"
         subtitle="Review your biometric transactions for a semi-monthly period."
       />
-
-      <DtrFormatHeader />
 
       {showDuplicateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm bg-black/40">

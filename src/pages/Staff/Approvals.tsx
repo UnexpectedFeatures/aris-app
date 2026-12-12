@@ -4,14 +4,15 @@ import { useAuth } from "@/app/authContext";
 import { BRAND } from "@/config/navigation";
 import { useResource } from "@/hooks/useResource";
 import { saveResource } from "@/services/dataSource";
+import ArDocumentPreviewPanel from "@/components/ArDocumentPreviewPanel";
 import {
   Card,
+  CardHeader,
   PageTitle,
   GhostButton,
   SearchInput,
   Badge,
   Avatar,
-  Modal,
   Toggle,
   SubmissionDetail,
   type RecordKind,
@@ -533,6 +534,168 @@ export default function Approvals() {
     setRemark("");
   };
 
+  if (open && openStatus) {
+    const reviewPanel = (
+      <div className="space-y-4">
+        <div
+          className="flex items-center justify-between gap-3 rounded-2xl px-4 py-3 flex-wrap"
+          style={{ background: "#fafbfa", border: "1px solid #eef1ef" }}
+        >
+          <div className="flex items-center gap-2.5">
+            <Badge tone={openStatus.tone} dot>
+              {openStatus.label}
+            </Badge>
+            <span className="text-[12.5px]" style={{ color: "#5a6b5e" }}>
+              {openStatus.note}
+            </span>
+            {open.isPastFlow && (
+              <Badge tone="amber">Past Flow (Preserved)</Badge>
+            )}
+          </div>
+          <span className="text-[11.5px]" style={{ color: "#8fa394" }}>
+            Ref {open.reference} · filed {open.submitted}
+          </span>
+        </div>
+
+        <StageProgress item={open} />
+
+        {!canAct && (
+          <div
+            className="flex items-center gap-2.5 px-4 py-3 rounded-2xl text-[12.5px]"
+            style={{
+              background: openStatus.tone === "red" ? "#fbecec" : "#eaf4ee",
+              color: openStatus.tone === "red" ? "#c0392b" : "#2f7043",
+            }}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="w-4 h-4 flex-shrink-0"
+            >
+              {openStatus.tone === "red" ? (
+                <path d="M6 6l12 12M18 6L6 18" />
+              ) : (
+                <path d="M5 13l4 4L19 7" />
+              )}
+            </svg>
+            <span>
+              {!userStaffRole && !isAdmin
+                ? "Your account has no assigned review stage. You can view submissions but cannot change them."
+                : open.status === "Approved"
+                  ? "Fully approved — no further action needed."
+                  : open.status === "Disapproved"
+                    ? `Disapproved at the ${open.stage} stage and returned to the faculty.`
+                    : openStatus.label === "Done"
+                      ? `Already approved by your stage — it is now with ${open.stage}.`
+                      : `Not yet at your stage — currently with ${open.stage}.`}
+            </span>
+          </div>
+        )}
+
+        <SubmissionDetail
+          record={open.record}
+          type={open.type}
+          status={open.status}
+          initials={initialsOf(open.faculty)}
+          colorIndex={open.currentStageIndex ?? 0}
+          loggedAt={open.submitted}
+          event={open.event}
+        />
+
+        {canAct && (
+          <div
+            className="rounded-2xl border p-4 space-y-3"
+            style={{ borderColor: "#eef1ef", background: "#fafbfa" }}
+          >
+            <p className="text-[12px] font-bold" style={{ color: "#111c14" }}>
+              Review Decision
+            </p>
+            <textarea
+              value={remark}
+              onChange={(e) => setRemark(e.target.value)}
+              rows={2}
+              placeholder="Add a remark — required context when disapproving…"
+              className="w-full px-3 py-2 rounded-xl border text-[13px] outline-none resize-none bg-white"
+              style={{
+                borderColor: "#e8eeea",
+                color: "#111c14",
+              }}
+            />
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <p className="text-[11.5px]" style={{ color: "#8fa394" }}>
+                {next
+                  ? `Approving forwards this to ${next.label}.`
+                  : "Final stage — approving clears it for payroll."}
+              </p>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => decide(open, "Disapprove")}
+                  className="h-9 px-4 rounded-xl text-[13px] font-semibold border transition-colors hover:bg-[#fdf3f2] cursor-pointer"
+                  style={{
+                    borderColor: "#edc9c5",
+                    color: "#c0392b",
+                    background: "#fff",
+                  }}
+                >
+                  Disapprove &amp; return
+                </button>
+                <button
+                  type="button"
+                  onClick={() => decide(open, "Approve")}
+                  className="h-9 px-4 rounded-xl text-[13px] font-semibold text-white transition-transform active:scale-[0.99] cursor-pointer"
+                  style={{ background: BRAND }}
+                >
+                  {next ? `Approve & forward to ${next.label}` : "Approve & clear"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+
+    return (
+      <div className="space-y-4 pb-6">
+        <PageTitle
+          title={`${open.type} Submission Detail · ${open.reference}`}
+          subtitle={`${open.faculty} · ${open.record.period}`}
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone={openStatus.tone} dot>
+                {openStatus.label}
+              </Badge>
+              <GhostButton onClick={close}>← Back to Approvals</GhostButton>
+            </div>
+          }
+        />
+
+        {open.type === "AR" ? (
+          <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
+            <Card className="min-w-0 p-4 sm:p-5 xl:col-span-5">
+              {reviewPanel}
+            </Card>
+            <Card className="min-w-0 p-4 sm:p-5 xl:sticky xl:top-4 xl:col-span-7">
+              <CardHeader
+                title="Document Preview"
+                description="Rendered Word (.docx) Accomplishment Report."
+              />
+              <div className="mt-3">
+                <ArDocumentPreviewPanel record={open.record} />
+              </div>
+            </Card>
+          </div>
+        ) : (
+          <Card className="min-w-0 p-4 sm:p-5">{reviewPanel}</Card>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="pb-2">
       <PageTitle
@@ -719,137 +882,6 @@ export default function Approvals() {
           );
         })}
       </div>
-
-      {/* Review + decide */}
-      <Modal
-        isOpen={!!open}
-        onClose={close}
-        title={open ? `${open.faculty} · ${open.type}` : "Submission"}
-        size="lg"
-        align="left"
-        actions={
-          canAct && open ? (
-            <div className="w-full space-y-3">
-              <textarea
-                value={remark}
-                onChange={(e) => setRemark(e.target.value)}
-                rows={2}
-                placeholder="Add a remark — required context when disapproving…"
-                className="w-full px-3 py-2 rounded-xl border text-[13px] outline-none resize-none"
-                style={{
-                  borderColor: "#e8eeea",
-                  color: "#111c14",
-                  background: "#fafbfa",
-                }}
-              />
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <p className="text-[11.5px]" style={{ color: "#8fa394" }}>
-                  {next
-                    ? `Approving forwards this to ${next.label}.`
-                    : "Final stage — approving clears it for payroll."}
-                </p>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => decide(open, "Disapprove")}
-                    className="h-9 px-4 rounded-xl text-[13px] font-semibold border transition-colors hover:bg-[#fdf3f2] cursor-pointer"
-                    style={{
-                      borderColor: "#edc9c5",
-                      color: "#c0392b",
-                      background: "#fff",
-                    }}
-                  >
-                    Disapprove &amp; return
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => decide(open, "Approve")}
-                    className="h-9 px-4 rounded-xl text-[13px] font-semibold text-white transition-transform active:scale-[0.99] cursor-pointer"
-                    style={{ background: BRAND }}
-                  >
-                    {next ? `Approve & forward to ${next.label}` : "Approve & clear"}
-                  </button>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <GhostButton onClick={close}>Close</GhostButton>
-          )
-        }
-      >
-        {open && openStatus && (
-          <div className="space-y-3.5">
-            <div
-              className="flex items-center justify-between gap-3 rounded-2xl px-4 py-3 flex-wrap"
-              style={{ background: "#fafbfa", border: "1px solid #eef1ef" }}
-            >
-              <div className="flex items-center gap-2.5">
-                <Badge tone={openStatus.tone} dot>
-                  {openStatus.label}
-                </Badge>
-                <span className="text-[12.5px]" style={{ color: "#5a6b5e" }}>
-                  {openStatus.note}
-                </span>
-                {open.isPastFlow && (
-                  <Badge tone="amber">Past Flow (Preserved)</Badge>
-                )}
-              </div>
-              <span className="text-[11.5px]" style={{ color: "#b6c3ba" }}>
-                Ref {open.reference} · filed {open.submitted}
-              </span>
-            </div>
-
-            <StageProgress item={open} />
-
-            {!canAct && (
-              <div
-                className="flex items-center gap-2.5 px-4 py-3 rounded-2xl text-[12.5px]"
-                style={{
-                  background: openStatus.tone === "red" ? "#fbecec" : "#eaf4ee",
-                  color: openStatus.tone === "red" ? "#c0392b" : "#2f7043",
-                }}
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="w-4 h-4 flex-shrink-0"
-                >
-                  {openStatus.tone === "red" ? (
-                    <path d="M6 6l12 12M18 6L6 18" />
-                  ) : (
-                    <path d="M5 13l4 4L19 7" />
-                  )}
-                </svg>
-                <span>
-                  {!userStaffRole && !isAdmin
-                    ? "Your account has no assigned review stage. You can view submissions but cannot change them."
-                    : open.status === "Approved"
-                    ? "Fully approved — no further action needed."
-                    : open.status === "Disapproved"
-                      ? `Disapproved at the ${open.stage} stage and returned to the faculty.`
-                      : openStatus.label === "Done"
-                        ? `Already approved by your stage — it is now with ${open.stage}.`
-                        : `Not yet at your stage — currently with ${open.stage}.`}
-                </span>
-              </div>
-            )}
-
-            <SubmissionDetail
-              record={open.record}
-              type={open.type}
-              status={open.status}
-              initials={initialsOf(open.faculty)}
-              colorIndex={open.currentStageIndex ?? 0}
-              loggedAt={open.submitted}
-              event={open.event}
-            />
-          </div>
-        )}
-      </Modal>
     </div>
   );
 }
