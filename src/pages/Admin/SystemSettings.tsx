@@ -4,22 +4,19 @@ import {
   Download,
   Copy,
   Check,
-  CheckCircle2,
   RefreshCw,
   ExternalLink,
   ShieldCheck,
   Cpu,
   FileCode,
-  AlertCircle,
-  Sparkles,
 } from "lucide-react";
 import { isTauri, invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { relaunch } from "@tauri-apps/plugin-process";
 import { BRAND, BRAND_DARK } from "@/config/navigation";
 import { Card, Badge } from "@/components/ui";
 import { useUpdater } from "@/providers/UpdateProvider";
 import { useLatestClientRelease } from "@/hooks/useLatestClientRelease";
+import UpdateSection from "@/components/UpdateSections";
 
 async function openExternal(url: string, fileName?: string) {
   if (isTauri()) {
@@ -90,25 +87,10 @@ function ChecksumBox({
 }
 
 export default function SystemSettings() {
-  const {
-    available: updateAvailable,
-    version: updateVersion,
-    currentVersion,
-    body: updateNotes,
-    checking: updateChecking,
-    downloading: updateDownloading,
-    downloadProgress,
-    installedPendingRestart,
-    error: updateError,
-    checkForUpdate,
-    installUpdate,
-    installOnRestart,
-  } = useUpdater();
+  const { checking: updateChecking, checkForUpdate } = useUpdater();
 
-  const {
-    release: desktopRelease,
-    refresh: refreshDesktop,
-  } = useLatestClientRelease("desktop");
+  const { release: desktopRelease, refresh: refreshDesktop } =
+    useLatestClientRelease("desktop");
 
   const [copiedHash, setCopiedHash] = useState<string | null>(null);
   const [reprovisioning, setReprovisioning] = useState(false);
@@ -205,123 +187,7 @@ export default function SystemSettings() {
         </div>
       </section>
 
-      {/* In-App Live Update Status Banner */}
-      <Card className="border border-[#eef1ef]">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-start gap-3.5">
-            <div
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl"
-              style={{ background: "#eaf4ee", color: BRAND }}
-            >
-              <Sparkles className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-[14px] font-bold text-[#111c14]">
-                  ARIS Desktop App Updater
-                </h3>
-                {installedPendingRestart ? (
-                  <Badge tone="green" dot>
-                    Restart Required
-                  </Badge>
-                ) : updateDownloading ? (
-                  <Badge tone="blue" dot>
-                    Downloading {downloadProgress}%
-                  </Badge>
-                ) : updateAvailable ? (
-                  <Badge tone="amber" dot>
-                    Update Available: v{updateVersion}
-                  </Badge>
-                ) : (
-                  <Badge tone="green" dot>
-                    Up to Date
-                  </Badge>
-                )}
-              </div>
-              <p className="mt-0.5 text-[12px] text-[#5a6b5e]">
-                Current installed client build:{" "}
-                <span className="font-semibold text-[#111c14]">
-                  {currentVersion ? `v${currentVersion}` : "Unavailable"}
-                </span>
-                {updateAvailable && (
-                  <span className="text-[#996515] font-medium ml-1.5">
-                    — Version {updateVersion} is ready to install
-                  </span>
-                )}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {installedPendingRestart ? (
-              <button
-                type="button"
-                onClick={() => relaunch().catch(() => window.location.reload())}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-[12px] font-semibold text-white shadow-sm transition hover:opacity-90"
-                style={{ background: BRAND }}
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                <span>Restart Now</span>
-              </button>
-            ) : updateDownloading ? (
-              <div className="flex items-center gap-3">
-                <div className="w-32 bg-[#e2e8e4] h-2 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-[#3a7d4e] transition-all duration-200"
-                    style={{ width: `${downloadProgress}%` }}
-                  />
-                </div>
-                <span className="text-[12px] font-semibold text-[#3a7d4e]">
-                  {downloadProgress}%
-                </span>
-              </div>
-            ) : updateAvailable ? (
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => installUpdate()}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-[12px] font-semibold text-white shadow-sm transition hover:opacity-90"
-                  style={{ background: BRAND }}
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Update &amp; Restart</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => installOnRestart()}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#e2e8e4] bg-white px-3.5 text-[12px] font-semibold text-[#3d4a41] transition hover:bg-[#f9fbf9]"
-                >
-                  <span>Install on Next Restart</span>
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => checkForUpdate()}
-                disabled={updateChecking}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#e2e8e4] bg-white px-3.5 text-[12px] font-semibold text-[#3d4a41] transition hover:border-[#3a7d4e] hover:text-[#3a7d4e] disabled:opacity-50"
-              >
-                <CheckCircle2 className="h-3.5 w-3.5 text-[#3a7d4e]" />
-                <span>Check for Updates</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {updateError && (
-          <div className="mt-3 flex items-center gap-2 rounded-xl border border-[#f0cfcb] bg-[#fbecec] p-2.5 text-[11.5px] text-[#c0392b]">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{updateError}</span>
-          </div>
-        )}
-
-        {updateNotes && updateAvailable && (
-          <div className="mt-3 rounded-xl border border-[#edf1ee] bg-[#f9fbf9] p-3 text-[12px]">
-            <p className="font-semibold text-[#111c14] mb-1">Release Highlights:</p>
-            <p className="text-[#5a6b5e] whitespace-pre-wrap">{updateNotes}</p>
-          </div>
-        )}
-      </Card>
+      <UpdateSection />
 
       {/* Official Desktop Client Download */}
       <div>
@@ -330,7 +196,8 @@ export default function SystemSettings() {
             Official Client Application
           </h2>
           <p className="text-[12.5px] text-[#8fa394]">
-            Download the standalone installer or enterprise installation packages.
+            Download the standalone installer or enterprise installation
+            packages.
           </p>
         </div>
 
@@ -354,8 +221,9 @@ export default function SystemSettings() {
             </div>
 
             <p className="text-[12px] leading-relaxed text-[#5a6b5e]">
-              Full-featured desktop application with USB biometric fingerprint recognition,
-              offline encrypted attendance caching, and faculty report encoding.
+              Full-featured desktop application with USB biometric fingerprint
+              recognition, offline encrypted attendance caching, and faculty
+              report encoding.
             </p>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] rounded-xl bg-[#f8faf8] p-3 border border-[#edf1ee]">
@@ -397,7 +265,10 @@ export default function SystemSettings() {
               <button
                 type="button"
                 onClick={() =>
-                  openExternal(desktopRelease.downloadUrl, desktopRelease.fileName)
+                  openExternal(
+                    desktopRelease.downloadUrl,
+                    desktopRelease.fileName,
+                  )
                 }
                 className="inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-[12px] font-semibold text-white shadow-sm transition hover:opacity-90"
                 style={{ background: BRAND }}
@@ -462,8 +333,9 @@ export default function SystemSettings() {
                 )}
               </div>
               <p className="mt-0.5 text-[11.5px] text-[#5a6b5e]">
-                Automated driver watcher and USB scanner bridge (ArisProvisioner.ps1) for
-                local fingerprint &amp; facial biometrics integration.
+                Automated driver watcher and USB scanner bridge
+                (ArisProvisioner.ps1) for local fingerprint &amp; facial
+                biometrics integration.
               </p>
             </div>
           </div>
@@ -478,7 +350,9 @@ export default function SystemSettings() {
               <RefreshCw
                 className={`h-3.5 w-3.5 ${reprovisioning ? "animate-spin" : ""}`}
               />
-              <span>{reprovisioning ? "Testing…" : "Verify Hardware Driver"}</span>
+              <span>
+                {reprovisioning ? "Testing…" : "Verify Hardware Driver"}
+              </span>
             </button>
           </div>
         </div>
@@ -496,15 +370,17 @@ export default function SystemSettings() {
           <ShieldCheck className="h-5 w-5 text-[#3a7d4e] shrink-0" />
           <p className="text-[11.5px] text-[#5a6b5e]">
             Official software builds published and signed by the{" "}
-            <span className="font-semibold text-[#111c14]">
-             ARIS
-            </span>
-            . All downloads connect over TLS 1.3 encrypted endpoints.
+            <span className="font-semibold text-[#111c14]">ARIS</span>. All
+            downloads connect over TLS 1.3 encrypted endpoints.
           </p>
         </div>
         <button
           type="button"
-          onClick={() => openExternal("https://github.com/UnexpectedFeatures/aris-app/releases")}
+          onClick={() =>
+            openExternal(
+              "https://github.com/UnexpectedFeatures/aris-app/releases",
+            )
+          }
           className="shrink-0 inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#2f7043] hover:underline"
         >
           <span>View GitHub Releases</span>

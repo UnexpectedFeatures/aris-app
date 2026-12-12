@@ -23,6 +23,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -57,6 +59,19 @@ jobs:
 
           node scripts/sync-version.cjs "$targetVersion"
 
+      - name: Generate notes
+        id: notes
+        shell: bash
+        run: |
+          PREV=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || git rev-list --max-parents=0 HEAD)
+          {
+            echo 'body<<NOTES_EOF'
+            echo "### Changes"
+            git log "$PREV"..HEAD --pretty=format:"- %s" --no-merges
+            echo
+            echo 'NOTES_EOF'
+          } >> "$GITHUB_OUTPUT"
+
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
 
@@ -84,6 +99,7 @@ jobs:
         with:
           tagName: ${{ steps.version_step.outputs.tag }}
           releaseName: "Release ${{ steps.version_step.outputs.tag }}"
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
           prerelease: false
 
