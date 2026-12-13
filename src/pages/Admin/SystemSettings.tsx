@@ -15,7 +15,6 @@ import { isTauri, invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { BRAND, BRAND_DARK } from "@/config/navigation";
 import { Card, Badge } from "@/components/ui";
-import { useUpdater } from "@/providers/UpdateProvider";
 import { useLatestClientRelease } from "@/hooks/useLatestClientRelease";
 import UpdateSection from "@/components/UpdateSections";
 
@@ -83,8 +82,6 @@ function ChecksumBox({
 }
 
 export default function SystemSettings() {
-  const { checking: updateChecking, checkForUpdate } = useUpdater();
-
   const {
     release: desktopRelease,
     status: desktopReleaseStatus,
@@ -98,7 +95,6 @@ export default function SystemSettings() {
   const [reprovisioning, setReprovisioning] = useState(false);
   const [provisionMessage, setProvisionMessage] = useState<string | null>(null);
   const releaseLoading = desktopReleaseStatus === "loading";
-  const refreshing = updateChecking || releaseLoading;
 
   const otaStatus =
     typeof localStorage !== "undefined"
@@ -119,11 +115,6 @@ export default function SystemSettings() {
         error instanceof Error ? error.message : "Unable to copy the checksum.",
       );
     }
-  };
-
-  const handleRefreshAll = () => {
-    void checkForUpdate();
-    refreshDesktop();
   };
 
   const handleOpenExternal = async (url: string) => {
@@ -174,7 +165,7 @@ export default function SystemSettings() {
           ].join(", "),
         }}
       >
-        <div className="relative grid items-center gap-5 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="relative">
           <div>
             <p
               className="text-[11px] font-semibold uppercase tracking-[0.2em]"
@@ -192,19 +183,6 @@ export default function SystemSettings() {
               Manage ARIS client applications, live software updates, and
               installation packages.
             </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleRefreshAll}
-              disabled={refreshing}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#e2e8e4] bg-white px-3.5 text-[11.5px] font-semibold text-[#3d4a41] transition hover:border-[#3a7d4e] hover:text-[#3a7d4e] disabled:opacity-50"
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${refreshing ? "animate-spin text-[#3a7d4e]" : ""}`}
-              />
-              <span>{refreshing ? "Checking…" : "Check for Updates"}</span>
-            </button>
           </div>
         </div>
       </section>
