@@ -92,7 +92,7 @@ export function UpdateBadge() {
   };
 
   return (
-    <div className="fixed top-4 right-4 z-1000 bg-white w-80 pointer-events-none">
+    <div className="pointer-events-none fixed inset-x-4 top-4 z-[1000] flex justify-end">
       <AnimatePresence>
         {shouldShow && (
           <motion.div
@@ -100,51 +100,60 @@ export function UpdateBadge() {
             animate={{ opacity: 1, x: 0, scale: 1 }}
             exit={{ opacity: 0, x: 40, scale: 0.96 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
-            className="pointer-events-auto bg-surface-container-lowest border border-outline-variant/30 rounded-lg shadow-xl p-4"
+            className="pointer-events-auto w-full max-w-sm rounded-2xl border border-[#e2e8e4] bg-white p-4 shadow-xl"
           >
             <div className="flex items-start gap-2">
               {error ? (
-                <AlertIcon className="text-error mt-0.5 shrink-0" />
+                <AlertIcon className="mt-0.5 shrink-0 text-[#c0392b]" />
               ) : (
-                <UpdateIcon className="text-primary mt-0.5 shrink-0" />
+                <UpdateIcon className="mt-0.5 shrink-0 text-[#3a7d4e]" />
               )}
 
               <div className="flex-1 min-w-0">
                 {error ? (
                   <>
-                    <p className="text-sm font-semibold text-error mb-1">
+                    <p className="mb-1 text-sm font-semibold text-[#c0392b]">
                       Update failed
                     </p>
-                    <p className="text-xs text-on-surface-variant break-words mb-3">
+                    <p className="mb-3 break-words text-xs text-[#5a6b5e]">
                       {error}
                     </p>
                     <button
                       type="button"
-                      onClick={installUpdate}
-                      className="w-full bg-surface-container-high text-on-surface text-xs font-semibold py-1.5 rounded-md hover:bg-surface-container-highest transition-colors"
+                      onClick={checkForUpdate}
+                      className="w-full rounded-xl bg-[#f0f2f0] py-2 text-xs font-semibold text-[#111c14] transition-colors hover:bg-[#e2e8e4]"
                     >
-                      Retry
+                      Check for Updates
                     </button>
                   </>
                 ) : (
                   <>
-                    <p className="text-sm font-semibold text-on-surface mb-1">
+                    <p className="mb-1 text-sm font-semibold text-[#111c14]">
                       Update available
                     </p>
-                    <p className="text-xs text-on-surface-variant mb-3">
+                    <p className="mb-3 text-xs leading-relaxed text-[#5a6b5e]">
                       Version {version} is ready to install. Dismiss this and
-                      you can still install it from Settings → About System.
+                      you can still install it from Settings → Download Manager.
                     </p>
 
                     {downloading ? (
                       <div className="space-y-1">
-                        <div className="w-full h-1.5 bg-surface-container-high rounded-full overflow-hidden">
+                        <div
+                          className="h-1.5 w-full overflow-hidden rounded-full bg-[#e2e8e4]"
+                          role="progressbar"
+                          aria-label="Update download progress"
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={downloadProgress}
+                        >
                           <div
-                            className="h-full bg-primary transition-all"
-                            style={{ width: `${downloadProgress}%` }}
+                            className="h-full bg-[#3a7d4e] transition-all"
+                            style={{
+                              width: `${Math.min(100, Math.max(0, downloadProgress))}%`,
+                            }}
                           />
                         </div>
-                        <p className="text-xs text-on-surface-variant text-center">
+                        <p className="text-center text-xs text-[#5a6b5e]">
                           {downloadProgress}%
                         </p>
                       </div>
@@ -153,14 +162,14 @@ export function UpdateBadge() {
                         <button
                           type="button"
                           onClick={installUpdate}
-                          className="flex-1 bg-primary text-on-primary text-xs font-semibold py-1.5 rounded-md hover:opacity-90 transition-opacity"
+                          className="flex-1 rounded-xl bg-[#2f7043] py-2 text-xs font-semibold text-white transition-colors hover:bg-[#276039]"
                         >
                           Install Now
                         </button>
                         <button
                           type="button"
                           onClick={installOnRestart}
-                          className="flex-1 bg-surface-container-high text-on-surface text-xs font-semibold py-1.5 rounded-md hover:bg-surface-container-highest transition-colors"
+                          className="flex-1 rounded-xl bg-[#f0f2f0] py-2 text-xs font-semibold text-[#111c14] transition-colors hover:bg-[#e2e8e4]"
                         >
                           On Next Restart
                         </button>
@@ -173,7 +182,9 @@ export function UpdateBadge() {
               <button
                 type="button"
                 onClick={handleDismiss}
-                className="text-on-surface-variant hover:text-on-surface transition-colors -mt-0.5 -mr-0.5"
+                disabled={downloading}
+                aria-label="Dismiss update notice"
+                className="-mr-1 -mt-1 rounded-lg p-1 text-[#8fa394] transition-colors hover:bg-[#f0f2f0] hover:text-[#111c14] disabled:cursor-not-allowed disabled:opacity-50"
                 title="Dismiss"
               >
                 <CloseIcon size={16} />
@@ -187,9 +198,9 @@ export function UpdateBadge() {
         <motion.div
           initial={{ opacity: 0, x: 40 }}
           animate={{ opacity: 1, x: 0 }}
-          className="pointer-events-auto bg-surface-container-lowest border border-outline-variant/30 rounded-lg shadow-xl p-3 mt-2"
+          className="pointer-events-auto mt-2 w-full max-w-sm rounded-2xl border border-[#d7ebdd] bg-white p-3 shadow-xl"
         >
-          <p className="text-xs text-on-surface-variant">
+          <p className="text-xs text-[#5a6b5e]">
             Update v{version} will install on next restart.
           </p>
         </motion.div>

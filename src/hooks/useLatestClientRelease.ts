@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   fallbackClientRelease,
   fetchLatestRelease,
@@ -16,17 +16,21 @@ export function useLatestClientRelease(platform: ReleasePlatform) {
   const [status, setStatus] = useState<ReleaseStatus>("loading");
   const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
+  const forceRefreshRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
+    const forceRefresh = forceRefreshRef.current;
+    forceRefreshRef.current = false;
     setStatus("loading");
     setError(null);
 
-    fetchLatestRelease(platform)
+    fetchLatestRelease(platform, forceRefresh)
       .then((latest) => {
         if (cancelled) return;
         try {
           setRelease(toClientRelease(platform, latest, "github"));
+          setStatus("live");
         } catch (reason) {
           setError(
             reason instanceof Error
@@ -34,8 +38,8 @@ export function useLatestClientRelease(platform: ReleasePlatform) {
               : "Unreadable release data.",
           );
           setRelease(fallbackClientRelease(platform));
+          setStatus("fallback");
         }
-        setStatus("live");
       })
       .catch((reason: unknown) => {
         if (cancelled) return;
@@ -53,7 +57,10 @@ export function useLatestClientRelease(platform: ReleasePlatform) {
     };
   }, [platform, revision]);
 
-  const refresh = useCallback(() => setRevision((value) => value + 1), []);
+  const refresh = useCallback(() => {
+    forceRefreshRef.current = true;
+    setRevision((value) => value + 1);
+  }, []);
 
   return { release, status, error, refresh };
 }

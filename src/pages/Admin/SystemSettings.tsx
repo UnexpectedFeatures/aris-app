@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   Cpu,
   FileCode,
+  AlertCircle,
 } from "lucide-react";
 import { isTauri, invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -18,18 +19,13 @@ import { useUpdater } from "@/providers/UpdateProvider";
 import { useLatestClientRelease } from "@/hooks/useLatestClientRelease";
 import UpdateSection from "@/components/UpdateSections";
 
-async function openExternal(url: string, fileName?: string) {
+async function openExternal(url: string) {
   if (isTauri()) {
-    try {
-      await openUrl(url);
-      return;
-    } catch (err) {
-      console.warn("Unable to open with plugin-opener, falling back", err);
-    }
+    await openUrl(url);
+    return;
   }
   const anchor = document.createElement("a");
   anchor.href = url;
-  if (fileName) anchor.download = fileName;
   anchor.target = "_blank";
   anchor.rel = "noopener noreferrer";
   document.body.appendChild(anchor);
@@ -79,7 +75,7 @@ function ChecksumBox({
         </code>
       ) : (
         <p className="text-[10.5px] text-[#8fa394]">
-          Integrity hash verified via release signature.
+          No SHA-256 checksum was provided for this release.
         </p>
       )}
     </div>
@@ -89,12 +85,20 @@ function ChecksumBox({
 export default function SystemSettings() {
   const { checking: updateChecking, checkForUpdate } = useUpdater();
 
-  const { release: desktopRelease, refresh: refreshDesktop } =
-    useLatestClientRelease("desktop");
+  const {
+    release: desktopRelease,
+    status: desktopReleaseStatus,
+    error: desktopReleaseError,
+    refresh: refreshDesktop,
+  } = useLatestClientRelease("desktop");
 
   const [copiedHash, setCopiedHash] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState<string | null>(null);
+  const [linkError, setLinkError] = useState<string | null>(null);
   const [reprovisioning, setReprovisioning] = useState(false);
   const [provisionMessage, setProvisionMessage] = useState<string | null>(null);
+  const releaseLoading = desktopReleaseStatus === "loading";
+  const refreshing = updateChecking || releaseLoading;
 
   const otaStatus =
     typeof localStorage !== "undefined"
@@ -104,15 +108,33 @@ export default function SystemSettings() {
           : "unprovisioned")
       : "unprovisioned";
 
-  const handleCopyHash = (hash: string) => {
-    navigator.clipboard.writeText(hash);
-    setCopiedHash(hash);
-    setTimeout(() => setCopiedHash(null), 2500);
+  const handleCopyHash = async (hash: string) => {
+    try {
+      await navigator.clipboard.writeText(hash);
+      setCopiedHash(hash);
+      setCopyError(null);
+      setTimeout(() => setCopiedHash(null), 2500);
+    } catch (error) {
+      setCopyError(
+        error instanceof Error ? error.message : "Unable to copy the checksum.",
+      );
+    }
   };
 
   const handleRefreshAll = () => {
-    checkForUpdate();
+    void checkForUpdate();
     refreshDesktop();
+  };
+
+  const handleOpenExternal = async (url: string) => {
+    setLinkError(null);
+    try {
+      await openExternal(url);
+    } catch (error) {
+      setLinkError(
+        error instanceof Error ? error.message : "Unable to open the download link.",
+      );
+    }
   };
 
   const handleTriggerProvisioning = async () => {
@@ -175,13 +197,13 @@ export default function SystemSettings() {
             <button
               type="button"
               onClick={handleRefreshAll}
-              disabled={updateChecking}
+              disabled={refreshing}
               className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#e2e8e4] bg-white px-3.5 text-[11.5px] font-semibold text-[#3d4a41] transition hover:border-[#3a7d4e] hover:text-[#3a7d4e] disabled:opacity-50"
             >
               <RefreshCw
-                className={`h-3.5 w-3.5 ${updateChecking ? "animate-spin text-[#3a7d4e]" : ""}`}
+                className={`h-3.5 w-3.5 ${refreshing ? "animate-spin text-[#3a7d4e]" : ""}`}
               />
-              <span>{updateChecking ? "Checking…" : "Check for Updates"}</span>
+              <span>{refreshing ? "Checking…" : "Check for Updates"}</span>
             </button>
           </div>
         </div>
@@ -201,6 +223,40 @@ export default function SystemSettings() {
           </p>
         </div>
 
+        {releaseLoading && (
+          <div
+            className="mb-3 flex items-center gap-2 rounded-xl border border-[#dce9f2] bg-[#f3f8fc] px-3.5 py-3 text-[12px] text-[#2b6ca3]"
+            role="status"
+          >
+            <RefreshCw className="h-4 w-4 animate-spin" aria-hidden="true" />
+            Checking GitHub for the latest desktop installer…
+          </div>
+        )}
+        {desktopReleaseStatus === "fallback" && desktopReleaseError && (
+          <div
+            className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f0dfbf] bg-[#fdf8ed] px-3.5 py-3 text-[12px] text-[#805b16]"
+            role="status"
+          >
+            <span className="flex min-w-0 items-start gap-2">
+              <AlertCircle
+                className="mt-0.5 h-4 w-4 shrink-0"
+                aria-hidden="true"
+              />
+              <span>
+                Could not verify the latest release. Showing saved version{" "}
+                {desktopRelease.version}; it may not be current.
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={refreshDesktop}
+              className="shrink-0 font-semibold underline underline-offset-2"
+            >
+              Try again
+            </button>
+          </div>
+        )}
+
         <Card className="flex flex-col justify-between border border-[#eef1ef]">
           <div className="space-y-3.5">
             <div className="flex items-start justify-between gap-3">
@@ -217,7 +273,16 @@ export default function SystemSettings() {
                   </p>
                 </div>
               </div>
-              <Badge tone="green">Windows</Badge>
+              <div className="flex flex-wrap justify-end gap-1.5">
+                <Badge tone="green">Windows</Badge>
+                {desktopReleaseStatus === "live" ? (
+                  <Badge tone="green">Latest release</Badge>
+                ) : desktopReleaseStatus === "fallback" ? (
+                  <Badge tone="amber">Saved details</Badge>
+                ) : (
+                  <Badge tone="blue">Checking</Badge>
+                )}
+              </div>
             </div>
 
             <p className="text-[12px] leading-relaxed text-[#5a6b5e]">
@@ -258,35 +323,38 @@ export default function SystemSettings() {
               copied={copiedHash === desktopRelease.sha256}
               onCopy={handleCopyHash}
             />
+            {copyError && (
+              <p className="text-[11.5px] text-[#c0392b]" role="alert">
+                Could not copy checksum: {copyError}
+              </p>
+            )}
           </div>
 
           <div className="mt-4 pt-3 border-t border-[#f0f4f1] flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() =>
-                  openExternal(
-                    desktopRelease.downloadUrl,
-                    desktopRelease.fileName,
-                  )
-                }
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-[12px] font-semibold text-white shadow-sm transition hover:opacity-90"
+                onClick={() => void handleOpenExternal(desktopRelease.downloadUrl)}
+                disabled={releaseLoading}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-[12px] font-semibold text-white shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                 style={{ background: BRAND }}
               >
                 <Download className="h-3.5 w-3.5" />
-                <span>Download Setup (.exe)</span>
+                <span>
+                  {releaseLoading ? "Loading release…" : "Download Setup (.exe)"}
+                </span>
               </button>
 
               {desktopRelease.alternate && (
                 <button
                   type="button"
                   onClick={() =>
-                    openExternal(
+                    void handleOpenExternal(
                       desktopRelease.alternate!.downloadUrl,
-                      desktopRelease.alternate!.fileName,
                     )
                   }
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#e2e8e4] bg-white px-3 text-[11.5px] font-medium text-[#3d4a41] hover:bg-[#f9fbf9]"
+                  disabled={releaseLoading}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#e2e8e4] bg-white px-3 text-[11.5px] font-medium text-[#3d4a41] hover:bg-[#f9fbf9] disabled:cursor-not-allowed disabled:opacity-50"
                   title="Download enterprise MSI installer package"
                 >
                   <span>MSI (.msi)</span>
@@ -296,13 +364,18 @@ export default function SystemSettings() {
 
             <button
               type="button"
-              onClick={() => openExternal(desktopRelease.releasesUrl)}
+              onClick={() => void handleOpenExternal(desktopRelease.releasesUrl)}
               className="inline-flex items-center gap-1 text-[11px] font-medium text-[#5a6b5e] hover:text-[#3a7d4e]"
             >
               <span>Release notes</span>
               <ExternalLink className="h-3 w-3" />
             </button>
           </div>
+          {linkError && (
+            <p className="mt-3 text-[11.5px] text-[#c0392b]" role="alert">
+              Could not open link: {linkError}
+            </p>
+          )}
         </Card>
       </div>
 
@@ -377,7 +450,7 @@ export default function SystemSettings() {
         <button
           type="button"
           onClick={() =>
-            openExternal(
+            void handleOpenExternal(
               "https://github.com/UnexpectedFeatures/aris-app/releases",
             )
           }

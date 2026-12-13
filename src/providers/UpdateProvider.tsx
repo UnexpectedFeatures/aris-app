@@ -14,11 +14,13 @@ import { isTauri } from "@tauri-apps/api/core";
 import { getVersion } from "@tauri-apps/api/app";
 
 interface UpdateContextValue {
+  supported: boolean;
   available: boolean;
   version: string | null;
   currentVersion: string | null;
   body: string | null;
   checking: boolean;
+  lastCheckedAt: number | null;
   downloading: boolean;
   downloadProgress: number; // 0-100
   installedPendingRestart: boolean;
@@ -42,11 +44,13 @@ const toMessage = (err: unknown, fallback: string) => {
 };
 
 export function UpdateProvider({ children }: { children: ReactNode }) {
+  const supported = isTauri();
   const [available, setAvailable] = useState(false);
   const [version, setVersion] = useState<string | null>(null);
   const [currentVersion, setCurrentVersion] = useState<string | null>(null);
   const [body, setBody] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  const [lastCheckedAt, setLastCheckedAt] = useState<number | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState(0);
   const [installedPendingRestart, setInstalledPendingRestart] = useState(false);
@@ -67,7 +71,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
 
   const checkForUpdate = useCallback(async () => {
     if (busyRef.current) return;
-    if (!isTauri()) return;
+    if (!supported) return;
 
     busyRef.current = true;
     setChecking(true);
@@ -85,15 +89,18 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
       } else {
         updateRef.current = null;
         setAvailable(false);
+        setVersion(null);
+        setBody(null);
       }
     } catch (err) {
       console.error("[checkForUpdate] raw error:", err);
       setError(toMessage(err, "Update check failed"));
     } finally {
+      setLastCheckedAt(Date.now());
       setChecking(false);
       busyRef.current = false;
     }
-  }, []);
+  }, [supported]);
 
   const downloadAndInstall = useCallback(async (update: Update) => {
     let downloaded = 0;
@@ -164,11 +171,13 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<UpdateContextValue>(
     () => ({
+      supported,
       available,
       version,
       currentVersion,
       body,
       checking,
+      lastCheckedAt,
       downloading,
       downloadProgress,
       installedPendingRestart,
@@ -178,11 +187,13 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
       installOnRestart,
     }),
     [
+      supported,
       available,
       version,
       currentVersion,
       body,
       checking,
+      lastCheckedAt,
       downloading,
       downloadProgress,
       installedPendingRestart,

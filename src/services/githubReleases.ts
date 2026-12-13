@@ -278,10 +278,11 @@ async function requestLatestRelease(repo: string): Promise<ReleaseInfo> {
 
 export function fetchLatestRelease(
   platform: ReleasePlatform,
+  forceRefresh = false,
 ): Promise<ReleaseInfo> {
   const repo = RELEASE_REPOS[platform];
 
-  const cached = readCache(repo);
+  const cached = forceRefresh ? null : readCache(repo);
   if (cached) return Promise.resolve(cached);
 
   const pending = inFlight.get(repo);

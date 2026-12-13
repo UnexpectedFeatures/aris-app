@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from "react";
 import {
   Sparkles,
   Download,
@@ -38,11 +37,13 @@ function parseNotes(body: string | null | undefined) {
 
 export default function UpdateSection() {
   const {
+    supported,
     available,
     version,
     currentVersion,
     body,
     checking,
+    lastCheckedAt,
     downloading,
     downloadProgress,
     installedPendingRestart,
@@ -52,21 +53,21 @@ export default function UpdateSection() {
     installOnRestart,
   } = useUpdater();
 
-  const [lastChecked, setLastChecked] = useState<Date | null>(null);
-  const wasChecking = useRef(false);
+  const lastChecked = lastCheckedAt ? new Date(lastCheckedAt) : null;
 
-  useEffect(() => {
-    if (wasChecking.current && !checking) setLastChecked(new Date());
-    wasChecking.current = checking;
-  }, [checking]);
-
-  const status = installedPendingRestart
-    ? { tone: "green" as const, label: "Restart Required" }
-    : downloading
-      ? { tone: "blue" as const, label: `Downloading ${downloadProgress}%` }
-      : available
-        ? { tone: "amber" as const, label: "Update Available" }
-        : { tone: "green" as const, label: "Up to Date" };
+  const status = !supported
+    ? { tone: "gray" as const, label: "Desktop app required" }
+    : checking
+    ? { tone: "blue" as const, label: "Checking…" }
+    : installedPendingRestart
+      ? { tone: "green" as const, label: "Restart Required" }
+      : downloading
+        ? { tone: "blue" as const, label: `Downloading ${downloadProgress}%` }
+        : available
+          ? { tone: "amber" as const, label: "Update Available" }
+          : error
+            ? { tone: "red" as const, label: "Check Failed" }
+            : { tone: "green" as const, label: "Up to Date" };
 
   const notes = parseNotes(body);
 
@@ -111,7 +112,11 @@ export default function UpdateSection() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {installedPendingRestart ? (
+            {!supported ? (
+              <p className="text-[11.5px] text-[#8fa394]">
+                Open ARIS Desktop to check for and install updates.
+              </p>
+            ) : installedPendingRestart ? (
               <button
                 type="button"
                 onClick={handleRestart}
@@ -190,7 +195,7 @@ export default function UpdateSection() {
               onClick={() => checkForUpdate()}
               className="shrink-0 font-semibold hover:underline"
             >
-              Retry
+              Check again
             </button>
           </div>
         )}
@@ -241,7 +246,9 @@ export default function UpdateSection() {
             )
           ) : (
             <p className="text-[12px] text-[#8fa394]">
-              {currentVersion
+              {!supported
+                ? "In-app updates are only available in the installed ARIS Desktop application."
+                : currentVersion
                 ? `You're on the latest version (v${currentVersion}). No pending update.`
                 : "No update information available."}
             </p>

@@ -1,6 +1,11 @@
+import { isTauri } from "@tauri-apps/api/core";
 import { useAuthenticator } from "@/services/useAuthenticator";
 
-export default function AuthenticatorConnectionHost() {
+function AuthenticatorAutoConnectManager() {
   useAuthenticator();
   return null;
+}
+
+export default function AuthenticatorConnectionHost() {
+  return isTauri() ? <AuthenticatorAutoConnectManager /> : null;
 }
