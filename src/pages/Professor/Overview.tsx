@@ -56,35 +56,102 @@ function StatTile({
   icon,
   tone,
   badge,
+  detail,
+  progress,
+  progressLabel,
+  trend,
 }: {
   label: string;
   value: string;
   icon: ReactNode;
   tone: keyof typeof tileTone;
   badge?: string;
+  detail: string;
+  progress?: number;
+  progressLabel?: string;
+  trend?: number[];
 }) {
   const t = tileTone[tone];
+  const maxTrend = Math.max(1, ...(trend || []));
   return (
     <Card className="prof-overview-card flex flex-col justify-between gap-3 py-4">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex min-h-9 items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
         <span
-          className="overview-stat-icon flex h-9 w-9 items-center justify-center rounded-xl"
+          className="overview-stat-icon flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl"
           style={{ background: t.bg, color: t.fg }}
         >
           {icon}
         </span>
-        {badge && <Badge tone={tone}>{badge}</Badge>}
+          <p
+            className="truncate text-[12.5px] font-medium"
+            style={{ color: MUTED }}
+          >
+            {label}
+          </p>
+        </div>
+        {badge && (
+          <span className="flex-shrink-0">
+            <Badge tone={tone}>{badge}</Badge>
+          </span>
+        )}
       </div>
-      <div>
-        <p className="text-[12.5px]" style={{ color: MUTED }}>
-          {label}
-        </p>
-        <p
-          className="mt-0.5 text-[28px] font-bold leading-none tracking-tight tabular-nums"
-          style={{ color: INK }}
-        >
-          {value}
-        </p>
+      <div className="flex min-h-[49px] items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p
+            className="text-[28px] font-bold leading-none tracking-tight tabular-nums"
+            style={{ color: INK }}
+          >
+            {value}
+          </p>
+          <p className="mt-1 truncate text-[11px]" style={{ color: MUTED }}>
+            {detail}
+          </p>
+        </div>
+        <div className="w-[82px] flex-shrink-0 pb-0.5">
+          {trend && trend.length > 0 ? (
+            <>
+              <div
+                className="flex h-5 items-end justify-between gap-1"
+                aria-hidden="true"
+              >
+                {trend.slice(-6).map((point, index) => (
+                  <span
+                    key={index}
+                    className="w-1.5 rounded-full"
+                    style={{
+                      height: `${Math.max(2, (Math.max(0, point) / maxTrend) * 20)}px`,
+                      background: t.fg,
+                      opacity: 0.45 + (index / Math.max(1, trend.length - 1)) * 0.55,
+                    }}
+                  />
+                ))}
+              </div>
+              <p className="mt-1 text-right text-[9.5px]" style={{ color: MUTED }}>
+                Last 6 months
+              </p>
+            </>
+          ) : progress !== undefined ? (
+            <>
+              <div className="h-1.5 overflow-hidden rounded-full bg-[#eef1ef]">
+                <span
+                  className="block h-full rounded-full"
+                  style={{
+                    width: `${Math.max(0, Math.min(100, progress))}%`,
+                    background: t.fg,
+                  }}
+                />
+              </div>
+              <p className="mt-1 truncate text-right text-[9.5px]" style={{ color: MUTED }}>
+                {progressLabel}
+              </p>
+            </>
+          ) : (
+            <p className="text-right text-[9.5px]" style={{ color: MUTED }}>
+              No trend yet
+            </p>
+          )}
+        </div>
       </div>
     </Card>
   );
@@ -300,28 +367,49 @@ export default function ProfOverview() {
           value={loadingAudit ? "—" : String(totalCount)}
           icon={<FileText className="h-5 w-5" />}
           tone="blue"
-          badge={totalCount > 0 ? `${totalCount} records` : undefined}
+          badge="All time"
+          detail={
+            totalCount === 1 ? "record submitted" : "records submitted"
+          }
+          trend={activityTrend.map((point) => point.v)}
         />
         <StatTile
           label="Approved"
           value={loadingAudit ? "—" : String(approvedCount)}
           icon={<CheckCircle2 className="h-5 w-5" />}
           tone="green"
-          badge={totalCount ? `${pct(approvedCount)}%` : undefined}
+          badge={totalCount ? `${pct(approvedCount)}% of total` : "No records"}
+          detail={
+            totalCount > 0
+              ? `${approvedCount} of ${totalCount} submissions`
+              : "No submissions yet"
+          }
+          progress={pct(approvedCount)}
+          progressLabel={`${pct(approvedCount)}% approved`}
         />
         <StatTile
           label="Pending Review"
           value={loadingAudit ? "—" : String(pendingCount)}
           icon={<Clock className="h-5 w-5" />}
           tone="amber"
-          badge={pendingCount > 0 ? "awaiting review" : undefined}
+          badge={totalCount ? `${pct(pendingCount)}% of total` : "No records"}
+          detail={
+            pendingCount > 0 ? "Awaiting review" : "No pending submissions"
+          }
+          progress={pct(pendingCount)}
+          progressLabel={`${pendingCount} pending`}
         />
         <StatTile
           label="Needs Attention"
           value={loadingAudit ? "—" : String(rejectedCount)}
           icon={<AlertCircle className="h-5 w-5" />}
           tone="red"
-          badge={rejectedCount > 0 ? "action needed" : undefined}
+          badge={totalCount ? `${pct(rejectedCount)}% of total` : "No records"}
+          detail={
+            rejectedCount > 0 ? "Action required" : "No issues to resolve"
+          }
+          progress={pct(rejectedCount)}
+          progressLabel={`${rejectedCount} need action`}
         />
       </div>
 
