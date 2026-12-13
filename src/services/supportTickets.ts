@@ -4,7 +4,6 @@ export type SupportTicket = {
   header: string;
   customer: string;
   description?: string;
-  priority: "Low" | "Medium" | "High";
   status: "Open" | "Closed";
   date: string;
 };
@@ -67,7 +66,6 @@ function isSupportTicket(value: unknown): value is SupportTicket {
     && typeof ticket.header === "string"
     && typeof ticket.customer === "string"
     && (ticket.description === undefined || typeof ticket.description === "string")
-    && (ticket.priority === "Low" || ticket.priority === "Medium" || ticket.priority === "High")
     && (ticket.status === "Open" || ticket.status === "Closed")
     && typeof ticket.date === "string";
 }
