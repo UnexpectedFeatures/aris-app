@@ -200,6 +200,18 @@ function parseSectionValue(value: string) {
     : { program: "", year: "", section: "" };
 }
 
+function getTeachingLoadSectionLabel(index: number) {
+  if (index === 0) return "3";
+
+  let suffix = "";
+  let value = index - 1;
+  while (value >= 0) {
+    suffix = String.fromCharCode(97 + (value % 26)) + suffix;
+    value = Math.floor(value / 26) - 1;
+  }
+  return `3${suffix}`;
+}
+
 export type DbCourse = {
   id: string;
   code: string;
@@ -2690,7 +2702,7 @@ export default function ProfSubmit() {
                 <div className="flex items-center justify-between pb-4 border-b border-[#eef2ef] mb-5">
                   <div className="flex items-center gap-3">
                     <span className="w-7 h-7 rounded-lg bg-[#3a7d4e] text-white text-[12px] font-black flex items-center justify-center">
-                      0{idx + 3}
+                      {getTeachingLoadSectionLabel(idx)}
                     </span>
                     <div>
                       <h4 className="text-[14px] font-bold text-[#111c14] tracking-wide">
