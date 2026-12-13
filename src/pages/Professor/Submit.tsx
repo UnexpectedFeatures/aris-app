@@ -13,6 +13,7 @@ import {
   inputStyle,
 } from "@/components/SubmitUi";
 import { useAuth } from "@/app/authContext";
+import { useResource } from "@/hooks/useResource";
 import { loadResource, saveResource } from "@/services/dataSource";
 import { supabase } from "@/services/supabase";
 import { fetchProgramCodes } from "@/services/programService";
@@ -686,6 +687,61 @@ export default function ProfSubmit() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
+  const { data: curriculumOptions } = useResource<{
+    campuses?: string[];
+    years?: string[];
+    sections?: string[];
+  }>("/curriculum/options", {});
+  const campusOptions = useMemo(
+    () =>
+      curriculumOptions?.campuses?.length
+        ? curriculumOptions.campuses
+        : ["CONGRESS", "SOUTH", "CAMARIN", "BAGONG SILANG"],
+    [curriculumOptions?.campuses],
+  );
+  const yearOptions = useMemo(
+    () =>
+      curriculumOptions?.years?.length
+        ? curriculumOptions.years
+        : ["1", "2", "3", "4"],
+    [curriculumOptions?.years],
+  );
+  const sectionOptions = useMemo(
+    () =>
+      curriculumOptions?.sections?.length
+        ? curriculumOptions.sections
+        : ["A", "B", "C", "D"],
+    [curriculumOptions?.sections],
+  );
+  const { data: rawArStages } = useResource<
+    {
+      stage_key: string;
+      label: string;
+      role_name?: string;
+      stage_order: number;
+      document_type?: string;
+      is_active?: boolean;
+    }[]
+  >("/approvals/stages?document_type=AR", []);
+  const initialStage = useMemo(() => {
+    const stages = (Array.isArray(rawArStages) ? rawArStages : [])
+      .filter(
+        (s) =>
+          s.is_active !== false &&
+          (!s.document_type ||
+            s.document_type === "AR" ||
+            s.document_type === "ALL"),
+      )
+      .sort((a, b) => a.stage_order - b.stage_order);
+    return (
+      stages[0] ?? {
+        stage_key: "AR-AP-STG-1",
+        label: "Checker",
+        role_name: "Checker",
+        stage_order: 1,
+      }
+    );
+  }, [rawArStages]);
 
   const reviseSubmission = (location.state as any)?.reviseSubmission;
   const [isRevision, setIsRevision] = useState<boolean>(
@@ -1804,11 +1860,11 @@ export default function ProfSubmit() {
       units: `${courses.length} course${courses.length === 1 ? "" : "s"}`,
       submitted: now,
       status: "Pending",
-      stage: "Checker",
-      currentStage: "Checker",
-      stage_key: "AR-AP-STG-1",
-      approval_stage: "AR-AP-STG-1",
-      stage_order: 1,
+      stage: initialStage.label,
+      currentStage: initialStage.label,
+      stage_key: initialStage.stage_key,
+      approval_stage: initialStage.stage_key,
+      stage_order: initialStage.stage_order,
       email: user?.email,
       facultyEmail: user?.email,
       facultyName: facultyName || user?.name || "Faculty",
@@ -1861,10 +1917,10 @@ export default function ProfSubmit() {
               ? "Resubmitted with corrections."
               : notes,
         attachment: uploadedFile ?? undefined,
-        reviewer: "Faculty Checker",
+        reviewer: initialStage.role_name || initialStage.label,
         reviewedAt: now,
         remark: isRevision
-          ? "Resubmitted with corrections. Queued for Faculty Checker review."
+          ? `Resubmitted with corrections. Queued for ${initialStage.role_name || initialStage.label} review.`
           : "Received and queued for review.",
       },
     };
@@ -1891,11 +1947,11 @@ export default function ProfSubmit() {
                 result: "Pending",
                 action: "AR resubmitted · Returned for correction addressed",
                 time: now,
-                stage: "Checker",
-                stage_role: "Checker",
-                stage_key: "AR-AP-STG-1",
-                approval_stage: "AR-AP-STG-1",
-                stage_order: 1,
+                stage: initialStage.label,
+                stage_role: initialStage.role_name || initialStage.label,
+                stage_key: initialStage.stage_key,
+                approval_stage: initialStage.stage_key,
+                stage_order: initialStage.stage_order,
                 record: {
                   ...log.record,
                   ...record.record,
@@ -3434,7 +3490,7 @@ export default function ProfSubmit() {
                     className="mt-1 block h-9 w-full rounded-xl border px-2 text-[12px] font-medium border-[#e2e8e4] text-[#111c14] outline-none focus:border-[#3a7d4e] bg-white"
                   >
                     <option value="">Select</option>
-                    {["1", "2", "3", "4"].map((year) => (
+                    {yearOptions.map((year) => (
                       <option key={year} value={year}>
                         {year}
                       </option>
@@ -3456,7 +3512,7 @@ export default function ProfSubmit() {
                     className="mt-1 block h-9 w-full rounded-xl border px-2 text-[12px] font-medium border-[#e2e8e4] text-[#111c14] outline-none focus:border-[#3a7d4e] bg-white"
                   >
                     <option value="">Select</option>
-                    {["A", "B", "C", "D"].map((section) => (
+                    {sectionOptions.map((section) => (
                       <option key={section} value={section}>
                         {section}
                       </option>
@@ -3478,10 +3534,11 @@ export default function ProfSubmit() {
                     }
                     className="mt-1 block h-9 w-full rounded-xl border px-3 text-[12px] font-medium uppercase border-[#e2e8e4] text-[#111c14] outline-none focus:border-[#3a7d4e] bg-white"
                   >
-                    <option value="CONGRESS">CONGRESS</option>
-                    <option value="SOUTH">SOUTH</option>
-                    <option value="CAMARIN">CAMARIN</option>
-                    <option value="BAGONG SILANG">BAGONG SILANG</option>
+                    {campusOptions.map((campus) => (
+                      <option key={campus} value={campus}>
+                        {campus}
+                      </option>
+                    ))}
                   </select>
                 </label>
               </div>

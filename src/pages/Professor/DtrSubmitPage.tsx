@@ -21,7 +21,9 @@ import {
 } from "@/stores/biometricsTransactionsStore";
 import { fetchBiometricsTransactions } from "@/services/biometricsService";
 import { useAuth } from "@/app/authContext";
-import { saveResource } from "@/services/dataSource";
+import { useResource } from "@/hooks/useResource";
+import { loadResource, saveResource } from "@/services/dataSource";
+import type { AuditApiResponse, AuditLog } from "@/data/demoAuditLogs";
 import DocxViewer from "@/components/DocxViewer";
 import { fetchMainDtrFormat } from "@/services/dtrFormatService";
 import {
@@ -43,9 +45,17 @@ type PunchRecord = {
   area_alias?: string | null;
 };
 
+type ApprovalStageLite = {
+  stage_key: string;
+  label: string;
+  role_name?: string;
+  stage_order: number;
+  document_type?: string;
+  is_active?: boolean;
+};
+
 const FETCH_ALL_PAGE_SIZE = 2000;
 const FETCH_ALL_MAX_PAGES = 50;
-const DTR_COLLEGE = "COLLEGE OF LIBERAL ARTS AND SCIENCES";
 
 function currentMonth() {
   const now = new Date();
@@ -141,6 +151,40 @@ export default function DtrSubmitPage() {
   const [duplicateModalConfirmed, setDuplicateModalConfirmed] = useState(false);
   const [availableMonths, setAvailableMonths] = useState<string[]>([]);
   const [monthsLoading, setMonthsLoading] = useState(true);
+
+  const { data: profile } = useResource<{ department?: string | null }>(
+    "/users/me/profile",
+    {},
+  );
+  const { data: rawDtrStages } = useResource<ApprovalStageLite[]>(
+    "/approvals/stages?document_type=DTR",
+    [],
+  );
+
+  const dtrCollege = useMemo(
+    () => profile?.department?.trim() || "",
+    [profile?.department],
+  );
+
+  const initialStage = useMemo(() => {
+    const stages = (Array.isArray(rawDtrStages) ? rawDtrStages : [])
+      .filter(
+        (s) =>
+          s.is_active !== false &&
+          (!s.document_type ||
+            s.document_type === "DTR" ||
+            s.document_type === "ALL"),
+      )
+      .sort((a, b) => a.stage_order - b.stage_order);
+    return (
+      stages[0] ?? {
+        stage_key: "DTR-AP-STG-1",
+        label: "Checker",
+        role_name: "Checker",
+        stage_order: 1,
+      }
+    );
+  }, [rawDtrStages]);
 
   // Preview / export state
   const [isPreparing, setIsPreparing] = useState(false);
@@ -244,40 +288,30 @@ export default function DtrSubmitPage() {
     void fetchRange();
   }, [month, period]);
 
-  const checkExistingSubmission = (periodLabel: string) => {
-    const auditKeys = [
-      "aris:demo:/audit",
-      `aris:demo:/audit?email=${encodeURIComponent(user?.email ?? "")}`,
-    ];
-    for (const k of auditKeys) {
-      try {
-        const stored = localStorage.getItem(k);
-        if (stored) {
-          const parsed = JSON.parse(stored) as unknown;
-          const isArr = Array.isArray(parsed);
-          const logs: unknown[] = isArr
-            ? (parsed as unknown[])
-            : (((parsed as Record<string, unknown>)?.logs as unknown[]) ?? []);
-          // Check if any existing entry has the same period label
-          const matchingEntry = (
-            logs as Array<{
-              action: string;
-              target: string;
-            }>
-          ).find(
-            (entry) =>
-              entry?.action?.includes(periodLabel) ||
-              entry?.target?.includes(periodLabel),
-          );
-          if (matchingEntry) {
-            return true;
-          }
-        }
-      } catch {
-        /* ignore per-key errors */
-      }
+  const checkExistingSubmission = async (periodLabel: string) => {
+    const endpoint = user?.email
+      ? `/audit?email=${encodeURIComponent(user.email)}`
+      : "/audit";
+    try {
+      const response = await loadResource<AuditApiResponse | AuditLog[]>(
+        endpoint,
+        [],
+      );
+      const logs: AuditLog[] = Array.isArray(response)
+        ? response
+        : Array.isArray((response as AuditApiResponse)?.logs)
+          ? (response as AuditApiResponse).logs
+          : [];
+      return logs.some(
+        (entry) =>
+          entry?.type === "DTR" &&
+          (entry?.action?.includes(periodLabel) ||
+            entry?.target?.includes(periodLabel) ||
+            entry?.record?.period?.includes(periodLabel)),
+      );
+    } catch {
+      return false;
     }
-    return false;
   };
 
   /* ── DTR format fields + export data ── */
@@ -299,10 +333,10 @@ export default function DtrSubmitPage() {
       period: periodLabel,
       facultyName: user?.name?.toUpperCase() ?? "Faculty",
       facultyNumber: user?.employee_id ?? "—",
-      college: DTR_COLLEGE,
+      college: dtrCollege,
       rows: [],
     };
-  }, [month, period, user?.name, user?.employee_id]);
+  }, [month, period, user?.name, user?.employee_id, dtrCollege]);
 
   const fieldValues = useMemo(
     () => resolveFieldValues(templateFields, fieldOverrides, fieldData),
@@ -347,13 +381,14 @@ export default function DtrSubmitPage() {
   };
 
   /* ── Submit ── */
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     setSubmitError(null);
     setSubmitNotice(null);
 
     // Check for existing submission in the same month/period
     const { periodLabel } = getDtrDateRange(month, period);
-    if (checkExistingSubmission(periodLabel) && !duplicateModalConfirmed) {
+    const exists = await checkExistingSubmission(periodLabel);
+    if (exists && !duplicateModalConfirmed) {
       setDuplicatePeriod(periodLabel);
       setShowDuplicateModal(true);
       return;
@@ -381,7 +416,7 @@ export default function DtrSubmitPage() {
       const now = new Date().toLocaleString();
       const facultyName = user?.name?.toUpperCase() ?? "Faculty";
       const facultyNumber = user?.employee_id ?? "—";
-      const college = DTR_COLLEGE;
+      const college = dtrCollege;
 
       // Build DTR rows for the record payload (matches backend audit format)
       const dtrRows = punches.map(punchToRow);
@@ -403,11 +438,11 @@ export default function DtrSubmitPage() {
         units: punchCountLabel,
         submitted: now,
         status: "Pending" as const,
-        stage: "Checker",
-        currentStage: "Checker",
-        stage_key: "DTR-AP-STG-1",
-        approval_stage: "DTR-AP-STG-1",
-        stage_order: 1,
+        stage: initialStage.label,
+        currentStage: initialStage.label,
+        stage_key: initialStage.stage_key,
+        approval_stage: initialStage.stage_key,
+        stage_order: initialStage.stage_order,
         email: user?.email,
         facultyEmail: user?.email,
         facultyName,
@@ -427,7 +462,7 @@ export default function DtrSubmitPage() {
           tables,
           notes: undefined as string | undefined,
           attachment: undefined as string | undefined,
-          reviewer: "Faculty Checker",
+          reviewer: initialStage.role_name || initialStage.label,
           reviewedAt: now,
           remark: "Received and queued for review.",
         },
@@ -485,11 +520,11 @@ export default function DtrSubmitPage() {
           target: `${periodLabel} · ${punchCountLabel}`,
           time: now,
           result: "Pending",
-          stage: "Checker",
-          stage_role: "Checker",
-          stage_key: "DTR-AP-STG-1",
-          approval_stage: "DTR-AP-STG-1",
-          stage_order: 1,
+          stage: initialStage.label,
+          stage_role: initialStage.role_name || initialStage.label,
+          stage_key: initialStage.stage_key,
+          approval_stage: initialStage.stage_key,
+          stage_order: initialStage.stage_order,
           record: record.record,
         };
         for (const k of auditKeys) {

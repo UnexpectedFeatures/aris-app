@@ -43,6 +43,49 @@ export default function StaffOverview() {
     (l) => l.result === "Rejected" || l.result === "Flagged",
   ).length;
 
+  const activityTrend = useMemo(() => {
+    const now = new Date();
+    const months: { key: string; month: string; approved: number; rejected: number }[] = [];
+    const byKey = new Map<string, { key: string; month: string; approved: number; rejected: number }>();
+
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const key = `${d.getFullYear()}-${d.getMonth()}`;
+      const bucket = {
+        key,
+        month: d.toLocaleDateString("en-US", { month: "short" }),
+        approved: 0,
+        rejected: 0,
+      };
+      months.push(bucket);
+      byKey.set(key, bucket);
+    }
+
+    let hasDatedActivity = false;
+    for (const log of logs) {
+      const rawDate = log.record?.reviewedAt?.split(" · ")[0] || "";
+      if (!rawDate) continue;
+      const parsed = new Date(rawDate);
+      if (Number.isNaN(parsed.getTime())) continue;
+      const key = `${parsed.getFullYear()}-${parsed.getMonth()}`;
+      const bucket = byKey.get(key);
+      if (!bucket) continue;
+      if (log.result === "Approved") {
+        bucket.approved += 1;
+        hasDatedActivity = true;
+      } else if (
+        log.result === "Rejected" ||
+        log.result === "Flagged" ||
+        log.result === "Disapproved"
+      ) {
+        bucket.rejected += 1;
+        hasDatedActivity = true;
+      }
+    }
+
+    return hasDatedActivity ? months : [];
+  }, [logs]);
+
   const pendingReviews = useMemo(() => {
     const pendings = logs.filter(
       (l) => l.result === "Pending" || l.result === "Submitted",
@@ -88,8 +131,7 @@ export default function StaffOverview() {
         />
         <StatCard
           label="On-time Rate"
-          value={loading ? "—" : logs.length > 0 ? "100%" : "—"}
-          badge={<Badge tone="green">Active</Badge>}
+          value="—"
         />
       </StatGrid>
 
@@ -107,7 +149,7 @@ export default function StaffOverview() {
                 Records submitted over the last 6 months
               </p>
             </div>
-            {logs.length > 0 && (
+            {activityTrend.length > 0 && (
               <div className="flex flex-col gap-1">
                 <Badge tone="green" dot>
                   Approved
@@ -119,10 +161,10 @@ export default function StaffOverview() {
             )}
           </div>
           <div className="h-44">
-            {logs.length > 0 ? (
+            {activityTrend.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart
-                  data={[]}
+                  data={activityTrend}
                   margin={{ top: 6, right: 4, left: 4, bottom: 0 }}
                 >
                   <defs>
@@ -184,7 +226,7 @@ export default function StaffOverview() {
               className="text-[11px] font-semibold uppercase tracking-widest"
               style={{ color: "#5f8c6c" }}
             >
-              Next deadline
+              Current date &amp; time
             </p>
             <p
               className="mt-1.5 text-[22px] font-bold tracking-tight"
@@ -198,8 +240,11 @@ export default function StaffOverview() {
               })}
             </p>
             <p className="mt-1 text-[12.5px]" style={{ color: "#7aaa86" }}>
-              {date.toLocaleDateString("en-US", { month: "long" }) + " "}
-              {/* Cycle 1  */}— AR & DTR
+              {date.toLocaleDateString("en-US", {
+                month: "long",
+                day: "numeric",
+                year: "numeric",
+              })}
             </p>
           </Card>
           <Card>

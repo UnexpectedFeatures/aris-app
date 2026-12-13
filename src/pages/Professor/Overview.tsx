@@ -247,7 +247,7 @@ export default function ProfOverview() {
             </div>
           </div>
 
-          {/* next deadline */}
+          {/* current date & time */}
           <div
             className="min-w-0 rounded-2xl p-4"
             style={{
@@ -259,7 +259,7 @@ export default function ProfOverview() {
               className="text-[11px] font-semibold uppercase tracking-[0.18em]"
               style={{ color: BRAND_LIGHT }}
             >
-              Next deadline
+              Current date &amp; time
             </p>
             <p className="mt-2 text-[22px] font-bold tracking-tight text-white">
               {date.toLocaleDateString("en-US", { weekday: "long" })} ·{" "}
@@ -270,8 +270,11 @@ export default function ProfOverview() {
               })}
             </p>
             <p className="mt-1 text-[12.5px]" style={{ color: "#7aaa86" }}>
-              {date.toLocaleDateString("en-US", { month: "long" }) + " "}
-              {/* cycle 1  */}— AR &amp; DTR
+              {date.toLocaleDateString("en-US", {
+                month: "long",
+                day: "numeric",
+                year: "numeric",
+              })}
             </p>
           </div>
         </div>

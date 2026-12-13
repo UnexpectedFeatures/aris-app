@@ -101,6 +101,8 @@ type UserProfileData = {
   address?: string | null;
   avatar_url?: string | null;
   provider?: string | null;
+  status?: string | null;
+  is_banned?: boolean;
   created_at?: string | null;
 };
 
@@ -174,6 +176,9 @@ export default function UserSettings() {
       address: p.address || "",
       avatar_url: p.avatar_url || "",
       provider: p.provider || "local",
+      status:
+        p.status || (p.is_banned === true ? "Inactive" : "Active"),
+      is_banned: p.is_banned,
       created_at: p.created_at,
     };
   }, [
@@ -235,18 +240,30 @@ export default function UserSettings() {
     return loaded;
   }, [deptResources, profile.department]);
 
+  const { data: rankResources } = useResource<{ name: string }[]>(
+    "/curriculum/ranks?active=true",
+    [],
+  );
+  const { data: staffRoleResources } = useResource<{ name: string }[]>(
+    "/staff/roles",
+    [],
+  );
+
   const roleOrRankOptions = useMemo(() => {
-    return user?.role === "professor"
-      ? [
-          "Professor",
-          "Associate Professor",
-          "Assistant Professor",
-          "Instructor",
-          "Dean",
-          "Department Chair",
-        ]
-      : ["Administrator", "Staff", "Dean", "Chair"];
-  }, [user?.role]);
+    const loaded =
+      user?.role === "professor"
+        ? Array.isArray(rankResources) && rankResources.length > 0
+          ? rankResources.map((r) => r.name)
+          : []
+        : Array.isArray(staffRoleResources) && staffRoleResources.length > 0
+          ? staffRoleResources.map((r) => r.name)
+          : [];
+    const merged = loaded.length > 0 ? loaded : [defaultPosition];
+    if (profile.position && !merged.includes(profile.position)) {
+      return [profile.position, ...merged];
+    }
+    return merged;
+  }, [user?.role, rankResources, staffRoleResources, profile.position, defaultPosition]);
 
   const roleOrRankLabel = user?.role === "professor" ? "Academic Rank" : "Role";
 
@@ -259,7 +276,7 @@ export default function UserSettings() {
       email: profile.email,
       department: profile.department || "",
       roleOrRank: profile.position || defaultPosition,
-      status: "Active",
+      status: profile.status || "Active",
       phone: profile.phone || "",
       address: profile.address || "",
       oauthConnected: profile.provider === "google",
@@ -707,8 +724,11 @@ export default function UserSettings() {
                   Status
                 </p>
                 <div className="mt-0.5">
-                  <Badge tone="green" dot>
-                    Active
+                  <Badge
+                    tone={profile.status === "Inactive" ? "red" : "green"}
+                    dot
+                  >
+                    {profile.status || "Active"}
                   </Badge>
                 </div>
               </div>

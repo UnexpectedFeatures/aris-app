@@ -40,17 +40,6 @@ const PRESET_COLORS = [
   { name: "Slate", value: "#475569" },
 ];
 
-const SUGGESTED_ROLES = [
-  "Checker",
-  "Secretary",
-  "HR",
-  "Accounting",
-  "Dean",
-  "Department Chair",
-  "Registrar",
-  "Vice President for Academic Affairs",
-];
-
 export default function ApprovalWorkflow() {
   const [showDeleted, setShowDeleted] = useState(false);
   const { data: rawStages, setData: setStages, loading, reload } = useResource<ApprovalStage[]>(
@@ -58,6 +47,22 @@ export default function ApprovalWorkflow() {
     [],
   );
   const stages = Array.isArray(rawStages) ? rawStages : [];
+  const { data: rawStaffRoles } = useResource<{ name: string; is_active?: boolean }[]>(
+    "/staff/roles",
+    [],
+  );
+  const suggestedRoles = useMemo(() => {
+    const names = new Set<string>();
+    if (Array.isArray(rawStaffRoles)) {
+      for (const r of rawStaffRoles) {
+        if (r?.name && r.is_active !== false) names.add(r.name);
+      }
+    }
+    for (const s of stages) {
+      if (s?.role_name) names.add(s.role_name);
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b));
+  }, [rawStaffRoles, stages]);
 
   const [activeTab, setActiveTab] = useState<string>("Accomplishment Reports");
   const [editingStage, setEditingStage] = useState<ApprovalStage | null>(null);
@@ -716,7 +721,7 @@ export default function ApprovalWorkflow() {
             />
             <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
               <span className="text-[10.5px] text-[#8fa394]">Quick picks:</span>
-              {SUGGESTED_ROLES.map((r) => (
+              {suggestedRoles.map((r) => (
                 <button
                   key={r}
                   type="button"

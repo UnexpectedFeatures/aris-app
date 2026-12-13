@@ -38,14 +38,6 @@ export type ApprovalStageItem = {
   is_active?: boolean;
 };
 
-/** Staff account signed in at each stage (fallback names). */
-const STAGE_OWNER: Record<string, string> = {
-  Checker: "Prof. R. Alonzo",
-  Secretary: "L. Bautista",
-  HR: "Ana Bautista",
-  Accounting: "Payroll Office",
-};
-
 const STAGE_COLOR: Record<string, string> = {
   Checker: "#3a7d4e",
   Secretary: "#3f8ecc",
@@ -121,8 +113,18 @@ type ApprovalItem = {
   record: RecordPayload;
 };
 
-/** Fixed "current time" for the mock decision log. */
-const NOW = "Sep 17, 2026 · 2:45 PM";
+function formatNow(): string {
+  const d = new Date();
+  return `${d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  })} · ${d.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  })}`;
+}
 
 const initialsOf = (name: string) =>
   name
@@ -364,7 +366,7 @@ function QueueCard({
           className="text-[10.5px] tabular-nums"
           style={{ color: "#b6c3ba" }}
         >
-          {item.submitted.replace(", 2026", "")}
+          {item.submitted.replace(`, ${new Date().getFullYear()}`, "")}
         </span>
         {decided ? (
           <Badge tone={st.tone} dot>
@@ -484,6 +486,7 @@ export default function Approvals() {
           : `Approved · ${item.type} cleared for payroll`,
     );
 
+    const reviewedAt = formatNow();
     const updatedQueue = queue.map((it) => {
       if (it.id !== item.id) return it;
       if (action === "Disapprove") {
@@ -493,7 +496,7 @@ export default function Approvals() {
           record: {
             ...it.record,
             reviewer,
-            reviewedAt: NOW,
+            reviewedAt,
             remark:
               remark.trim() ||
               `Disapproved at the ${item.stage} stage. Returned to the faculty for correction.`,
@@ -508,7 +511,7 @@ export default function Approvals() {
         record: {
           ...it.record,
           reviewer,
-          reviewedAt: NOW,
+          reviewedAt,
           remark:
             remark.trim() ||
             (target
@@ -853,7 +856,7 @@ export default function Approvals() {
                 className="text-[10.5px] px-1.5 pt-0.5 pb-2.5 truncate"
                 style={{ color: "#b6c3ba" }}
               >
-                {STAGE_OWNER[col.label] || col.role_name}
+                {col.role_name}
               </p>
 
               <div className="space-y-2 overflow-y-auto max-h-[520px] pr-0.5">
