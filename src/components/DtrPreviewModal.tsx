@@ -6,7 +6,9 @@ import {
   exportDocx,
   exportImages,
   exportPdf,
+  resolveFieldValues,
   safeFileName,
+  scanTemplateFields,
   type DtrExportData,
 } from "@/services/dtrExportService";
 
@@ -38,7 +40,9 @@ export default function DtrPreviewModal({ open, onClose, data }: Props) {
     (async () => {
       try {
         const template = await fetchMainDtrFormat();
-        const built = await buildDtrDocx(template.bytes, data);
+        const fields = scanTemplateFields(template.bytes);
+        const fieldValues = resolveFieldValues(fields, {}, data);
+        const built = buildDtrDocx(template.bytes, data, fieldValues);
         if (!cancelled) {
           setBytes(built);
           setStatus("ready");
