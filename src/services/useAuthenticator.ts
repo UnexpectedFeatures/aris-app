@@ -20,6 +20,12 @@ const DISCONNECTED: ConnectionStatus = {
   device: null,
 };
 const IDLE: EnrollState = { phase: "idle" };
+const AUTO_CONNECT_POLL_MS = 3000;
+let autoConnectDisabled = false;
+let connectionAttempt: {
+  portName: string;
+  promise: Promise<ConnectionStatus>;
+} | null = null;
 
 export interface SyncState {
   status: "idle" | "saving" | "saved" | "failed";
@@ -34,9 +40,34 @@ function serverMessage(e: unknown): string {
   return e instanceof Error ? e.message : "Could not save to ARIS.";
 }
 
+export function getAutoConnectPort(ports: PortInfo[]): string | null {
+  const usbPorts = ports.filter((port) => port.kind === "usb");
+  if (usbPorts.length === 1) return usbPorts[0].name;
+
+  const identifiedPorts = usbPorts.filter((port) =>
+    `${port.manufacturer ?? ""} ${port.product ?? ""}`
+      .toLowerCase()
+      .match(/aris|authenticator/),
+  );
+  return identifiedPorts.length === 1 ? identifiedPorts[0].name : null;
+}
+
+function connectAuthenticatorPort(portName: string) {
+  if (connectionAttempt?.portName === portName) {
+    return connectionAttempt.promise;
+  }
+
+  const promise = api.connect(portName).finally(() => {
+    if (connectionAttempt?.promise === promise) connectionAttempt = null;
+  });
+  connectionAttempt = { portName, promise };
+  return promise;
+}
+
 export function useAuthenticator() {
   const [ports, setPorts] = useState<PortInfo[]>([]);
   const [status, setStatus] = useState<ConnectionStatus>(DISCONNECTED);
+  const [statusReady, setStatusReady] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [info, setInfo] = useState<TemplateInfo | null>(null);
   const [infoError, setInfoError] = useState<BridgeError | null>(null);
@@ -45,12 +76,22 @@ export function useAuthenticator() {
   const [sync, setSync] = useState<SyncState>(SYNC_IDLE);
   const [error, setError] = useState<BridgeError | null>(null);
   const enrollingRef = useRef(false);
+  const autoConnectAttemptedPortsRef = useRef(new Set<string>());
   // The professor/staff selected for the current enrollment (not the signed-in admin).
   const enrollUserIdRef = useRef<string | null>(null);
 
   const refreshPorts = useCallback(async () => {
     try {
-      setPorts(await api.listPorts());
+      const nextPorts = await api.listPorts();
+      setPorts(nextPorts);
+      const connectedPorts = new Set(
+        nextPorts.filter((port) => port.kind === "usb").map((port) => port.name),
+      );
+      for (const attemptedPort of autoConnectAttemptedPortsRef.current) {
+        if (!connectedPorts.has(attemptedPort)) {
+          autoConnectAttemptedPortsRef.current.delete(attemptedPort);
+        }
+      }
     } catch (e) {
       setError(toBridgeError(e));
     }
@@ -83,12 +124,18 @@ export function useAuthenticator() {
     void refreshToken();
     void api
       .connectionStatus()
-      .then(setStatus)
-      .catch(() => undefined);
+      .then((connection) => {
+        setStatus(connection);
+        setStatusReady(true);
+      })
+      .catch((e) => {
+        setError(toBridgeError(e));
+      });
 
     const subs = [
       on<ConnectionStatus>(EVT.connected, setStatus),
       on<unknown>(EVT.disconnected, () => {
+        autoConnectAttemptedPortsRef.current.clear();
         setStatus(DISCONNECTED);
         setInfo(null);
         setInfoError(null);
@@ -127,12 +174,19 @@ export function useAuthenticator() {
     };
   }, [refreshPorts, refreshToken]);
 
+  useEffect(() => {
+    if (status.connected) return;
+    const timer = window.setInterval(() => void refreshPorts(), AUTO_CONNECT_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [refreshPorts, status.connected]);
+
   const connect = useCallback(
     async (port: string) => {
+      autoConnectDisabled = false;
       setConnecting(true);
       setError(null);
       try {
-        setStatus(await api.connect(port));
+        setStatus(await connectAuthenticatorPort(port));
         await refreshInfo();
       } catch (e) {
         setError(toBridgeError(e));
@@ -143,7 +197,25 @@ export function useAuthenticator() {
     [refreshInfo],
   );
 
+  useEffect(() => {
+    if (
+      !statusReady ||
+      status.connected ||
+      connecting ||
+      autoConnectDisabled
+    ) {
+      return;
+    }
+
+    const portName = getAutoConnectPort(ports);
+    if (!portName || autoConnectAttemptedPortsRef.current.has(portName)) return;
+
+    autoConnectAttemptedPortsRef.current.add(portName);
+    void connect(portName);
+  }, [connect, connecting, ports, status.connected, statusReady]);
+
   const disconnect = useCallback(async () => {
+    autoConnectDisabled = true;
     try {
       setStatus(await api.disconnect());
       setInfo(null);

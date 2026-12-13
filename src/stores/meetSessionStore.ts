@@ -181,7 +181,9 @@ export async function runScan() {
     if (id !== scanId) return;
     const deviceId = connection.device?.deviceId;
     if (!connection.connected || !deviceId) {
-      throw new Error("Connect your registered fingerprint authenticator first.");
+      throw new Error(
+        "No fingerprint authenticator is connected. Keep it plugged in while ARIS connects automatically, or use the Authenticator page for manual connection.",
+      );
     }
 
     const registration = await getMyFingerprintRegistration();

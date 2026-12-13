@@ -9,6 +9,7 @@ import { apiClient } from "@/services/apiClient";
 import { invoke } from "@tauri-apps/api/core";
 import { UpdateBadge } from "@/components/UpdateBadge";
 import MeetSessionHost from "@/components/MeetSessionHost";
+import AuthenticatorConnectionHost from "@/components/AuthenticatorConnectionHost";
 
 type MainOTAFile = {
   name: string;
@@ -176,6 +177,7 @@ export default function DesktopApp() {
     <>
       <UpdateBadge />
       <MeetSessionHost />
+      <AuthenticatorConnectionHost />
       <AuthContext.Provider value={{ signOut, user }}>
         {otaStatus === "checking" && (
           <div className="fixed bottom-4 right-4 z-100 rounded-xl bg-[#18251c] px-4 py-3 text-[12px] text-white shadow-lg">

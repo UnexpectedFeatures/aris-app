@@ -3,13 +3,22 @@ import { useEffect, useState, type ReactNode } from "react";
 import {
   BookOpen,
   Cable,
+  ChevronDown,
+  CircleCheck,
   CircleHelp,
   Fingerprint,
+  LoaderCircle,
   MonitorPlay,
+  RefreshCw,
   Settings2,
+  Usb,
 } from "lucide-react";
 import { authenticatorApi as api } from "../../services/rustMiddleware";
-import { blockedText, useAuthenticator } from "../../services/useAuthenticator";
+import {
+  blockedText,
+  getAutoConnectPort,
+  useAuthenticator,
+} from "../../services/useAuthenticator";
 import { toBridgeError, type BridgeError } from "../../data/types";
 import {
   alertErr,
@@ -213,7 +222,7 @@ function AuthenticatorHero({
 }) {
   return (
     <section
-      className="relative overflow-hidden rounded-3xl p-5 sm:p-6"
+      className="relative overflow-hidden rounded-3xl p-6 sm:p-8"
       style={{
         backgroundColor: BRAND_DARK,
         backgroundImage: [
@@ -223,28 +232,43 @@ function AuthenticatorHero({
       }}
     >
       <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-8 -top-12 h-48 w-48 rounded-full border border-white/[0.08]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-1 top-[-1.75rem] h-36 w-36 rounded-full border border-white/[0.08]"
+      />
+      <div
         className={`relative grid items-center gap-5 ${
           action ? "sm:grid-cols-[minmax(0,1fr)_auto]" : ""
         }`}
       >
-        <div>
-          <p
-            className="text-[11px] font-semibold uppercase tracking-[0.2em]"
-            style={{ color: "#4a9d62" }}
-          >
-            Authenticator
-          </p>
-          <h1 className="mt-2 text-[24px] font-bold leading-tight tracking-tight text-white">
-            {title}
-          </h1>
-          <p
-            className="mt-1.5 max-w-[540px] text-[14px] leading-relaxed"
-            style={{ color: "#9fbba8" }}
-          >
-            {description}
-          </p>
+        <div className="flex items-start gap-4">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.08] text-[#8ed09d]">
+            <Fingerprint className="h-6 w-6" aria-hidden="true" />
+          </span>
+          <div className="pt-0.5">
+            <p
+              className="text-[11px] font-semibold uppercase tracking-[0.2em]"
+              style={{ color: "#72bd83" }}
+            >
+              ARIS · BIOMETRICS
+            </p>
+            <h1 className="mt-1.5 text-[26px] font-bold leading-tight tracking-tight text-white sm:text-[30px]">
+              {title}
+            </h1>
+            <p
+              className="mt-2 max-w-[540px] text-[14px] leading-relaxed"
+              style={{ color: "#b1c8b7" }}
+            >
+              {description}
+            </p>
+          </div>
         </div>
-        {action && <div className="justify-self-start sm:justify-self-end">{action}</div>}
+        {action && (
+          <div className="justify-self-start sm:justify-self-end">{action}</div>
+        )}
       </div>
     </section>
   );
@@ -254,23 +278,23 @@ function AuthenticatorHero({
 
 const TUTORIAL: { title: string; body: string; icon: ReactNode }[] = [
   {
-    title: "Connect the authenticator",
-    body: "Plug the ARIS authenticator into a USB port on this workstation. Close any Arduino Serial Monitor first.",
+    title: "Plug in the device",
+    body: "Connect the ARIS authenticator to USB. Close Arduino Serial Monitor if it is open.",
     icon: <Cable className="h-4 w-4" aria-hidden="true" />,
   },
   {
-    title: "Set the COM port",
-    body: "Click Refresh, pick the authenticator from the COM port list, then press Connect. The status badge should turn green.",
-    icon: <Settings2 className="h-4 w-4" aria-hidden="true" />,
+    title: "Wait for auto-connect",
+    body: "ARIS connects automatically when it detects one device. If there are multiple devices, choose the correct port in connection options.",
+    icon: <Usb className="h-4 w-4" aria-hidden="true" />,
   },
   {
-    title: "Go to the Meet page",
-    body: "Keep the authenticator connected and open the Meet page from the sidebar.",
+    title: "Open Meet",
+    body: "Keep the authenticator plugged in and open Meet from the sidebar.",
     icon: <MonitorPlay className="h-4 w-4" aria-hidden="true" />,
   },
   {
-    title: "Launch a meet",
-    body: "Start your meet while the authenticator is connected. Attendance is captured through the fingerprint sensor.",
+    title: "Start your class",
+    body: "Launch your meet. Attendance is captured through the fingerprint sensor.",
     icon: <Fingerprint className="h-4 w-4" aria-hidden="true" />,
   },
 ];
@@ -288,30 +312,29 @@ function HowToUse({
   const completedCount = done.filter(Boolean).length;
 
   return (
-    <div
-      className="rounded-3xl border border-[#eef1ef] bg-white p-5 shadow-[0_1px_2px_rgba(16,32,20,0.05)]"
-    >
+    <section className="rounded-3xl border border-[#e8eee9] bg-white p-5 shadow-[0_2px_8px_rgba(16,32,20,0.04)] sm:p-6">
       <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#eaf4ee] text-[#2f7043]">
+        <div>
+          <div className="flex items-center gap-2 text-[#2f7043]">
             <BookOpen className="h-4 w-4" aria-hidden="true" />
-          </span>
-          <div>
-            <h2 className="text-[14px] font-semibold" style={{ color: "#111c14" }}>
-              Quick start
-            </h2>
-            <p className="mt-0.5 text-[12px] leading-relaxed" style={{ color: "#8fa394" }}>
-              Follow these steps to take attendance with the authenticator.
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em]">
+              Quick guide
             </p>
           </div>
+          <h2 className="mt-2 text-[17px] font-semibold" style={{ color: "#111c14" }}>
+            Take attendance with ARIS
+          </h2>
+          <p className="mt-1 text-[12px] leading-relaxed" style={{ color: "#8fa394" }}>
+            A few quick steps to get set up.
+          </p>
         </div>
-        <span className="shrink-0 rounded-full bg-[#f3f6f3] px-2.5 py-1 text-[10px] font-semibold text-[#5a6b5e]">
-          {completedCount} / {TUTORIAL.length} done
+        <span className="shrink-0 rounded-full border border-[#e8eee9] bg-[#f7faf7] px-2.5 py-1 text-[11px] font-semibold text-[#5a6b5e]">
+          {completedCount}/{TUTORIAL.length}
         </span>
       </div>
 
       <div
-        className="mt-4 h-1.5 overflow-hidden rounded-full bg-[#eef1ef]"
+        className="mt-5 h-1.5 overflow-hidden rounded-full bg-[#eef1ef]"
         role="progressbar"
         aria-label="Authenticator setup progress"
         aria-valuemin={0}
@@ -324,7 +347,7 @@ function HowToUse({
         />
       </div>
 
-      <ol className="mt-4 space-y-2">
+      <ol className="mt-5 space-y-1">
         {TUTORIAL.map((s, i) => {
           const isDone = done[i];
           const isCurrent = i === current;
@@ -338,12 +361,12 @@ function HowToUse({
             <li
               key={s.title}
               aria-current={isCurrent ? "step" : undefined}
-              className={`rounded-2xl border p-3 transition-colors ${
+              className={`rounded-2xl border p-3.5 transition-colors ${
                 isCurrent
                   ? "border-[#cfe6d8] bg-[#f3f8f4]"
                   : isDone
-                    ? "border-[#e3eee6] bg-white"
-                    : "border-[#eef1ef] bg-[#fafbfa]"
+                    ? "border-transparent bg-white"
+                    : "border-transparent bg-white"
               }`}
             >
               <div className="flex items-start gap-3">
@@ -382,25 +405,25 @@ function HowToUse({
       </ol>
 
       {connected && (
-        <div className={`${alertOk} mt-4`}>
-          Authenticator connected. Go to the Meet page and launch your meet.
+        <div className={`${alertOk} mt-4 flex items-center gap-2`}>
+          <CircleCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Authenticator connected. You’re ready to open Meet.</span>
         </div>
       )}
 
-      <div className="mt-4 rounded-2xl border border-[#eef1ef] bg-[#fafbfa] p-3.5">
+      <div className="mt-5 rounded-2xl border border-[#eef1ef] bg-[#fafbfa] p-3.5">
         <div className="flex items-center gap-2">
           <CircleHelp className="h-4 w-4 shrink-0 text-[#5a6b5e]" aria-hidden="true" />
           <p className="text-[12px] font-semibold" style={{ color: "#111c14" }}>
-            Troubleshooting
+            Need help?
           </p>
         </div>
-        <ul className="mt-2 space-y-1.5 pl-6 text-[11.5px] leading-relaxed" style={{ color: "#738579" }}>
-          <li>No port listed? Re-plug the USB cable, then press Refresh.</li>
-          <li>Connecting may reboot the device (~3 s). Wait before retrying.</li>
-          <li>Don&apos;t disconnect while a meet is running.</li>
+        <ul className="mt-2 space-y-1 pl-6 text-[11.5px] leading-relaxed" style={{ color: "#738579" }}>
+          <li>If it stays disconnected, open connection options and choose the device manually.</li>
+          <li>Opening the USB port may restart the device; allow a few seconds.</li>
         </ul>
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -411,6 +434,7 @@ function ProfessorAuthenticatorPage() {
   const { status, info, enroll } = a;
   const running = enroll.phase === "starting" || enroll.phase === "running";
   const dev = status.device;
+  const autoConnectPort = getAutoConnectPort(a.ports);
 
   const connLabel = a.connecting
     ? "Connecting"
@@ -421,6 +445,33 @@ function ProfessorAuthenticatorPage() {
         : info && !info.sensorConnected
           ? "Sensor unavailable"
           : "Connected";
+  const statusHeading = status.connected
+    ? "Your authenticator is connected"
+    : a.connecting
+      ? "Connecting automatically"
+      : autoConnectPort
+          ? "Authenticator detected"
+          : a.ports.length > 1
+            ? "Choose your authenticator"
+            : "Waiting for your device";
+  const statusDescription = status.connected
+    ? info?.sensorConnected === false
+      ? "The device is connected, but its fingerprint sensor is not responding."
+      : "You’re all set. Keep the device plugged in while using Meet."
+    : a.connecting
+      ? "ARIS found a USB device and is establishing a connection."
+      : autoConnectPort
+          ? "ARIS is connecting to the detected USB device. This can take a few seconds."
+          : a.ports.length > 1
+            ? "Several serial devices are available. Choose the ARIS device in connection options below."
+            : "Plug in the ARIS fingerprint authenticator. ARIS will connect automatically when it detects it.";
+  const statusTone = status.connected
+    ? info?.sensorConnected === false
+      ? "amber"
+      : "green"
+    : a.connecting || autoConnectPort
+      ? "blue"
+      : "gray";
 
   useEffect(() => {
     if (status.connected && status.portName) {
@@ -431,137 +482,186 @@ function ProfessorAuthenticatorPage() {
   }, [status.connected, status.portName]);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4 pb-4">
+    <div className="mx-auto max-w-6xl space-y-5 pb-6">
       <AuthenticatorHero
-        title="Fingerprint Authenticator"
-        description="Connect the ARIS biometric device to this workstation."
+        title="Fingerprint authenticator"
+        description="Automatic connection is on. Plug in your device and ARIS will take care of the connection."
       />
 
-      {/* Global error */}
       {a.error && (
-        <div className={alertErr} role="alert">
-          {errText(a.error)}{" "}
-          <button className="ml-2 underline font-medium" onClick={a.clearError}>
+        <div className={`${alertErr} flex items-start justify-between gap-3`} role="alert">
+          <span>{errText(a.error)}</span>
+          <button
+            className="shrink-0 font-medium underline underline-offset-2"
+            onClick={a.clearError}
+          >
             Dismiss
           </button>
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-        {/* ── Device connection card ── */}
-        <div
-          className="rounded-3xl bg-white p-5 shadow-[0_1px_2px_rgba(16,32,20,0.05)]"
-          style={{
-            border: status.connected
-              ? "1px solid #cfe6d8"
-              : "1px solid #eef1ef",
-          }}
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)]">
+        <section
+          className={`overflow-hidden rounded-3xl border bg-white shadow-[0_2px_8px_rgba(16,32,20,0.04)] ${
+            status.connected
+              ? "border-[#cfe6d8]"
+              : "border-[#e8eee9]"
+          }`}
         >
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h2
-                className="text-[14px] font-semibold"
-                style={{ color: "#111c14" }}
-              >
-                Device Connection
-              </h2>
-              <p className="text-[12px] mt-0.5" style={{ color: "#8fa394" }}>
-                Select the COM port for the ARIS authenticator.
-              </p>
-            </div>
-            <Badge tone={status.connected ? "green" : "gray"} dot>
-              {connLabel}
-            </Badge>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              className={`${input} min-w-0 flex-1`}
-              value={port}
-              onChange={(e) => setPort(e.target.value)}
-              disabled={status.connected}
-            >
-              <option value="">
-                {a.ports.length ? "Select a COM port…" : "No devices detected"}
-              </option>
-              {a.ports.map((p) => (
-                <option key={p.name} value={p.name}>
-                  {p.name}
-                  {p.product ? ` — ${p.product}` : ""}
-                </option>
-              ))}
-            </select>
-            <button
-              className={btn}
-              onClick={() => void a.refreshPorts()}
-              disabled={status.connected}
-            >
-              Refresh
-            </button>
-          </div>
-
-          <div className="flex gap-2 mt-3">
-            <button
-              className={btnPrimary}
-              onClick={() => void a.connect(port)}
-              disabled={!port || status.connected || a.connecting}
-            >
-              {a.connecting ? "Connecting…" : "Connect"}
-            </button>
-            <button
-              className={btn}
-              onClick={() => void a.disconnect()}
-              disabled={!status.connected || running}
-            >
-              Disconnect
-            </button>
-          </div>
-
-          {/* Device details — compact */}
-          {dev && (
-            <div
-              className="mt-4 pt-4 grid grid-cols-2 gap-x-6 gap-y-1.5 border-t text-[12px]"
-              style={{ borderColor: "#f0f4f1" }}
-            >
-              <div>
-                <span style={{ color: "#8fa394" }}>Device</span>
-                <p
-                  className="font-medium truncate"
-                  style={{ color: "#111c14" }}
+          <div className="p-5 sm:p-6">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex min-w-0 items-start gap-4">
+                <span
+                  className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${
+                    status.connected
+                      ? "bg-[#eaf4ee] text-[#2f7043]"
+                      : a.connecting || autoConnectPort
+                        ? "bg-[#e7f1fa] text-[#2b6ca3]"
+                        : "bg-[#f0f2f0] text-[#5a6b5e]"
+                  }`}
                 >
-                  {dev.deviceId}
-                </p>
+                  {status.connected ? (
+                    <CircleCheck className="h-6 w-6" aria-hidden="true" />
+                  ) : a.connecting ? (
+                    <LoaderCircle className="h-6 w-6 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Usb className="h-6 w-6" aria-hidden="true" />
+                  )}
+                </span>
+                <div className="min-w-0 pt-0.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8fa394]">
+                    Device status
+                  </p>
+                  <h2
+                    className="mt-1 text-[18px] font-semibold tracking-tight sm:text-[20px]"
+                    style={{ color: "#111c14" }}
+                    aria-live="polite"
+                  >
+                    {statusHeading}
+                  </h2>
+                  <p className="mt-1.5 max-w-xl text-[13px] leading-relaxed" style={{ color: "#738579" }}>
+                    {statusDescription}
+                  </p>
+                </div>
               </div>
-              <div>
-                <span style={{ color: "#8fa394" }}>Firmware</span>
-                <p className="font-medium" style={{ color: "#111c14" }}>
-                  {dev.firmwareVersion ?? "—"}
-                </p>
-              </div>
-              <div>
-                <span style={{ color: "#8fa394" }}>Sensor</span>
-                <p className="font-medium" style={{ color: "#111c14" }}>
-                  {info
-                    ? info.sensorConnected
-                      ? "Connected"
-                      : "Disconnected"
-                    : (dev.sensorStatus ?? "—")}
-                </p>
-              </div>
-              <div>
-                <span style={{ color: "#8fa394" }}>Slots free</span>
-                <p className="font-medium" style={{ color: "#111c14" }}>
-                  {info?.slotsFree != null
-                    ? `${info.slotsFree} / ${info.capacity ?? "?"}`
-                    : "—"}
-                </p>
-              </div>
+              <Badge tone={statusTone} dot>
+                {connLabel}
+              </Badge>
             </div>
-          )}
-        </div>
 
-        {/* ── Tutorial card ── */}
-        <HowToUse hasPorts={a.ports.length > 0} connected={status.connected} />
+            {status.connected && dev && (
+              <div className="mt-6 grid gap-2 border-t border-[#eef1ef] pt-5 sm:grid-cols-3">
+                <div className="rounded-2xl bg-[#f7faf7] p-3.5">
+                  <p className="text-[11px] font-medium text-[#8fa394]">DEVICE ID</p>
+                  <p className="mt-1 truncate text-[13px] font-semibold text-[#111c14]">
+                    {dev.deviceId}
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-[#f7faf7] p-3.5">
+                  <p className="text-[11px] font-medium text-[#8fa394]">FINGERPRINT SENSOR</p>
+                  <p className="mt-1 text-[13px] font-semibold text-[#111c14]">
+                    {info
+                      ? info.sensorConnected
+                        ? "Ready"
+                        : "Not detected"
+                      : (dev.sensorStatus ?? "Checking…")}
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-[#f7faf7] p-3.5">
+                  <p className="text-[11px] font-medium text-[#8fa394]">FIRMWARE</p>
+                  <p className="mt-1 text-[13px] font-semibold text-[#111c14]">
+                    {dev.firmwareVersion ?? "—"}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {status.connected && (
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#f7faf7] px-4 py-3">
+                <p className="text-[12px] text-[#5a6b5e]">
+                  Connected on <span className="font-semibold text-[#111c14]">{status.portName}</span>
+                </p>
+                <button
+                  className={btn}
+                  onClick={() => void a.disconnect()}
+                  disabled={running || status.busy}
+                >
+                  Disconnect
+                </button>
+              </div>
+            )}
+
+            {!status.connected && !a.connecting && (
+              <div className="mt-5 flex items-center gap-2 rounded-2xl border border-[#eef1ef] bg-[#fafbfa] px-4 py-3 text-[12px] text-[#738579]">
+                <CircleHelp className="h-4 w-4 shrink-0 text-[#5a6b5e]" aria-hidden="true" />
+                <span>ARIS keeps looking for your device while you work on other pages.</span>
+              </div>
+            )}
+          </div>
+
+          <details className="group border-t border-[#eef1ef] bg-[#fcfdfc] px-5 py-4 sm:px-6">
+            <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-[13px] font-semibold text-[#2f7043]">
+              <span className="flex items-center gap-2">
+                <Settings2 className="h-4 w-4" aria-hidden="true" />
+                Connection options
+              </span>
+              <span className="rounded-full bg-[#f0f2f0] px-2.5 py-1 text-[10px] font-semibold text-[#738579]">
+                Manual fallback
+              </span>
+              <ChevronDown
+                className="h-4 w-4 text-[#8fa394] transition-transform group-open:rotate-180"
+                aria-hidden="true"
+              />
+            </summary>
+            <p className="mt-2 text-[12px] leading-relaxed text-[#8fa394]">
+              Usually you won’t need this. Use manual selection if more than one device is connected or auto-connect fails.
+            </p>
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+              <select
+                className={`${input} min-w-0 flex-1`}
+                value={port}
+                onChange={(e) => setPort(e.target.value)}
+                disabled={status.connected || a.connecting}
+                aria-label="Select authenticator serial port"
+              >
+                <option value="">
+                  {a.ports.length ? "Choose a serial port…" : "No serial devices detected"}
+                </option>
+                {a.ports.map((p) => (
+                  <option key={p.name} value={p.name}>
+                    {p.name}
+                    {p.product ? ` — ${p.product}` : ""}
+                  </option>
+                ))}
+              </select>
+              <button
+                className={`${btn} inline-flex items-center justify-center gap-2`}
+                onClick={() => void a.refreshPorts()}
+                disabled={status.connected || a.connecting}
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Refresh
+              </button>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <button
+                className={btnPrimary}
+                onClick={() => void a.connect(port)}
+                disabled={!port || status.connected || a.connecting}
+              >
+                {a.connecting ? "Connecting…" : "Connect selected device"}
+              </button>
+              <span className="text-[11px] text-[#8fa394]">
+                Close Arduino Serial Monitor if the port is busy.
+              </span>
+            </div>
+          </details>
+        </section>
+
+        <HowToUse
+          hasPorts={a.ports.some((availablePort) => availablePort.kind === "usb")}
+          connected={status.connected}
+        />
       </div>
     </div>
   );
@@ -677,7 +777,7 @@ function AdminAuthenticatorPage({
         <div className="grid gap-4 lg:grid-cols-2">
           <Section
             title="USB connection"
-            description="Close Arduino Serial Monitor first. Opening the port may reboot the ESP32 (~3 s)."
+            description="ARIS connects automatically when one device is detected. Use these controls as a manual fallback; opening the port may reboot the ESP32 (~3 s)."
           >
             <div className="flex flex-wrap items-center gap-2">
               <select

@@ -15,9 +15,7 @@ import {
   Link as LinkIcon,
   Radio,
   Maximize2,
-  RefreshCw,
   Fingerprint,
-  Usb,
 } from "lucide-react";
 import { BRAND, BRAND_DARK } from "@/config/navigation";
 import { useAuth } from "@/app/authContext";
@@ -35,7 +33,6 @@ import {
 } from "@/services/meetingService";
 import { type MinimalCourseInfo } from "@/services/meetAutofillService";
 import { fetchAllocatedProfessorCourses } from "@/services/professorCourses";
-import { useAuthenticator } from "@/services/useAuthenticator";
 import {
   buildMeetUrl,
   cleanMeetCode,
@@ -614,24 +611,9 @@ export default function ProfMeet() {
   // meetSessionStore so they survive navigating away from this page.
   const {
     activeCall,
-    verify,
     transcript: liveTranscript,
     meetingsVersion,
   } = useMeetSession();
-
-  // Authenticator (USB fingerprint device)
-  const auth = useAuthenticator();
-  const { status: authStatus } = auth;
-  const authConnected = authStatus.connected && !!authStatus.device;
-  const [authPort, setAuthPort] = useState("");
-
-  useEffect(() => {
-    if (authStatus.connected && authStatus.portName) {
-      setAuthPort(authStatus.portName);
-    } else if (!authStatus.connected) {
-      setAuthPort("");
-    }
-  }, [authStatus.connected, authStatus.portName]);
 
   // Connected OAuth Account Details
   const oauthEmail =
@@ -1373,7 +1355,9 @@ export default function ProfMeet() {
                   <span className="font-semibold text-[#3a7d4e]">
                     {oauthEmail}
                   </span>
-                  ). Fingerprint verification is required.
+                  ). ARIS connects to your registered authenticator
+                  automatically. Fingerprint verification is required to
+                  launch.
                 </p>
 
                 <div className="mt-3">
@@ -1394,79 +1378,6 @@ export default function ProfMeet() {
                       Faculty / Department Consultation
                     </option>
                   </select>
-                </div>
-
-                {/* Authenticator connection */}
-                <div className="mt-3 rounded-xl border border-[#d2e7d8] bg-[#f9fbf9] p-2.5 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-[10.5px] font-bold text-[#5a6b5e] uppercase tracking-wider">
-                      <Usb className="h-3.5 w-3.5" />
-                      Authenticator
-                    </span>
-                    <Badge
-                      tone={authConnected ? "green" : "gray"}
-                      dot={authConnected}
-                    >
-                      {auth.connecting
-                        ? "Connecting"
-                        : authConnected
-                          ? (authStatus.device?.deviceId ?? "Connected")
-                          : "Not connected"}
-                    </Badge>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <select
-                      value={authPort}
-                      onChange={(e) => setAuthPort(e.target.value)}
-                      disabled={authStatus.connected}
-                      className="h-8 min-w-0 flex-1 rounded-lg border border-[#d2e7d8] bg-white px-2 text-[12px] text-[#111c14] outline-none focus:border-[#3a7d4e] disabled:opacity-60"
-                    >
-                      <option value="">
-                        {auth.ports.length
-                          ? "Select a COM port"
-                          : "No devices detected"}
-                      </option>
-                      {auth.ports.map((p) => (
-                        <option key={p.name} value={p.name}>
-                          {p.name}
-                          {p.product ? ` — ${p.product}` : ""}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => void auth.refreshPorts()}
-                      disabled={authStatus.connected}
-                      title="Refresh ports"
-                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#d2e7d8] bg-white text-[#3a7d4e] hover:bg-[#f0f7f2] disabled:opacity-50"
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                  {authStatus.connected ? (
-                    <button
-                      type="button"
-                      onClick={() => void auth.disconnect()}
-                      disabled={verify.open}
-                      className="h-8 w-full rounded-lg border border-[#e2e8e4] bg-white text-[12px] font-medium text-[#3d4a41] hover:bg-[#f7f9f8] disabled:opacity-50"
-                    >
-                      Disconnect
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => void auth.connect(authPort)}
-                      disabled={!authPort || auth.connecting}
-                      className="h-8 w-full rounded-lg bg-[#3a7d4e] text-[12px] font-semibold text-white hover:bg-[#2d633e] disabled:opacity-50"
-                    >
-                      {auth.connecting ? "Connecting…" : "Connect"}
-                    </button>
-                  )}
-                  {auth.error && (
-                    <p className="text-[11px] text-red-600">
-                      {auth.error.message}
-                    </p>
-                  )}
                 </div>
               </div>
 
@@ -1514,8 +1425,9 @@ export default function ProfMeet() {
                   className="text-[12.5px] mt-1 leading-relaxed"
                   style={{ color: "#8fa394" }}
                 >
-                  Paste a Google Meet code or link. Fingerprint verification is
-                  required. ARIS joins the meeting directly using{" "}
+                  Paste a Google Meet code or link. ARIS connects to your
+                  registered authenticator automatically; fingerprint
+                  verification is required to join using{" "}
                   <span className="font-semibold text-[#2b6ca3]">
                     {oauthEmail}
                   </span>
@@ -1777,15 +1689,6 @@ export default function ProfMeet() {
                         style={{ color: micOn ? BRAND : "#c0392b" }}
                       >
                         {micOn ? "Active (Receiving)" : "Muted"}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span style={{ color: "#5a6b5e" }}>Authenticator:</span>
-                      <span
-                        className="font-semibold"
-                        style={{ color: authConnected ? BRAND : "#c0392b" }}
-                      >
-                        {authConnected ? "Connected" : "Not connected"}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
