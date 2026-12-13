@@ -65,10 +65,10 @@ function StatTile({
 }) {
   const t = tileTone[tone];
   return (
-    <Card className="flex flex-col justify-between gap-3 py-4">
+    <Card className="prof-overview-card flex flex-col justify-between gap-3 py-4">
       <div className="flex items-start justify-between gap-2">
         <span
-          className="flex h-9 w-9 items-center justify-center rounded-xl"
+          className="overview-stat-icon flex h-9 w-9 items-center justify-center rounded-xl"
           style={{ background: t.bg, color: t.fg }}
         >
           {icon}
@@ -235,21 +235,34 @@ export default function ProfOverview() {
               <button
                 type="button"
                 onClick={() => navigate(hero.path)}
-                className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl px-4 text-[13px] font-semibold text-white transition-all hover:brightness-110 active:scale-[0.99]"
+                className={`inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl px-4 text-[13px] font-semibold text-white ${
+                  hero.cta === "Review in History"
+                    ? "professor-cta"
+                    : "transition-all hover:brightness-110 active:scale-[0.99]"
+                }`}
                 style={{
                   background: BRAND,
-                  boxShadow: "0 8px 20px rgba(58,125,78,0.30)",
+                  boxShadow:
+                    hero.cta === "Review in History"
+                      ? "none"
+                      : "0 8px 20px rgba(58,125,78,0.30)",
                 }}
               >
                 {hero.cta}
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight
+                  className={`h-4 w-4 ${
+                    hero.cta === "Review in History"
+                      ? "professor-cta__arrow"
+                      : ""
+                  }`}
+                />
               </button>
             </div>
           </div>
 
           {/* current date & time */}
           <div
-            className="min-w-0 rounded-2xl p-4"
+            className="prof-overview-date min-w-0 rounded-2xl p-4"
             style={{
               background: "rgba(255,255,255,0.05)",
               border: "1px solid rgba(255,255,255,0.09)",
@@ -315,7 +328,7 @@ export default function ProfOverview() {
       {/* activity and recent */}
       <div className="grid gap-4 xl:min-h-0 xl:flex-1 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] xl:grid-rows-[minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-4 xl:min-h-0">
-          <Card className="flex flex-col xl:min-h-0 xl:flex-1">
+          <Card className="prof-overview-card flex flex-col xl:min-h-0 xl:flex-1">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-[15px] font-semibold" style={{ color: INK }}>
@@ -414,7 +427,9 @@ export default function ProfOverview() {
                 ].map(([label, value], i) => (
                   <div
                     key={label}
-                    className={i === 0 ? "pr-4" : "px-4"}
+                    className={`rounded-lg py-1 transition-colors hover:bg-[#f7f9f8] ${
+                      i === 0 ? "pr-4" : "px-4"
+                    }`}
                     style={{ borderColor: "#eef1ef" }}
                   >
                     <p className="text-[11.5px]" style={{ color: MUTED }}>
@@ -434,7 +449,7 @@ export default function ProfOverview() {
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {/* status breakdown */}
-            <Card className="py-4">
+            <Card className="prof-overview-card py-4">
               <p className="text-[13px] font-semibold" style={{ color: INK }}>
                 Status breakdown
               </p>
@@ -460,7 +475,7 @@ export default function ProfOverview() {
                 {statusRows.map((s) => (
                   <div
                     key={s.label}
-                    className="flex items-center gap-2 text-[12.5px]"
+                    className="flex items-center gap-2 rounded-lg px-2 py-1 text-[12.5px] transition-colors hover:bg-[#f7f9f8]"
                   >
                     <span
                       className="h-2 w-2 rounded-full"
@@ -487,7 +502,7 @@ export default function ProfOverview() {
             </Card>
 
             {/* by record type */}
-            <Card className="py-4">
+            <Card className="prof-overview-card py-4">
               <p className="text-[13px] font-semibold" style={{ color: INK }}>
                 By record type
               </p>
@@ -496,7 +511,10 @@ export default function ProfOverview() {
                   { label: "Accomplishment Report", short: "AR", count: arCount, color: AR_COLOR },
                   { label: "Daily Time Record", short: "DTR", count: dtrCount, color: BRAND },
                 ].map((t) => (
-                  <div key={t.short}>
+                  <div
+                    key={t.short}
+                    className="rounded-xl p-2 transition-colors hover:bg-[#f7f9f8]"
+                  >
                     <div className="flex items-center justify-between text-[12.5px]">
                       <span style={{ color: SOFT }}>
                         <span
@@ -534,7 +552,7 @@ export default function ProfOverview() {
         </div>
 
         {/* recent submissions */}
-        <Card className="flex min-w-0 flex-col xl:min-h-0">
+        <Card className="prof-overview-card flex min-w-0 flex-col xl:min-h-0">
           <div className="flex items-center justify-between">
             <p className="text-[15px] font-semibold" style={{ color: INK }}>
               Recent submissions
@@ -560,7 +578,7 @@ export default function ProfOverview() {
               {recentSubmissions.map((r, i) => (
                 <div
                   key={i}
-                  className="flex min-h-[46px] flex-1 items-center gap-3 border-t first:border-t-0"
+                  className="flex min-h-[46px] flex-1 items-center gap-3 rounded-lg border-t px-2 transition-colors hover:bg-[#f7f9f8] first:border-t-0"
                   style={{ borderColor: "#f2f4f2" }}
                 >
                   <span

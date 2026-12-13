@@ -15,6 +15,70 @@ input[type="password"]::-ms-reveal {
 button {
   cursor: pointer;
 }
+
+.prof-overview-card {
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.prof-overview-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(16, 32, 20, 0.1) !important;
+}
+
+.overview-stat-icon {
+  transition: transform 180ms ease;
+}
+
+.prof-overview-card:hover .overview-stat-icon {
+  transform: scale(1.05);
+}
+
+.prof-overview-date {
+  transition: filter 180ms ease;
+}
+
+.prof-overview-date:hover {
+  filter: brightness(1.12);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prof-overview-card,
+  .overview-stat-icon,
+  .prof-overview-date {
+    transition: none;
+  }
+
+  .prof-overview-card:hover,
+  .prof-overview-card:hover .overview-stat-icon {
+    transform: none;
+  }
+}
+
+.professor-cta {
+  transition:
+    filter 160ms ease,
+    transform 160ms ease;
+}
+
+.professor-cta:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.professor-cta:active {
+  transform: translateY(0);
+}
+
+.professor-cta__arrow {
+  transition: transform 160ms ease;
+}
+
+.professor-cta:hover .professor-cta__arrow {
+  transform: translateX(2px);
+}
+
 @theme inline {
   --color-sidebar: #0d1a10;
   --color-sidebar-hover: #1a3320;

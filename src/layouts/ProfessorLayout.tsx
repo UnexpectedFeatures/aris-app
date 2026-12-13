@@ -18,7 +18,11 @@ import {
   type NavItem,
 } from "@/config/navigation";
 import type { UserAccount } from "@/data/demoAccounts";
-import { GhostButton, Modal, PrimaryButton } from "@/components/ui";
+import {
+  GhostButton,
+  Modal,
+  PrimaryButton,
+} from "@/components/ui";
 
 /* sidebar tokens */
 const SIDEBAR_LABEL = "#5f8c6c";
@@ -405,7 +409,10 @@ export default function ProfRoot({
               </p>
             </div>
             {!isStaff && (
-              <PrimaryButton onClick={() => navigate("/prof/submit")}>
+              <PrimaryButton
+                onClick={() => navigate("/prof/submit")}
+                className="professor-cta"
+              >
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"

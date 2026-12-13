@@ -192,16 +192,18 @@ export function PrimaryButton({
   children,
   onClick,
   disabled,
+  className = "",
 }: {
   children: ReactNode;
   onClick?: () => void;
   disabled?: boolean;
+  className?: string;
 }) {
   return (
     <button
       onClick={onClick}
       disabled={disabled}
-      className={`flex items-center gap-2 h-9 px-4 rounded-xl text-[13px] font-semibold text-white transition-transform active:scale-[0.99] ${disabled ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+      className={`flex items-center gap-2 h-9 px-4 rounded-xl text-[13px] font-semibold text-white transition-transform active:scale-[0.99] ${disabled ? "opacity-60 cursor-not-allowed" : "cursor-pointer"} ${className}`}
       style={{ background: BRAND }}
     >
       {children}
