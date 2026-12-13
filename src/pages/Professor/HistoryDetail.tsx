@@ -16,6 +16,22 @@ import {
   type StatusKind,
 } from "@/components/ui";
 
+type StageItem = { stage_key?: string; label: string };
+
+type AuditLogEntry = {
+  id?: string;
+  type: RecordKind;
+  time: string;
+  result: StatusKind;
+  action: string;
+  target: string;
+  stage?: string;
+  stages?: StageItem[];
+  currentStageIndex?: number;
+  isPastFlow?: boolean;
+  record: RecordPayload;
+};
+
 type HistoryRow = {
   id?: string;
   type: RecordKind;
@@ -23,7 +39,7 @@ type HistoryRow = {
   submitted: string;
   status: StatusKind;
   stage?: string;
-  stages?: { stage_key?: string; label: string }[];
+  stages?: StageItem[];
   currentStageIndex?: number;
   isPastFlow?: boolean;
   event: string;
@@ -46,14 +62,14 @@ export default function HistoryDetail() {
     ? `?email=${encodeURIComponent(user.email)}`
     : "";
   const { data: rawData, loading } = useResource<
-    { logs?: any[] } | any[]
+    { logs?: AuditLogEntry[] } | AuditLogEntry[]
   >(`/audit${emailQuery}`, []);
 
   const resolved = useMemo(() => {
     if (state?.row) {
       return { row: state.row, idx: state.idx ?? 0 };
     }
-    const list: any[] = Array.isArray(rawData)
+    const list: AuditLogEntry[] = Array.isArray(rawData)
       ? rawData
       : rawData && Array.isArray(rawData.logs)
         ? rawData.logs
@@ -160,7 +176,7 @@ export default function HistoryDetail() {
                 { label: "HR" },
                 { label: "Accounting" },
               ]
-          ).map((stg: any, sIdx: number) => {
+          ).map((stg: StageItem, sIdx: number) => {
             const isDone =
               row.status === "Approved" || sIdx < (row.currentStageIndex ?? 0);
             const isStageRejected =
