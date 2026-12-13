@@ -1,4 +1,5 @@
 import { apiClient } from "@/services/apiClient";
+import type { FingerprintRegistration } from "@/services/fingerprintValidation";
 
 interface EnrollPayload {
   id?: string;
@@ -48,6 +49,30 @@ export async function getUserId(): Promise<string> {
   const profile = (response.data?.data ?? response.data) as { id?: string };
   if (!profile?.id) throw new Error("Unable to load your profile.");
   return profile.id;
+}
+
+export async function getMyFingerprintRegistration(): Promise<FingerprintRegistration> {
+  const response = await apiClient.get("/biometrics/me");
+  assertOk(response.data);
+  const registration = response.data?.data as
+    | Partial<FingerprintRegistration>
+    | null
+    | undefined;
+  if (
+    !registration ||
+    typeof registration.authenticator_tag !== "string" ||
+    !registration.authenticator_tag.trim() ||
+    typeof registration.authenticator_fingerprint !== "string" ||
+    !/^\d+$/.test(registration.authenticator_fingerprint.trim())
+  ) {
+    throw new Error(
+      "No fingerprint is registered to your ARIS account. Ask an administrator to enroll it.",
+    );
+  }
+  return {
+    authenticator_tag: registration.authenticator_tag,
+    authenticator_fingerprint: registration.authenticator_fingerprint,
+  };
 }
 
 // Enrolls the fingerprint slot and registers the authenticator

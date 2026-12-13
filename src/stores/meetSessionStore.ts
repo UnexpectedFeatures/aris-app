@@ -4,6 +4,8 @@ import { listen } from "@tauri-apps/api/event";
 import type { useAuth } from "@/app/authContext";
 import { authenticatorApi } from "@/services/rustMiddleware";
 import { toBridgeError } from "@/data/types";
+import { getMyFingerprintRegistration } from "@/services/biometricsService";
+import { matchesFingerprintRegistration } from "@/services/fingerprintValidation";
 import {
   saveMeetingToDb,
   updateMeetingAuthOut,
@@ -175,8 +177,27 @@ export async function runScan() {
   const id = ++scanId;
   setVerify({ phase: "scanning", error: null });
   try {
-    await authenticatorApi.send("match", { timeoutMs: 10000 });
+    const connection = await authenticatorApi.connectionStatus();
     if (id !== scanId) return;
+    const deviceId = connection.device?.deviceId;
+    if (!connection.connected || !deviceId) {
+      throw new Error("Connect your registered fingerprint authenticator first.");
+    }
+
+    const registration = await getMyFingerprintRegistration();
+    if (id !== scanId) return;
+    if (deviceId.trim() !== registration.authenticator_tag.trim()) {
+      throw new Error(
+        "This fingerprint authenticator is registered to a different ARIS user.",
+      );
+    }
+
+    const match = await authenticatorApi.send("match", { timeoutMs: 10000 });
+    if (id !== scanId) return;
+    if (!matchesFingerprintRegistration(match, deviceId, registration)) {
+      throw new Error("Fingerprint does not match your ARIS account.");
+    }
+
     const ts = new Date().toISOString();
     const resolve = verifyResolve;
     verifyResolve = null;
@@ -184,7 +205,10 @@ export async function runScan() {
     resolve?.(ts);
   } catch (e) {
     if (id !== scanId) return;
-    const err = toBridgeError(e);
+    const err =
+      e instanceof Error
+        ? { code: "verification_failed", message: e.message, retryable: false }
+        : toBridgeError(e);
     setVerify({
       phase: "failed",
       error: SCAN_TEXT[err.code] ?? err.message,
