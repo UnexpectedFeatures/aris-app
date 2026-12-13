@@ -1085,7 +1085,12 @@ export default function ProfSubmit() {
         reviseSubmission.record?.attachment &&
         reviseSubmission.record.attachment !== "None"
       ) {
-        setUploadedFile(reviseSubmission.record.attachment);
+        const names = String(reviseSubmission.record.attachment)
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .slice(0, 5);
+        setAttachments(names.map((name) => ({ name })));
       }
       const parsed = parseTablesToCourseBlocks(
         reviseSubmission.record?.tables,
@@ -1134,8 +1139,73 @@ export default function ProfSubmit() {
 
   // File & notes
   const [notes, setNotes] = useState("");
-  const [uploadedFile, setUploadedFile] = useState<string | null>(null);
+  const [attachments, setAttachments] = useState<
+    Array<{
+      name: string;
+      mimetype?: string;
+      size?: number;
+      content?: string;
+    }>
+  >([]);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
+  const attachmentInputRef = useRef<HTMLInputElement | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
+
+  const handleAttachmentSelect = async (
+    fileList: FileList | File[] | null | undefined,
+  ) => {
+    if (!fileList || fileList.length === 0) return;
+    const maxFiles = 5;
+    const maxBytes = 5 * 1024 * 1024;
+    const allowedExts = new Set(["pdf", "docx", "xls", "xlsx", "jpg", "png"]);
+
+    const incoming = Array.from(fileList);
+    const remainingSlots = maxFiles - attachments.length;
+    if (remainingSlots <= 0) {
+      setAttachmentError("Maximum of 5 supporting attachments reached.");
+      return;
+    }
+
+    const errors: string[] = [];
+    const added: Array<{
+      name: string;
+      mimetype: string;
+      size: number;
+      content: string;
+    }> = [];
+
+    for (const file of incoming.slice(0, remainingSlots)) {
+      const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+      if (!allowedExts.has(ext)) {
+        errors.push(`${file.name}: unsupported type (PDF, DOCX, XLS, XLSX, JPG, PNG only).`);
+        continue;
+      }
+      if (file.size > maxBytes) {
+        errors.push(`${file.name}: exceeds 5 MB limit.`);
+        continue;
+      }
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        added.push({
+          name: file.name,
+          mimetype: file.type || "application/octet-stream",
+          size: file.size,
+          content: bytesToBase64(bytes),
+        });
+      } catch {
+        errors.push(`${file.name}: unable to read file.`);
+      }
+    }
+
+    if (incoming.length > remainingSlots) {
+      errors.push("Only up to 5 attachments can be added.");
+    }
+
+    if (added.length > 0) {
+      setAttachments((prev) => [...prev, ...added].slice(0, maxFiles));
+    }
+    setAttachmentError(errors.length > 0 ? errors.join(" ") : null);
+  };
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
@@ -1928,7 +1998,12 @@ export default function ProfSubmit() {
             : isRevision
               ? "Resubmitted with corrections."
               : notes,
-        attachment: uploadedFile ?? undefined,
+        attachment:
+          attachments.length > 0
+            ? attachments.map((a) => a.name).join(", ")
+            : undefined,
+        attachmentFile: attachments.find((a) => a.content) ?? undefined,
+        attachmentFiles: attachments.filter((a) => a.content),
         reviewer: initialStage.role_name || initialStage.label,
         reviewedAt: now,
         remark: isRevision
@@ -3135,79 +3210,107 @@ export default function ProfSubmit() {
             <SectionHeader
               num="04"
               title="Supporting Attachment"
-              subtitle="Upload syllabus, meeting attendance, or proof of class."
+              subtitle={`Upload up to 5 files (max 5 MB each). (${attachments.length}/5)`}
+            />
+            <input
+              ref={attachmentInputRef}
+              type="file"
+              multiple
+              accept=".pdf,.docx,.xls,.xlsx,.jpg,.png"
+              className="hidden"
+              onChange={(e) => {
+                void handleAttachmentSelect(e.target.files);
+                e.target.value = "";
+              }}
             />
             <div
-              onClick={() =>
-                setUploadedFile("Accomplishment_Report_Docs_Sept.pdf")
-              }
+              onClick={() => {
+                if (attachments.length < 5) {
+                  attachmentInputRef.current?.click();
+                }
+              }}
               onDragOver={(e) => {
                 e.preventDefault();
-                setIsDragOver(true);
+                if (attachments.length < 5) setIsDragOver(true);
               }}
               onDragLeave={() => setIsDragOver(false)}
               onDrop={(e) => {
                 e.preventDefault();
                 setIsDragOver(false);
-                if (e.dataTransfer.files[0]) {
-                  setUploadedFile(e.dataTransfer.files[0].name);
-                }
+                void handleAttachmentSelect(e.dataTransfer.files);
               }}
-              className="rounded-xl border-2 border-dashed p-7 flex flex-col items-center justify-center cursor-pointer transition-all select-none"
+              className={`rounded-xl border-2 border-dashed p-5 flex flex-col items-center justify-center transition-all select-none ${
+                attachments.length >= 5
+                  ? "opacity-60 cursor-not-allowed"
+                  : "cursor-pointer"
+              }`}
               style={{
                 borderColor: isDragOver ? "#3a7d4e" : "#e2e8e4",
-                background: isDragOver
-                  ? "#eaf4ee"
-                  : uploadedFile
-                    ? "#eaf4ee"
-                    : "#fafbfa",
+                background: isDragOver ? "#eaf4ee" : "#fafbfa",
               }}
             >
-              {uploadedFile ? (
-                <>
-                  <div className="w-10 h-10 rounded-xl flex items-center justify-center mb-2 bg-[#dcebe1]">
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="#3a7d4e"
-                      strokeWidth="2"
-                      className="w-5 h-5"
-                    >
-                      <path d="M9 12l2 2 4-4" />
-                      <circle cx="12" cy="12" r="10" />
-                    </svg>
-                  </div>
-                  <p className="text-[13px] font-bold text-[#3a7d4e]">
-                    {uploadedFile}
-                  </p>
-                  <p className="text-[11px] mt-1 text-[#8fa394]">
-                    Click to replace attached document
-                  </p>
-                </>
-              ) : (
-                <>
-                  <div className="w-10 h-10 rounded-xl flex items-center justify-center mb-2 bg-[#eaf4ee]">
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="#3a7d4e"
-                      strokeWidth="2"
-                      className="w-5 h-5"
-                    >
-                      <path d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
-                      <polyline points="16 6 12 2 8 6" />
-                      <line x1="12" y1="2" x2="12" y2="15" />
-                    </svg>
-                  </div>
-                  <p className="text-[13px] font-semibold text-[#3d4a41]">
-                    Browse or drag proof files here
-                  </p>
-                  <p className="text-[11px] mt-1 text-[#8fa394]">
-                    PDF · DOCX · XLS · XLSX · JPG · PNG
-                  </p>
-                </>
-              )}
+              <div className="w-9 h-9 rounded-xl flex items-center justify-center mb-2 bg-[#eaf4ee]">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#3a7d4e"
+                  strokeWidth="2"
+                  className="w-4 h-4"
+                >
+                  <path d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
+                  <polyline points="16 6 12 2 8 6" />
+                  <line x1="12" y1="2" x2="12" y2="15" />
+                </svg>
+              </div>
+              <p className="text-[13px] font-semibold text-[#3d4a41]">
+                {attachments.length >= 5
+                  ? "Maximum 5 attachments added"
+                  : "Browse or drag proof files here"}
+              </p>
+              <p className="text-[11px] mt-1 text-[#8fa394]">
+                PDF · DOCX · XLS · XLSX · JPG · PNG (Max 5 MB each · up to 5 files)
+              </p>
             </div>
+            {attachments.length > 0 && (
+              <div className="mt-3 space-y-2">
+                {attachments.map((file, idx) => (
+                  <div
+                    key={`${file.name}-${idx}`}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-[#d7e5dc] bg-[#eaf4ee]/60 px-3 py-2"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[12.5px] font-semibold text-[#234d30]">
+                        {file.name}
+                      </p>
+                      {typeof file.size === "number" && (
+                        <p className="text-[11px] text-[#5a6b5e]">
+                          {file.size >= 1024 * 1024
+                            ? `${(file.size / (1024 * 1024)).toFixed(2)} MB`
+                            : `${Math.max(1, Math.round(file.size / 1024))} KB`}
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAttachments((prev) =>
+                          prev.filter((_, i) => i !== idx),
+                        );
+                        setAttachmentError(null);
+                      }}
+                      className="shrink-0 rounded-md border border-[#cfe0d5] bg-white px-2 py-1 text-[11px] font-semibold text-[#5a6b5e] hover:text-[#991b1b] hover:border-[#fecaca]"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {attachmentError && (
+              <p className="mt-2 text-[12px] font-medium text-[#991b1b]">
+                {attachmentError}
+              </p>
+            )}
           </SectionCard>
           <SectionCard>
             <SectionHeader

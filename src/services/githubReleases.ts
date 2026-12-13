@@ -76,26 +76,26 @@ const GITHUB_TOKEN = (import.meta.env.VITE_GITHUB_TOKEN || "").trim();
 const FALLBACK_RELEASES: Record<ReleasePlatform, ReleaseInfo> = {
   desktop: {
     repo: RELEASE_REPOS.desktop,
-    tag: "v1.1.3",
-    name: "Release v1.1.3",
-    publishedAt: "2026-11-17T18:00:00Z",
-    htmlUrl: `https://github.com/${RELEASE_REPOS.desktop}/releases/tag/v1.1.3`,
+    tag: "v1.4.4",
+    name: "Release v1.4.4",
+    publishedAt: "2026-12-13T05:34:19.188Z",
+    htmlUrl: `https://github.com/${RELEASE_REPOS.desktop}/releases/tag/v1.4.4`,
     prerelease: false,
     notes: "Latest ARIS Desktop release with USB biometrics and offline mode support.",
     assets: [
       {
-        name: "ARIS_1.1.3_x64-setup.exe",
-        size: 4_247_503,
-        downloadUrl: `https://github.com/${RELEASE_REPOS.desktop}/releases/download/v1.1.3/ARIS_1.1.3_x64-setup.exe`,
-        sha256: "cf49388b370a63bbff0c184c8f81f200a1c49267d6dc8801b4afe1e9beb853c9",
+        name: "ARIS_1.4.4_x64-setup.exe",
+        size: 0,
+        downloadUrl: `https://github.com/${RELEASE_REPOS.desktop}/releases/download/v1.4.4/ARIS_1.4.4_x64-setup.exe`,
+        sha256: null,
         contentType: "application/x-msdownload",
         downloadCount: 0,
       },
       {
-        name: "ARIS_1.1.3_x64_en-US.msi",
-        size: 5_977_654,
-        downloadUrl: `https://github.com/${RELEASE_REPOS.desktop}/releases/download/v1.1.3/ARIS_1.1.3_x64_en-US.msi`,
-        sha256: "7a4843351411b552b965c18136e36c3c1403aeb555e620fedda6430c2efbe1e2",
+        name: "ARIS_1.4.4_x64_en-US.msi",
+        size: 0,
+        downloadUrl: `https://github.com/${RELEASE_REPOS.desktop}/releases/download/v1.4.4/ARIS_1.4.4_x64_en-US.msi`,
+        sha256: null,
         contentType: "application/x-msi",
         downloadCount: 0,
       },
@@ -209,15 +209,19 @@ function browserStorage(): Storage | null {
   }
 }
 
-function readCache(repo: string): ReleaseInfo | null {
+function readCache(repo: string, allowExpired = false): ReleaseInfo | null {
   const storage = browserStorage();
   if (!storage) return null;
   try {
     const raw = storage.getItem(`${CACHE_PREFIX}${repo}`);
     if (!raw) return null;
     const cached = JSON.parse(raw) as { at?: number; release?: unknown };
-    if (typeof cached.at !== "number" || Date.now() - cached.at > CACHE_TTL_MS)
+    if (
+      !allowExpired &&
+      (typeof cached.at !== "number" || Date.now() - cached.at > CACHE_TTL_MS)
+    ) {
       return null;
+    }
     return parseRelease(repo, cached.release);
   } catch {
     return null;
@@ -255,25 +259,106 @@ function writeCache(repo: string, release: ReleaseInfo) {
   }
 }
 
-async function requestLatestRelease(repo: string): Promise<ReleaseInfo> {
-  const response = await fetch(`${GITHUB_API}/repos/${repo}/releases/latest`, {
-    headers: {
-      Accept: "application/vnd.github+json",
-      "X-GitHub-Api-Version": "2022-11-28",
-      ...(GITHUB_TOKEN ? { Authorization: `Bearer ${GITHUB_TOKEN}` } : {}),
-    },
-    signal: AbortSignal.timeout(12_000),
-  });
+function parseDesktopManifest(repo: string, raw: unknown): ReleaseInfo {
+  if (!raw || typeof raw !== "object") {
+    throw new Error("Invalid latest.json manifest.");
+  }
+  const manifest = raw as Record<string, unknown>;
+  const rawVersion =
+    typeof manifest.version === "string" ? manifest.version.trim() : "";
+  if (!rawVersion) throw new Error("Manifest missing version.");
+  const tag = rawVersion.startsWith("v") ? rawVersion : `v${rawVersion}`;
 
-  if (!response.ok) {
-    throw new Error(
-      `GitHub Releases request failed (${response.status}) for ${repo}.`,
-    );
+  const platforms =
+    manifest.platforms && typeof manifest.platforms === "object"
+      ? (manifest.platforms as Record<string, { url?: string }>)
+      : {};
+  const nsisUrl = platforms["windows-x86_64-nsis"]?.url;
+  const msiUrl =
+    platforms["windows-x86_64-msi"]?.url ?? platforms["windows-x86_64"]?.url;
+
+  const assets: ReleaseAsset[] = [];
+  if (typeof nsisUrl === "string" && nsisUrl) {
+    assets.push({
+      name: nsisUrl.split("/").pop() || `ARIS_${rawVersion}_x64-setup.exe`,
+      size: 0,
+      downloadUrl: nsisUrl,
+      sha256: null,
+      contentType: "application/x-msdownload",
+      downloadCount: 0,
+    });
+  }
+  if (typeof msiUrl === "string" && msiUrl) {
+    assets.push({
+      name: msiUrl.split("/").pop() || `ARIS_${rawVersion}_x64_en-US.msi`,
+      size: 0,
+      downloadUrl: msiUrl,
+      sha256: null,
+      contentType: "application/x-msi",
+      downloadCount: 0,
+    });
+  }
+  if (assets.length === 0) {
+    throw new Error("Manifest contains no Windows installer URLs.");
   }
 
-  const release = parseRelease(repo, await response.json());
-  writeCache(repo, release);
-  return release;
+  return {
+    repo,
+    tag,
+    name: `Release ${tag}`,
+    publishedAt:
+      typeof manifest.pub_date === "string" ? manifest.pub_date : null,
+    htmlUrl: `https://github.com/${repo}/releases/tag/${tag}`,
+    prerelease: false,
+    notes: typeof manifest.notes === "string" ? manifest.notes : "",
+    assets,
+  };
+}
+
+async function requestLatestRelease(
+  repo: string,
+  platform: ReleasePlatform,
+): Promise<ReleaseInfo> {
+  try {
+    const response = await fetch(`${GITHUB_API}/repos/${repo}/releases/latest`, {
+      headers: {
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        ...(GITHUB_TOKEN ? { Authorization: `Bearer ${GITHUB_TOKEN}` } : {}),
+      },
+      signal: AbortSignal.timeout(12_000),
+    });
+
+    if (!response.ok) {
+      throw new Error(
+        `GitHub Releases request failed (${response.status}) for ${repo}.`,
+      );
+    }
+
+    const release = parseRelease(repo, await response.json());
+    writeCache(repo, release);
+    return release;
+  } catch (err) {
+    if (platform === "desktop") {
+      try {
+        const manifestRes = await fetch(
+          `https://github.com/${repo}/releases/latest/download/latest.json`,
+          { signal: AbortSignal.timeout(10_000) },
+        );
+        if (manifestRes.ok) {
+          const release = parseDesktopManifest(repo, await manifestRes.json());
+          writeCache(repo, release);
+          return release;
+        }
+      } catch {
+        // Fall through to stale cache / error.
+      }
+    }
+
+    const stale = readCache(repo, true);
+    if (stale) return stale;
+    throw err;
+  }
 }
 
 export function fetchLatestRelease(
@@ -288,7 +373,7 @@ export function fetchLatestRelease(
   const pending = inFlight.get(repo);
   if (pending) return pending;
 
-  const request = requestLatestRelease(repo).finally(() =>
+  const request = requestLatestRelease(repo, platform).finally(() =>
     inFlight.delete(repo),
   );
   inFlight.set(repo, request);
