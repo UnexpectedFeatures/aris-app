@@ -430,11 +430,20 @@ function HowToUse({
 function ProfessorAuthenticatorPage() {
   const a = useAuthenticator();
   const [port, setPort] = useState("");
+  const [refreshingPorts, setRefreshingPorts] = useState(false);
 
   const { status, info, enroll } = a;
   const running = enroll.phase === "starting" || enroll.phase === "running";
   const dev = status.device;
   const autoConnectPort = getAutoConnectPort(a.ports);
+  const handleRefreshPorts = async () => {
+    setRefreshingPorts(true);
+    try {
+      await a.refreshPorts();
+    } finally {
+      setRefreshingPorts(false);
+    }
+  };
 
   const connLabel = a.connecting
     ? "Connecting"
@@ -635,11 +644,16 @@ function ProfessorAuthenticatorPage() {
                 ))}
               </select>
               <button
-                className={`${btn} inline-flex items-center justify-center gap-2`}
-                onClick={() => void a.refreshPorts()}
-                disabled={status.connected || a.connecting}
+                className={`${btn} group inline-flex items-center justify-center gap-2`}
+                onClick={() => void handleRefreshPorts()}
+                disabled={status.connected || a.connecting || refreshingPorts}
               >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${
+                    refreshingPorts ? "animate-spin" : "group-active:animate-spin"
+                  }`}
+                  aria-hidden="true"
+                />
                 Refresh
               </button>
             </div>

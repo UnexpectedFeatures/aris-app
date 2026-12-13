@@ -78,6 +78,7 @@ export default function Tickets() {
   const [newDescription, setNewDescription] = useState("");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
+  const [refreshingTickets, setRefreshingTickets] = useState(false);
 
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -113,6 +114,15 @@ export default function Tickets() {
   }, [setTickets]);
 
   useSupportRealtime(refreshTickets);
+
+  const handleRefreshTickets = async () => {
+    setRefreshingTickets(true);
+    try {
+      await refreshTickets();
+    } finally {
+      setRefreshingTickets(false);
+    }
+  };
 
   // Scroll only the message container internally without scrolling the window or main layout
   useEffect(() => {
@@ -218,8 +228,22 @@ export default function Tickets() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <GhostButton onClick={() => void refreshTickets()}>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4">
+            <GhostButton
+              className="group"
+              disabled={refreshingTickets}
+              onClick={() => void handleRefreshTickets()}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                className={`w-4 h-4 ${
+                  refreshingTickets
+                    ? "animate-spin"
+                    : "group-active:animate-spin"
+                }`}
+              >
                 <path d="M23 4v6h-6M1 20v-6h6" />
                 <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
               </svg>

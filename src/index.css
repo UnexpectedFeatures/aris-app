@@ -16,6 +16,20 @@ button {
   cursor: pointer;
 }
 
+.history-filter-tabs button {
+  transition:
+    filter 150ms ease,
+    transform 150ms ease;
+}
+
+.history-filter-tabs button:hover {
+  filter: brightness(0.96);
+}
+
+.history-filter-tabs button:active {
+  transform: scale(0.98);
+}
+
 .prof-overview-card {
   transition:
     transform 180ms ease,

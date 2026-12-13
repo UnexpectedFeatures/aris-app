@@ -724,7 +724,7 @@ function LatestSubmissionCard({
             <button
               type="button"
               onClick={() => onRevise(submission.rawRecord!)}
-              className="px-4 py-2 rounded-xl text-[12.5px] font-bold text-white shadow-xs transition-transform active:scale-98 flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+              className="px-4 py-2 rounded-xl text-[12.5px] font-bold text-white shadow-xs transition-all hover:brightness-110 hover:shadow-sm active:scale-[0.98] flex items-center justify-center gap-2 shrink-0 cursor-pointer"
               style={{ background: "#c0392b" }}
             >
               <svg
@@ -1160,7 +1160,7 @@ export default function ProfHistory() {
               <button
                 type="button"
                 onClick={() => setViewMode("separated")}
-                className="flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-semibold transition-colors"
+                className="flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-semibold transition-all hover:brightness-105 active:scale-[0.98]"
                 style={{
                   background: viewMode === "separated" ? "#fff" : "transparent",
                   color: viewMode === "separated" ? "#111c14" : "#b6c3ba",
@@ -1183,7 +1183,7 @@ export default function ProfHistory() {
               <button
                 type="button"
                 onClick={() => setViewMode("unified")}
-                className="flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-semibold transition-colors"
+                className="flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-semibold transition-all hover:brightness-105 active:scale-[0.98]"
                 style={{
                   background: viewMode === "unified" ? "#fff" : "transparent",
                   color: viewMode === "unified" ? "#111c14" : "#b6c3ba",
@@ -1204,20 +1204,27 @@ export default function ProfHistory() {
                 Unified Month
               </button>
             </div>
-            <GhostButton onClick={() => reload()}>
+            <GhostButton className="group" onClick={() => reload()}>
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.6"
-                className={`w-4 h-4 ${loading ? "animate-spin" : ""}`}
+                className={`w-4 h-4 ${
+                  loading
+                    ? "animate-spin"
+                    : "group-active:animate-spin"
+                }`}
               >
                 <path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
               </svg>
               Refresh
             </GhostButton>
             <div className="relative">
-              <GhostButton onClick={() => setExportOpen((o) => !o)}>
+              <GhostButton
+                className="active:scale-[0.98]"
+                onClick={() => setExportOpen((o) => !o)}
+              >
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
@@ -1257,7 +1264,7 @@ export default function ProfHistory() {
                         type="button"
                         disabled={rows.length === 0}
                         onClick={() => handleExport(fmt)}
-                        className="w-full text-left px-3 py-2 text-[12.5px] hover:bg-[#fafbfa] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                        className="w-full cursor-pointer px-3 py-2 text-left text-[12.5px] transition-colors enabled:hover:bg-[#fafbfa] enabled:active:bg-[#f0f2f0] disabled:cursor-not-allowed disabled:opacity-40"
                         style={{ color: "#3d4a41" }}
                       >
                         {label}
@@ -1359,7 +1366,7 @@ export default function ProfHistory() {
                       <button
                         type="button"
                         onClick={() => navigate(submitPath)}
-                        className="px-3 py-1 rounded-lg text-[11.5px] font-semibold text-white transition-transform active:scale-98 cursor-pointer"
+                        className="px-3 py-1 rounded-lg text-[11.5px] font-semibold text-white transition-all hover:brightness-110 active:scale-[0.98] cursor-pointer"
                         style={{ background: kind === "AR" ? "#3f8ecc" : BRAND }}
                       >
                         Submit {kind}
@@ -1422,7 +1429,7 @@ export default function ProfHistory() {
                             e.stopPropagation();
                             handleRevise(item);
                           }}
-                          className="px-2 py-0.5 rounded-md text-[11px] font-bold text-white shadow-2xs hover:opacity-90 flex items-center gap-1 shrink-0 cursor-pointer"
+                          className="px-2 py-0.5 rounded-md text-[11px] font-bold text-white shadow-2xs transition-all hover:brightness-110 hover:shadow-sm active:scale-[0.98] flex items-center gap-1 shrink-0 cursor-pointer"
                           style={{ background: "#c0392b" }}
                           title="Edit and resubmit changes"
                         >
@@ -1501,7 +1508,9 @@ export default function ProfHistory() {
               className="flex items-center justify-between p-4 border-b"
               style={{ borderColor: "#eef1ef" }}
             >
-              <Tabs tabs={tabs} value={tab} onChange={setTab} />
+              <div className="history-filter-tabs">
+                <Tabs tabs={tabs} value={tab} onChange={setTab} />
+              </div>
               <SearchInput
                 value={searchQuery}
                 onChange={setSearchQuery}
@@ -1588,7 +1597,7 @@ export default function ProfHistory() {
                           e.stopPropagation();
                           handleRevise(r);
                         }}
-                        className="px-2 py-0.5 rounded-md text-[11px] font-bold text-white shadow-2xs hover:opacity-90 flex items-center gap-1 cursor-pointer"
+                        className="px-2 py-0.5 rounded-md text-[11px] font-bold text-white shadow-2xs transition-all hover:brightness-110 hover:shadow-sm active:scale-[0.98] flex items-center gap-1 cursor-pointer"
                         style={{ background: "#c0392b" }}
                         title="Edit and resubmit changes"
                       >

@@ -16,6 +16,7 @@ import Pager, {
 } from "../../components/theme";
 import { saveFile } from "../../services/arExportServices";
 import { BRAND_DARK } from "@/config/navigation";
+import { RefreshCw } from "lucide-react";
 
 /* ─── Export ───────────────────────────────────────────────────────────────── */
 
@@ -243,10 +244,17 @@ export default function DtrLogsPage() {
               )}
             </div>
             <button
-              className={btn}
+              type="button"
+              className={`${btn} group inline-flex items-center justify-center gap-2`}
               disabled={s.loading}
               onClick={() => void loadTransactions()}
             >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${
+                  s.loading ? "animate-spin" : "group-active:animate-spin"
+                }`}
+                aria-hidden="true"
+              />
               {s.loading ? "Loading…" : "Refresh"}
             </button>
           </div>
