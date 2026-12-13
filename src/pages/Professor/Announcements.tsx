@@ -302,18 +302,48 @@ export default function ProfAnnouncements() {
                         type="button"
                         onClick={(e) => toggleRead(p.id, e)}
                         title={isRead ? "Mark as unread" : "Mark as read"}
-                        className="text-[12px] font-medium px-2 py-0.5 rounded-lg border text-[#5a6b5e] hover:text-[#111c14] hover:bg-[#f4f6f5] transition-colors flex items-center gap-1 flex-shrink-0"
-                        style={{ borderColor: "#e2e8e4" }}
+                        aria-label={
+                          isRead
+                            ? "Read. Click to mark as unread"
+                            : "Unread. Click to mark as read"
+                        }
+                        aria-pressed={isRead}
+                        className={`flex flex-shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[12px] font-semibold transition-colors ${
+                          isRead
+                            ? "bg-[#eaf4ee] text-[#2f7043] hover:bg-[#dcefe2]"
+                            : "bg-[#3a7d4e] text-white hover:bg-[#2f7043]"
+                        }`}
+                        style={{
+                          borderColor: isRead ? "#b9d8c1" : "#3a7d4e",
+                        }}
                       >
                         {isRead ? (
                           <>
-                            <span className="text-[#8fa394]">✓</span>
+                            <svg
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.5"
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            >
+                              <path d="m5 12 4 4L19 6" />
+                            </svg>
                             <span>Read</span>
                           </>
                         ) : (
                           <>
-                            <span className="text-[#3a7d4e] font-bold">✓</span>
-                            <span className="text-[#3a7d4e]">Mark read</span>
+                            <svg
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            >
+                              <path d="m5 12 4 4L19 6" />
+                            </svg>
+                            <span>Mark as read</span>
                           </>
                         )}
                       </button>
