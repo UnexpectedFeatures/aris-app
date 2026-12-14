@@ -161,7 +161,7 @@ async function exportRecords(
   doc.setFontSize(10);
   doc.setTextColor(120);
   doc.text(
-    `${userName ? `${userName} Â· ` : ""}Generated ${stamp} Â· ${records.length} record${records.length === 1 ? "" : "s"}`,
+    `${userName ? `${userName} · ` : ""}Generated ${stamp} · ${records.length} record${records.length === 1 ? "" : "s"}`,
     40,
     58,
   );
@@ -545,7 +545,7 @@ function StageNode({ s }: { s: RoutingStage }) {
         className="text-[10.5px] mt-1 tabular-nums"
         style={{ color: s.state === "pending" ? "#c8d2cb" : "#8fa394" }}
       >
-        {s.when ?? "â€”"}
+        {s.when ?? "—"}
       </p>
     </div>
   );
@@ -599,7 +599,7 @@ function LatestSubmissionCard({
             Latest Submission
           </p>
           <p className="text-[12px] mt-0.5" style={{ color: "#8fa394" }}>
-            {submission.type} Â· {submission.period} Â· {submission.units} Â· filed{" "}
+            {submission.type} · {submission.period} · {submission.units} · filed{" "}
             {submission.filed}
           </p>
         </div>
@@ -678,8 +678,8 @@ function LatestSubmissionCard({
           {isApproved
             ? "Fully verified and approved for payroll processing."
             : isRejected
-              ? `Disapproved at the ${submission.currentStage} stage â€” returned for faculty correction.`
-              : `Currently with the ${submission.currentStage} since ${submission.currentSince} â€” next stop: ${nextStop}.`}
+              ? `Disapproved at the ${submission.currentStage} stage — returned for faculty correction.`
+              : `Currently with the ${submission.currentStage} since ${submission.currentSince} — next stop: ${nextStop}.`}
         </span>
       </div>
 
@@ -854,8 +854,8 @@ export default function ProfHistory() {
               ? "Rejected"
               : "Pending";
 
-      const units = log.target?.includes("Â·")
-        ? log.target.split("Â·")[1].trim()
+      const units = log.target?.includes("·")
+        ? log.target.split("·")[1].trim()
         : log.record?.tables?.length
           ? `${log.record.tables.length} course${log.record.tables.length === 1 ? "" : "s"}`
           : log.type === "DTR"
@@ -863,8 +863,8 @@ export default function ProfHistory() {
             : "3 courses";
       const period =
         log.record?.period ||
-        (log.target?.includes("Â·")
-          ? log.target.split("Â·")[0].trim()
+        (log.target?.includes("·")
+          ? log.target.split("·")[0].trim()
           : "Current Cycle");
       const submitted = log.record?.reviewedAt || log.time || "Recently";
 
@@ -915,7 +915,7 @@ export default function ProfHistory() {
         isPastFlow: resolvedIsPastFlow,
         currentStageIndex: resolvedStageIndex,
         event: log.action
-          ? `${log.action} Â· ${log.target}`
+          ? `${log.action} · ${log.target}`
           : log.target || `${log.type} submitted`,
         record: log.record,
       } as HistoryRecord;
@@ -1410,7 +1410,7 @@ export default function ProfHistory() {
                         {item.units || (kind === "AR" ? "Teaching Load" : "Biometric Punches")}
                       </p>
                       <p className="text-[11px] truncate mt-0.5" style={{ color: "#8fa394" }}>
-                        Ref {item.record?.reference || item.id || "â€”"}
+                        Ref {item.record?.reference || item.id || "—"}
                       </p>
                     </div>
 
@@ -1426,7 +1426,7 @@ export default function ProfHistory() {
                           {item.stage || "Checker"}
                         </span>
                         <span className="text-[10.5px] truncate" style={{ color: "#b6c3ba" }}>
-                          Â· {formatManilaTimestamp(item.submitted)}
+                          · {formatManilaTimestamp(item.submitted)}
                         </span>
                       </div>
                       {isRejected && (
@@ -1501,10 +1501,10 @@ export default function ProfHistory() {
         <>
           <StatGrid className="mb-4">
             {[
-              ["Total Filed", loading ? "â€”" : String(records.length)],
-              ["Approved", loading ? "â€”" : String(approvedCount)],
-              ["Pending", loading ? "â€”" : String(pendingCount)],
-              ["Rejected", loading ? "â€”" : String(rejectedCount)],
+              ["Total Filed", loading ? "—" : String(records.length)],
+              ["Approved", loading ? "—" : String(approvedCount)],
+              ["Pending", loading ? "—" : String(pendingCount)],
+              ["Rejected", loading ? "—" : String(rejectedCount)],
             ].map(([l, v]) => (
               <StatCard
                 key={l}
