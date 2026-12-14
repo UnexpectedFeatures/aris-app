@@ -137,7 +137,7 @@ async function exportMeetings(
 
 function InfoField({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0">
+    <div className="summaries-info-panel min-w-0 rounded-xl border border-[#eef1ef] bg-[#fafbfa] p-3">
       <p
         className="text-[10.5px] font-bold uppercase tracking-widest"
         style={{ color: "#8fa394" }}
@@ -155,7 +155,7 @@ function SummaryView({ m }: { m: MeetingSummary }) {
   return (
     <div className="space-y-3.5">
       <div
-        className="rounded-2xl border p-4"
+        className="summaries-info-panel rounded-2xl border p-4"
         style={{ borderColor: "#eef1ef" }}
       >
         <p className="text-[12px] font-bold mb-2" style={{ color: "#111c14" }}>
@@ -167,7 +167,7 @@ function SummaryView({ m }: { m: MeetingSummary }) {
       </div>
 
       <div
-        className="rounded-2xl border p-4"
+        className="summaries-info-panel rounded-2xl border p-4"
         style={{ borderColor: "#eef1ef" }}
       >
         <p
@@ -195,7 +195,7 @@ function SummaryView({ m }: { m: MeetingSummary }) {
       </div>
 
       <div
-        className="rounded-2xl border p-4"
+        className="summaries-info-panel rounded-2xl border p-4"
         style={{ borderColor: "#eef1ef" }}
       >
         <p
@@ -228,7 +228,7 @@ function SummaryView({ m }: { m: MeetingSummary }) {
       </div>
 
       <div
-        className="rounded-2xl border overflow-hidden"
+        className="summaries-info-panel rounded-2xl border overflow-hidden"
         style={{ borderColor: "#eef1ef" }}
       >
         <div
@@ -242,7 +242,7 @@ function SummaryView({ m }: { m: MeetingSummary }) {
         {m.actions.map((a, idx) => (
           <div
             key={idx}
-            className="grid grid-cols-1 gap-2 border-t px-4 py-3 sm:grid-cols-[1.1fr_2.4fr_0.9fr] sm:items-center sm:gap-3"
+            className="summaries-info-row grid grid-cols-1 gap-2 border-t px-4 py-3 sm:grid-cols-[1.1fr_2.4fr_0.9fr] sm:items-center sm:gap-3"
             style={{ borderColor: "#f2f4f2" }}
           >
             <span
@@ -298,11 +298,11 @@ function AiSummaryView({
 
   if (aiError) {
     return (
-      <div className="space-y-3 rounded-2xl border border-[#f0cfcb] bg-[#fbecec] p-5">
+      <div className="summaries-info-panel space-y-3 rounded-2xl border border-[#f0cfcb] bg-[#fbecec] p-5">
         <p className="text-[13px] font-semibold text-[#c0392b]">{aiError}</p>
         <button
           onClick={onRequest}
-          className="flex items-center gap-2 h-8 px-3 rounded-xl text-[12px] font-semibold text-white"
+          className="summaries-action-button summaries-preserve-hover-color flex items-center gap-2 h-8 px-3 rounded-xl text-[12px] font-semibold text-white"
           style={{ background: BRAND }}
         >
           <Sparkles className="w-3.5 h-3.5" />
@@ -331,7 +331,7 @@ function AiSummaryView({
         </div>
         <button
           onClick={onRequest}
-          className="flex items-center gap-2 h-9 px-5 rounded-xl text-[13px] font-semibold text-white transition-transform active:scale-[0.99]"
+          className="summaries-action-button summaries-preserve-hover-color flex items-center gap-2 h-9 px-5 rounded-xl text-[13px] font-semibold text-white transition-transform active:scale-[0.99]"
           style={{ background: BRAND }}
         >
           <Sparkles className="w-4 h-4" />
@@ -350,7 +350,7 @@ function AiSummaryView({
     <div className="space-y-3.5">
       {aiResult.model && (
         <div
-          className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-[12px]"
+          className="summaries-info-panel flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-[12px]"
           style={{ background: "#f0f7f2", color: "#2f7043" }}
         >
           <Sparkles className="w-4 h-4 flex-shrink-0" />
@@ -359,7 +359,7 @@ function AiSummaryView({
       )}
 
       <div
-        className="rounded-2xl border p-4 whitespace-pre-wrap text-[13px] leading-relaxed"
+        className="summaries-info-panel rounded-2xl border p-4 whitespace-pre-wrap text-[13px] leading-relaxed"
         style={{ borderColor: "#eef1ef", color: "#3d4a41" }}
       >
         {aiResult.response}
@@ -367,7 +367,7 @@ function AiSummaryView({
 
       <button
         onClick={onRequest}
-        className="flex items-center gap-2 h-8 px-3 rounded-xl text-[12px] font-semibold border transition-colors hover:bg-[#f0f7f2]"
+        className="summaries-action-button flex items-center gap-2 h-8 px-3 rounded-xl text-[12px] font-semibold border transition-colors hover:bg-[#f0f7f2]"
         style={{ borderColor: "#d2e7d8", color: "#3a7d4e" }}
       >
         <RefreshCw className="w-3.5 h-3.5" />
@@ -381,14 +381,14 @@ function TranscriptView({ m }: { m: MeetingSummary }) {
   return (
     <div className="space-y-3">
       <div
-        className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-[12px]"
+        className="summaries-info-panel flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-[12px]"
         style={{ background: "#f0f7f2", color: "#2f7043" }}
       >
         <Video className="w-4 h-4 flex-shrink-0" />
         Recorded via Google Meet · {m.duration} · {m.words}
       </div>
       {m.transcript.map((l, i) => (
-        <div key={i} className="flex gap-3">
+        <div key={i} className="summaries-info-row flex gap-3 rounded-xl px-2 py-2">
           <span
             className="text-[11px] tabular-nums pt-0.5 w-14 flex-shrink-0"
             style={{ color: "#b6c3ba" }}
@@ -490,7 +490,7 @@ export default function ProfSummaries() {
   const active = meetings.find((m) => m.id === open?.id) ?? null;
 
   return (
-    <div className="flex flex-col gap-4 pb-2">
+    <div className="summaries-page flex flex-col gap-4 pb-2">
       <section
         className="relative rounded-3xl p-5 sm:p-6"
         style={{
@@ -521,6 +521,7 @@ export default function ProfSummaries() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <GhostButton
+              className="group summaries-action-button"
               onClick={() => {
                 if (!loading) void loadSummaries();
               }}
@@ -533,7 +534,10 @@ export default function ProfSummaries() {
               Sync DB
             </GhostButton>
             <div className="relative">
-              <GhostButton onClick={() => setExportOpen((o) => !o)}>
+              <GhostButton
+                className="summaries-action-button"
+                onClick={() => setExportOpen((o) => !o)}
+              >
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
@@ -574,7 +578,7 @@ export default function ProfSummaries() {
                         type="button"
                         disabled={meetings.length === 0}
                         onClick={() => handleExport(fmt)}
-                        className="w-full text-left px-3 py-2 text-[12.5px] hover:bg-[#fafbfa] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                        className="summaries-export-option w-full text-left px-3 py-2 text-[12.5px] hover:bg-[#fafbfa] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                         style={{ color: "#3d4a41" }}
                       >
                         {label}
@@ -609,12 +613,17 @@ export default function ProfSummaries() {
               .toFixed(1),
           ],
         ].map(([l, v]) => (
-          <StatCard key={l} label={l} value={v} />
+          <StatCard
+            key={l}
+            label={l}
+            value={v}
+            className="summaries-info-card"
+          />
         ))}
       </StatGrid>
 
       {loading ? (
-        <Card className="text-center py-12">
+        <Card className="summaries-info-card text-center py-12">
           <RefreshCw className="h-8 w-8 mx-auto text-[#3a7d4e] animate-spin mb-2 opacity-80" />
           <p className="text-[14px] font-semibold" style={{ color: "#111c14" }}>
             Loading meeting summaries from database...
@@ -624,7 +633,7 @@ export default function ProfSummaries() {
           </p>
         </Card>
       ) : meetings.length === 0 ? (
-        <Card className="text-center py-12">
+        <Card className="summaries-info-card text-center py-12">
           <Sparkles className="h-10 w-10 mx-auto text-[#8fa394] mb-2 opacity-60" />
           <p className="text-[14px] font-semibold" style={{ color: "#111c14" }}>
             No meeting summaries found
@@ -637,7 +646,7 @@ export default function ProfSummaries() {
       ) : (
         <div className="space-y-3">
           {meetings.map((m, i) => (
-            <Card key={m.id} className="transition-shadow hover:shadow-md">
+            <Card key={m.id} className="summaries-meeting-card">
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-start gap-3 min-w-0">
                   <Avatar initials="GM" color={initialsColor(i)} size={38} />
@@ -689,6 +698,7 @@ export default function ProfSummaries() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <GhostButton
+                    className="summaries-action-button"
                     onClick={() =>
                       setOpen({ id: m.id, tab: "Full Transcript" })
                     }
@@ -712,7 +722,7 @@ export default function ProfSummaries() {
                         void handleAiSummarize(m);
                       }
                     }}
-                    className="flex items-center gap-2 h-9 px-4 rounded-xl text-[13px] font-semibold border transition-colors hover:bg-[#f0f7f2]"
+                    className="summaries-action-button flex items-center gap-2 h-9 px-4 rounded-xl text-[13px] font-semibold border transition-colors hover:bg-[#f0f7f2]"
                     style={{ borderColor: "#d2e7d8", color: "#3a7d4e" }}
                   >
                     {aiLoading[m.id] ? (
@@ -724,7 +734,7 @@ export default function ProfSummaries() {
                   </button>
                   <button
                     onClick={() => setOpen({ id: m.id, tab: "Summary" })}
-                    className="flex items-center gap-2 h-9 px-4 rounded-xl text-[13px] font-semibold text-white transition-transform active:scale-[0.99]"
+                    className="summaries-action-button summaries-preserve-hover-color flex items-center gap-2 h-9 px-4 rounded-xl text-[13px] font-semibold text-white transition-transform active:scale-[0.99]"
                     style={{ background: BRAND }}
                   >
                     <svg
@@ -751,7 +761,14 @@ export default function ProfSummaries() {
         title={active ? active.title : "Meeting Summary"}
         size="lg"
         align="left"
-        actions={<GhostButton onClick={() => setOpen(null)}>Close</GhostButton>}
+        actions={
+          <GhostButton
+            className="summaries-action-button"
+            onClick={() => setOpen(null)}
+          >
+            Close
+          </GhostButton>
+        }
       >
         {active && (
           <div className="space-y-3.5">
@@ -776,16 +793,18 @@ export default function ProfSummaries() {
               </span>
             </div>
 
-            <Tabs
-              tabs={["Summary", "Full Transcript", "AI Summary"]}
-              value={open?.tab ?? "Summary"}
-              onChange={(t) =>
-                setOpen({
-                  id: active.id,
-                  tab: t as "Summary" | "Full Transcript" | "AI Summary",
-                })
-              }
-            />
+            <div className="summaries-filter-tabs">
+              <Tabs
+                tabs={["Summary", "Full Transcript", "AI Summary"]}
+                value={open?.tab ?? "Summary"}
+                onChange={(t) =>
+                  setOpen({
+                    id: active.id,
+                    tab: t as "Summary" | "Full Transcript" | "AI Summary",
+                  })
+                }
+              />
+            </div>
 
             <div className="pt-1">
               {open?.tab === "Full Transcript" ? (

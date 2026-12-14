@@ -85,7 +85,7 @@ export default function UpdateSection() {
         </p>
       </div>
 
-      <Card className="border border-[#eef1ef]">
+      <Card className="system-settings-content-card border border-[#eef1ef]">
         {/* Header */}
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="flex items-start gap-3.5">
@@ -185,7 +185,7 @@ export default function UpdateSection() {
 
         {/* Error */}
         {error && (
-          <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-[#f0cfcb] bg-[#fbecec] p-2.5 text-[11.5px] text-[#c0392b]">
+          <div className="system-settings-status-panel mt-3 flex items-center justify-between gap-2 rounded-xl border border-[#f0cfcb] bg-[#fbecec] p-2.5 text-[11.5px] text-[#c0392b]">
             <div className="flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>{error}</span>
@@ -201,7 +201,7 @@ export default function UpdateSection() {
         )}
 
         {/* Update details */}
-        <div className="mt-4 rounded-xl border border-[#edf1ee] bg-[#f8faf8] p-3.5">
+        <div className="system-settings-info-panel mt-4 rounded-xl border border-[#edf1ee] bg-[#f8faf8] p-3.5">
           <div className="mb-2.5 flex flex-wrap items-center gap-2 text-[12px]">
             <FileText className="h-3.5 w-3.5 text-[#3a7d4e]" />
             <span className="font-semibold text-[#111c14]">Update Details</span>

@@ -16,6 +16,89 @@ button {
   cursor: pointer;
 }
 
+.meet-page button:enabled {
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease,
+    color 150ms ease,
+    background-color 150ms ease;
+}
+
+.meet-page button:enabled:hover {
+  box-shadow: 0 2px 6px rgba(16, 32, 20, 0.1);
+  transform: translateY(-1px);
+}
+
+.meet-page button:enabled:not(.meet-preserve-hover-color):hover {
+  color: #2f7043 !important;
+}
+
+.meet-page button:enabled:active {
+  transform: translateY(0);
+}
+
+.meet-page .meet-hero {
+  transition: box-shadow 180ms ease;
+}
+
+.meet-page .meet-hero:hover {
+  box-shadow: 0 10px 24px rgba(13, 26, 16, 0.16);
+}
+
+.meet-page .meet-content-card {
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.meet-page .meet-content-card:hover {
+  box-shadow: 0 10px 24px rgba(16, 32, 20, 0.1) !important;
+  transform: translateY(-2px);
+}
+
+.meet-page .meet-info-panel {
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    background-color 160ms ease;
+}
+
+.meet-page .meet-info-panel:hover {
+  border-color: #b9d8c1;
+  box-shadow: 0 3px 10px rgba(16, 32, 20, 0.08);
+}
+
+.meet-page .meet-media-panel {
+  transition: box-shadow 180ms ease;
+}
+
+.meet-page .meet-media-panel:hover {
+  box-shadow: 0 0 0 2px rgba(58, 125, 78, 0.2), 0 8px 18px rgba(16, 32, 20, 0.14);
+}
+
+.meet-page .meet-select {
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.meet-page .meet-select:enabled:hover {
+  border-color: #b9d8c1;
+  background-color: #fff;
+}
+
+.meet-page .meet-select:focus-visible {
+  border-color: #3a7d4e;
+  box-shadow: 0 0 0 3px rgba(58, 125, 78, 0.12);
+  outline: none;
+}
+
+.meet-page .meet-select:disabled {
+  cursor: not-allowed;
+}
+
 .authenticator-panel {
   transition:
     box-shadow 180ms ease,
@@ -110,6 +193,10 @@ button {
   transform: translateY(0);
 }
 
+.dtr-date-input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+}
+
 .authenticator-options-toggle {
   transition:
     background-color 160ms ease,
@@ -154,6 +241,34 @@ button {
 .authenticator-port-refresh {
   align-self: flex-end;
   height: 2.5rem;
+}
+
+.dtr-logs-action-button,
+.dtr-logs-primary-action,
+.dtr-logs-pager button {
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease,
+    color 150ms ease,
+    background-color 150ms ease;
+}
+
+.dtr-logs-action-button:enabled:hover,
+.dtr-logs-pager button:enabled:hover {
+  color: #2f7043 !important;
+  box-shadow: 0 2px 6px rgba(16, 32, 20, 0.1);
+  transform: translateY(-1px);
+}
+
+.dtr-logs-primary-action:enabled:hover {
+  box-shadow: 0 2px 6px rgba(16, 32, 20, 0.12);
+  transform: translateY(-1px);
+}
+
+.dtr-logs-action-button:enabled:active,
+.dtr-logs-primary-action:enabled:active,
+.dtr-logs-pager button:enabled:active {
+  transform: translateY(0);
 }
 
 .announcement-filter-card,
@@ -247,7 +362,9 @@ button {
 }
 
 .history-filter-tabs button,
-.history-view-tabs button {
+.history-view-tabs button,
+.summaries-filter-tabs button,
+.tickets-filter-tabs button {
   transition:
     transform 150ms ease,
     box-shadow 150ms ease,
@@ -255,7 +372,9 @@ button {
 }
 
 .history-filter-tabs button:hover,
-.history-view-tabs button:hover {
+.history-view-tabs button:hover,
+.summaries-filter-tabs button:hover,
+.tickets-filter-tabs button:hover {
   color: #2f7043 !important;
   box-shadow: 0 2px 6px rgba(16, 32, 20, 0.1) !important;
   transform: translateY(-1px);
@@ -270,28 +389,164 @@ button {
 }
 
 .history-filter-tabs button:active,
-.history-view-tabs button:active {
+.history-view-tabs button:active,
+.summaries-filter-tabs button:active,
+.tickets-filter-tabs button:active {
   transform: translateY(0);
 }
 
-.history-action-button {
+.history-action-button,
+.summaries-action-button,
+.tickets-action-button,
+.system-settings-action-button {
   transition:
     transform 150ms ease,
     box-shadow 150ms ease,
     color 150ms ease;
 }
 
-.history-action-button:hover {
+.history-action-button:hover,
+.summaries-action-button:enabled:hover,
+.tickets-action-button:enabled:hover,
+.system-settings-action-button:enabled:hover {
   color: #2f7043 !important;
   box-shadow: 0 2px 6px rgba(16, 32, 20, 0.1) !important;
   transform: translateY(-1px);
 }
 
-.history-action-button:active {
+.summaries-action-button.summaries-preserve-hover-color:enabled:hover {
+  color: #fff !important;
+}
+
+.tickets-action-button.tickets-preserve-hover-color:enabled:hover {
+  color: #fff !important;
+}
+
+.system-settings-action-button.system-settings-preserve-hover-color:enabled:hover {
+  color: #fff !important;
+}
+
+.history-action-button:active,
+.summaries-action-button:enabled:active,
+.tickets-action-button:enabled:active,
+.system-settings-action-button:enabled:active {
   transform: translateY(0);
 }
 
-.history-export-option {
+.system-settings-content-card {
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.system-settings-content-card:hover {
+  box-shadow: 0 8px 18px rgba(16, 32, 20, 0.09) !important;
+  transform: translateY(-2px);
+}
+
+.system-settings-info-panel,
+.system-settings-status-panel {
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.system-settings-info-panel:hover {
+  border-color: #c8dfce;
+  box-shadow: 0 3px 10px rgba(16, 32, 20, 0.08);
+}
+
+.system-settings-status-panel:hover {
+  box-shadow: 0 3px 10px rgba(16, 32, 20, 0.08);
+}
+
+.user-settings-content-card {
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.user-settings-content-card:hover {
+  box-shadow: 0 8px 18px rgba(16, 32, 20, 0.09) !important;
+  transform: translateY(-2px);
+}
+
+.user-settings-info-panel {
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.user-settings-info-panel:hover {
+  border-color: #c8dfce !important;
+  box-shadow: 0 3px 10px rgba(16, 32, 20, 0.08);
+}
+
+.user-settings-status-panel {
+  transition: box-shadow 160ms ease;
+}
+
+.user-settings-status-panel:hover {
+  box-shadow: 0 3px 10px rgba(16, 32, 20, 0.08);
+}
+
+.user-settings-preference-row {
+  transition: background-color 160ms ease;
+}
+
+.user-settings-preference-row:hover {
+  background-color: #fafbfa;
+}
+
+.user-settings-account-item {
+  transition:
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.user-settings-account-item:hover {
+  background-color: #f7f9f8;
+  box-shadow: 0 2px 8px rgba(16, 32, 20, 0.06);
+}
+
+.tickets-content-card {
+  transition: box-shadow 180ms ease;
+}
+
+.tickets-content-card:hover {
+  box-shadow: 0 6px 16px rgba(16, 32, 20, 0.08) !important;
+}
+
+.tickets-info-panel,
+.tickets-message-bubble {
+  transition: box-shadow 160ms ease;
+}
+
+.tickets-info-panel:hover {
+  box-shadow: 0 3px 10px rgba(16, 32, 20, 0.08);
+}
+
+.tickets-message-bubble:hover {
+  box-shadow: 0 4px 12px rgba(16, 32, 20, 0.12);
+}
+
+.tickets-list-item {
+  transition:
+    background-color 160ms ease,
+    transform 160ms ease;
+}
+
+.tickets-list-item:not(.tickets-list-item-selected):hover {
+  background-color: #fafbfa;
+  transform: translateX(2px);
+}
+
+.tickets-list-item-selected:hover {
+  box-shadow: inset 0 0 0 1px rgba(58, 125, 78, 0.12);
+}
+
+.history-export-option,
+.summaries-export-option {
   transition:
     transform 150ms ease,
     box-shadow 150ms ease,
@@ -299,14 +554,48 @@ button {
     background-color 150ms ease;
 }
 
-.history-export-option:enabled:hover {
+.history-export-option:enabled:hover,
+.summaries-export-option:enabled:hover {
   color: #2f7043 !important;
   box-shadow: 0 2px 6px rgba(16, 32, 20, 0.1);
   transform: translateY(-1px);
 }
 
-.history-export-option:enabled:active {
+.history-export-option:enabled:active,
+.summaries-export-option:enabled:active {
   transform: translateY(0);
+}
+
+.summaries-info-card,
+.summaries-meeting-card {
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.summaries-info-card:hover,
+.summaries-meeting-card:hover {
+  box-shadow: 0 8px 20px rgba(16, 32, 20, 0.09) !important;
+  transform: translateY(-2px);
+}
+
+.summaries-info-panel {
+  transition: box-shadow 160ms ease;
+}
+
+.summaries-info-panel:hover {
+  box-shadow: 0 4px 12px rgba(16, 32, 20, 0.08);
+}
+
+.summaries-info-row {
+  transition:
+    background-color 160ms ease,
+    transform 160ms ease;
+}
+
+.summaries-info-row:hover {
+  background-color: #fafbfa;
+  transform: translateX(2px);
 }
 
 .history-info-card {
@@ -368,7 +657,25 @@ button {
   .authenticator-status-info,
   .authenticator-refresh-button,
   .authenticator-options-toggle,
-  .authenticator-port-select {
+  .authenticator-port-select,
+  .meet-page button,
+  .meet-page .meet-hero,
+  .meet-page .meet-content-card,
+  .meet-page .meet-info-panel,
+  .meet-page .meet-media-panel,
+  .meet-page .meet-select,
+  .system-settings-action-button,
+  .system-settings-content-card,
+  .system-settings-info-panel,
+  .system-settings-status-panel,
+  .user-settings-content-card,
+  .user-settings-info-panel,
+  .user-settings-status-panel,
+  .user-settings-preference-row,
+  .user-settings-account-item,
+  .dtr-logs-action-button,
+  .dtr-logs-primary-action,
+  .dtr-logs-pager button {
     transition: none;
   }
 
@@ -379,7 +686,20 @@ button {
   .authenticator-detail-card:hover,
   .authenticator-tutorial-step:hover,
   .authenticator-refresh-button:enabled:hover,
-  .authenticator-refresh-button:enabled:active {
+  .authenticator-refresh-button:enabled:active,
+  .meet-page .meet-content-card:hover,
+  .meet-page button:enabled:hover,
+  .meet-page button:enabled:active,
+  .system-settings-content-card:hover,
+  .system-settings-action-button:enabled:hover,
+  .system-settings-action-button:enabled:active,
+  .user-settings-content-card:hover,
+  .dtr-logs-action-button:enabled:hover,
+  .dtr-logs-action-button:enabled:active,
+  .dtr-logs-primary-action:enabled:hover,
+  .dtr-logs-primary-action:enabled:active,
+  .dtr-logs-pager button:enabled:hover,
+  .dtr-logs-pager button:enabled:active {
     transform: none;
     filter: none;
   }
@@ -396,6 +716,19 @@ button {
 
   .history-filter-tabs button,
   .history-view-tabs button,
+  .summaries-filter-tabs button,
+  .tickets-filter-tabs button,
+  .summaries-action-button,
+  .tickets-action-button,
+  .summaries-export-option,
+  .summaries-info-card,
+  .summaries-meeting-card,
+  .summaries-info-panel,
+  .summaries-info-row,
+  .tickets-content-card,
+  .tickets-info-panel,
+  .tickets-message-bubble,
+  .tickets-list-item,
   .history-info-card,
   .history-record-card {
     transition: none;
@@ -409,6 +742,18 @@ button {
   .announcement-pinned-item:hover,
   .history-filter-tabs button:hover,
   .history-view-tabs button:hover,
+  .summaries-filter-tabs button:hover,
+  .tickets-filter-tabs button:hover,
+  .summaries-action-button:enabled:hover,
+  .summaries-action-button:enabled:active,
+  .tickets-action-button:enabled:hover,
+  .tickets-action-button:enabled:active,
+  .summaries-export-option:enabled:hover,
+  .summaries-export-option:enabled:active,
+  .summaries-info-card:hover,
+  .summaries-meeting-card:hover,
+  .summaries-info-row:hover,
+  .tickets-list-item:not(.tickets-list-item-selected):hover,
   .history-record-card:hover {
     transform: none;
   }

@@ -42,7 +42,7 @@ function ChecksumBox({
   onCopy: (hash: string) => void;
 }) {
   return (
-    <div className="rounded-xl border border-[#edf1ee] bg-[#f9fbf9] p-3 text-left">
+    <div className="system-settings-info-panel rounded-xl border border-[#edf1ee] bg-[#f9fbf9] p-3 text-left">
       <div className="flex items-center justify-between text-[11px] text-[#5a6b5e] mb-1">
         <span className="font-medium flex items-center gap-1.5">
           <FileCode className="h-3 w-3 text-[#3a7d4e]" />
@@ -52,7 +52,7 @@ function ChecksumBox({
           <button
             type="button"
             onClick={() => onCopy(hash)}
-            className="inline-flex items-center gap-1 text-[#2f7043] font-semibold text-[11px] hover:underline"
+            className="system-settings-action-button inline-flex items-center gap-1 text-[#2f7043] font-semibold text-[11px] hover:underline"
           >
             {copied ? (
               <>
@@ -191,174 +191,174 @@ export default function SystemSettings() {
 
       {/* Official Desktop Client Download */}
       <div>
-        <div className="mb-3">
-          <h2 className="text-[15px] font-semibold text-[#111c14]">
-            Official Client Application
-          </h2>
-          <p className="text-[12.5px] text-[#8fa394]">
-            Download the standalone installer or enterprise installation
-            packages.
-          </p>
-        </div>
-
-        {releaseLoading && (
-          <div
-            className="mb-3 flex items-center gap-2 rounded-xl border border-[#dce9f2] bg-[#f3f8fc] px-3.5 py-3 text-[12px] text-[#2b6ca3]"
-            role="status"
-          >
-            <RefreshCw className="h-4 w-4 animate-spin" aria-hidden="true" />
-            Checking GitHub for the latest desktop installer…
-          </div>
-        )}
-        {desktopReleaseStatus === "fallback" && desktopReleaseError && (
-          <div
-            className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f0dfbf] bg-[#fdf8ed] px-3.5 py-3 text-[12px] text-[#805b16]"
-            role="status"
-          >
-            <span className="flex min-w-0 items-start gap-2">
-              <AlertCircle
-                className="mt-0.5 h-4 w-4 shrink-0"
-                aria-hidden="true"
-              />
-              <span>
-                Could not verify the latest release. Showing saved version{" "}
-                {desktopRelease.version}; it may not be current.
-              </span>
-            </span>
-            <button
-              type="button"
-              onClick={refreshDesktop}
-              className="shrink-0 font-semibold underline underline-offset-2"
-            >
-              Try again
-            </button>
-          </div>
-        )}
-
-        <Card className="flex flex-col justify-between border border-[#eef1ef]">
-          <div className="space-y-3.5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#eaf4ee] text-[#3a7d4e]">
-                  <Monitor className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="text-[14px] font-bold text-[#111c14]">
-                    ARIS Desktop for Windows
-                  </h3>
-                  <p className="text-[11.5px] text-[#5a6b5e]">
-                    Official Windows Desktop Application
-                  </p>
-                </div>
-              </div>
-              <div className="flex flex-wrap justify-end gap-1.5">
-                <Badge tone="green">Windows</Badge>
-                {desktopReleaseStatus === "live" ? (
-                  <Badge tone="green">Latest release</Badge>
-                ) : desktopReleaseStatus === "fallback" ? (
-                  <Badge tone="amber">Saved details</Badge>
-                ) : (
-                  <Badge tone="blue">Checking</Badge>
-                )}
-              </div>
-            </div>
-
-            <p className="text-[12px] leading-relaxed text-[#5a6b5e]">
-              Full-featured desktop application with USB biometric fingerprint
-              recognition, offline encrypted attendance caching, and faculty
-              report encoding.
+          <div className="mb-3">
+            <h2 className="text-[15px] font-semibold text-[#111c14]">
+              Official Client Application
+            </h2>
+            <p className="text-[12.5px] text-[#8fa394]">
+              Download the standalone installer or enterprise installation
+              packages.
             </p>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] rounded-xl bg-[#f8faf8] p-3 border border-[#edf1ee]">
-              <div>
-                <span className="text-[#8fa394] block">Version</span>
-                <span className="font-semibold text-[#111c14]">
-                  {desktopRelease.version}
-                </span>
-              </div>
-              <div>
-                <span className="text-[#8fa394] block">Platform / Arch</span>
-                <span className="font-semibold text-[#111c14]">
-                  Windows 10, 11 (x64)
-                </span>
-              </div>
-              <div>
-                <span className="text-[#8fa394] block">Package Size</span>
-                <span className="font-semibold text-[#111c14]">
-                  {desktopRelease.size}
-                </span>
-              </div>
-              <div>
-                <span className="text-[#8fa394] block">Published Date</span>
-                <span className="font-semibold text-[#111c14]">
-                  {desktopRelease.date}
-                </span>
-              </div>
-            </div>
-
-            <ChecksumBox
-              hash={desktopRelease.sha256}
-              copied={copiedHash === desktopRelease.sha256}
-              onCopy={handleCopyHash}
-            />
-            {copyError && (
-              <p className="text-[11.5px] text-[#c0392b]" role="alert">
-                Could not copy checksum: {copyError}
-              </p>
-            )}
           </div>
 
-          <div className="mt-4 pt-3 border-t border-[#f0f4f1] flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
+          {releaseLoading && (
+            <div
+              className="system-settings-status-panel mb-3 flex items-center gap-2 rounded-xl border border-[#dce9f2] bg-[#f3f8fc] px-3.5 py-3 text-[12px] text-[#2b6ca3]"
+              role="status"
+            >
+              <RefreshCw className="h-4 w-4 animate-spin" aria-hidden="true" />
+              Checking GitHub for the latest desktop installer…
+            </div>
+          )}
+          {desktopReleaseStatus === "fallback" && desktopReleaseError && (
+            <div
+              className="system-settings-status-panel mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#f0dfbf] bg-[#fdf8ed] px-3.5 py-3 text-[12px] text-[#805b16]"
+              role="status"
+            >
+              <span className="flex min-w-0 items-start gap-2">
+                <AlertCircle
+                  className="mt-0.5 h-4 w-4 shrink-0"
+                  aria-hidden="true"
+                />
+                <span>
+                  Could not verify the latest release. Showing saved version{" "}
+                  {desktopRelease.version}; it may not be current.
+                </span>
+              </span>
               <button
                 type="button"
-                onClick={() => void handleOpenExternal(desktopRelease.downloadUrl)}
-                disabled={releaseLoading}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-[12px] font-semibold text-white shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-                style={{ background: BRAND }}
+                onClick={refreshDesktop}
+                className="system-settings-action-button shrink-0 font-semibold underline underline-offset-2"
               >
-                <Download className="h-3.5 w-3.5" />
-                <span>
-                  {releaseLoading ? "Loading release…" : "Download Setup (.exe)"}
-                </span>
+                Try again
               </button>
+            </div>
+          )}
 
-              {desktopRelease.alternate && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    void handleOpenExternal(
-                      desktopRelease.alternate!.downloadUrl,
-                    )
-                  }
-                  disabled={releaseLoading}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#e2e8e4] bg-white px-3 text-[11.5px] font-medium text-[#3d4a41] hover:bg-[#f9fbf9] disabled:cursor-not-allowed disabled:opacity-50"
-                  title="Download enterprise MSI installer package"
-                >
-                  <span>MSI (.msi)</span>
-                </button>
+          <Card className="system-settings-content-card flex flex-col justify-between border border-[#eef1ef]">
+            <div className="space-y-3.5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#eaf4ee] text-[#3a7d4e]">
+                    <Monitor className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-[14px] font-bold text-[#111c14]">
+                      ARIS Desktop for Windows
+                    </h3>
+                    <p className="text-[11.5px] text-[#5a6b5e]">
+                      Official Windows Desktop Application
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap justify-end gap-1.5">
+                  <Badge tone="green">Windows</Badge>
+                  {desktopReleaseStatus === "live" ? (
+                    <Badge tone="green">Latest release</Badge>
+                  ) : desktopReleaseStatus === "fallback" ? (
+                    <Badge tone="amber">Saved details</Badge>
+                  ) : (
+                    <Badge tone="blue">Checking</Badge>
+                  )}
+                </div>
+              </div>
+
+              <p className="text-[12px] leading-relaxed text-[#5a6b5e]">
+                Full-featured desktop application with USB biometric fingerprint
+                recognition, offline encrypted attendance caching, and faculty
+                report encoding.
+              </p>
+
+              <div className="system-settings-info-panel grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] rounded-xl bg-[#f8faf8] p-3 border border-[#edf1ee]">
+                <div>
+                  <span className="text-[#8fa394] block">Version</span>
+                  <span className="font-semibold text-[#111c14]">
+                    {desktopRelease.version}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[#8fa394] block">Platform / Arch</span>
+                  <span className="font-semibold text-[#111c14]">
+                    Windows 10, 11 (x64)
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[#8fa394] block">Package Size</span>
+                  <span className="font-semibold text-[#111c14]">
+                    {desktopRelease.size}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[#8fa394] block">Published Date</span>
+                  <span className="font-semibold text-[#111c14]">
+                    {desktopRelease.date}
+                  </span>
+                </div>
+              </div>
+
+              <ChecksumBox
+                hash={desktopRelease.sha256}
+                copied={copiedHash === desktopRelease.sha256}
+                onCopy={handleCopyHash}
+              />
+              {copyError && (
+                <p className="text-[11.5px] text-[#c0392b]" role="alert">
+                  Could not copy checksum: {copyError}
+                </p>
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={() => void handleOpenExternal(desktopRelease.releasesUrl)}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#5a6b5e] hover:text-[#3a7d4e]"
-            >
-              <span>Release notes</span>
-              <ExternalLink className="h-3 w-3" />
-            </button>
-          </div>
-          {linkError && (
-            <p className="mt-3 text-[11.5px] text-[#c0392b]" role="alert">
-              Could not open link: {linkError}
-            </p>
-          )}
-        </Card>
+            <div className="mt-4 pt-3 border-t border-[#f0f4f1] flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleOpenExternal(desktopRelease.downloadUrl)}
+                  disabled={releaseLoading}
+                  className="system-settings-action-button system-settings-preserve-hover-color inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-[12px] font-semibold text-white shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                  style={{ background: BRAND }}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>
+                    {releaseLoading ? "Loading release…" : "Download Setup (.exe)"}
+                  </span>
+                </button>
+
+                {desktopRelease.alternate && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleOpenExternal(
+                        desktopRelease.alternate!.downloadUrl,
+                      )
+                    }
+                    disabled={releaseLoading}
+                    className="system-settings-action-button inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#e2e8e4] bg-white px-3 text-[11.5px] font-medium text-[#3d4a41] hover:bg-[#f9fbf9] disabled:cursor-not-allowed disabled:opacity-50"
+                    title="Download enterprise MSI installer package"
+                  >
+                    <span>MSI (.msi)</span>
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => void handleOpenExternal(desktopRelease.releasesUrl)}
+                className="system-settings-action-button inline-flex items-center gap-1 text-[11px] font-medium text-[#5a6b5e] hover:text-[#3a7d4e]"
+              >
+                <span>Release notes</span>
+                <ExternalLink className="h-3 w-3" />
+              </button>
+            </div>
+            {linkError && (
+              <p className="mt-3 text-[11.5px] text-[#c0392b]" role="alert">
+                Could not open link: {linkError}
+              </p>
+            )}
+          </Card>
       </div>
 
       {/* Hardware Biometrics Provisioner & Drivers */}
-      <Card className="border border-[#eef1ef]">
+      <Card className="system-settings-content-card border border-[#eef1ef]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#f0f4f1] text-[#3d4a41]">
@@ -396,7 +396,7 @@ export default function SystemSettings() {
               type="button"
               onClick={handleTriggerProvisioning}
               disabled={reprovisioning}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#e2e8e4] bg-white px-3.5 text-[11.5px] font-semibold text-[#3d4a41] transition hover:border-[#3a7d4e] hover:text-[#3a7d4e] disabled:opacity-50"
+              className="system-settings-action-button inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#e2e8e4] bg-white px-3.5 text-[11.5px] font-semibold text-[#3d4a41] transition hover:border-[#3a7d4e] hover:text-[#3a7d4e] disabled:opacity-50"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${reprovisioning ? "animate-spin" : ""}`}
@@ -409,14 +409,14 @@ export default function SystemSettings() {
         </div>
 
         {provisionMessage && (
-          <p className="mt-2.5 text-[11.5px] text-[#2f7043] bg-[#eaf4ee] p-2 rounded-lg">
+          <p className="system-settings-info-panel mt-2.5 text-[11.5px] text-[#2f7043] bg-[#eaf4ee] p-2 rounded-lg">
             {provisionMessage}
           </p>
         )}
       </Card>
 
       {/* Security & Verification Banner */}
-      <Card className="flex flex-col items-start justify-between gap-4 border border-[#eef1ef] sm:flex-row sm:items-center">
+      <Card className="system-settings-content-card flex flex-col items-start justify-between gap-4 border border-[#eef1ef] sm:flex-row sm:items-center">
         <div className="flex items-center gap-3">
           <ShieldCheck className="h-5 w-5 text-[#3a7d4e] shrink-0" />
           <p className="text-[11.5px] text-[#5a6b5e]">
@@ -432,7 +432,7 @@ export default function SystemSettings() {
               "https://github.com/UnexpectedFeatures/aris-app/releases",
             )
           }
-          className="shrink-0 inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#2f7043] hover:underline"
+          className="system-settings-action-button shrink-0 inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#2f7043] hover:underline"
         >
           <span>View GitHub Releases</span>
           <ExternalLink className="h-3 w-3" />

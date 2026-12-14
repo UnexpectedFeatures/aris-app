@@ -40,7 +40,7 @@ function Row({
 }) {
   return (
     <div
-      className="flex min-h-[56px] flex-1 items-center justify-between gap-4 border-t first:border-t-0"
+      className="user-settings-preference-row flex min-h-[56px] flex-1 items-center justify-between gap-4 border-t first:border-t-0"
       style={{ borderColor: "#f2f4f2" }}
     >
       <div className="min-w-0 pr-2">
@@ -72,7 +72,7 @@ function Field({
       </p>
       <p
         title={value}
-        className="truncate rounded-xl border px-3 py-2.5 text-[13.5px]"
+        className="user-settings-info-panel truncate rounded-xl border px-3 py-2.5 text-[13.5px]"
         style={{
           background: "#fafbfa",
           borderColor: "#eef1ef",
@@ -592,7 +592,7 @@ export default function UserSettings() {
       {notice && (
         <p
           role="status"
-          className="flex flex-shrink-0 items-center gap-2 rounded-2xl border px-3.5 py-2.5 text-[13px]"
+          className="user-settings-status-panel flex flex-shrink-0 items-center gap-2 rounded-2xl border px-3.5 py-2.5 text-[13px]"
           style={{
             background: "#eaf4ee",
             borderColor: "#d7ebdd",
@@ -607,7 +607,7 @@ export default function UserSettings() {
       {profileMessage && (
         <p
           role="status"
-          className="flex-shrink-0 rounded-2xl border px-3.5 py-2.5 text-[13px]"
+          className="user-settings-status-panel flex-shrink-0 rounded-2xl border px-3.5 py-2.5 text-[13px]"
           style={{
             background: "#fbecec",
             borderColor: "#f2caca",
@@ -621,7 +621,7 @@ export default function UserSettings() {
       {/* details and security notifs */}
       <div className="grid flex-1 grid-cols-1 gap-4 lg:min-h-0 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)]">
         {/* Profile information */}
-        <Card className="flex flex-col lg:min-h-0">
+        <Card className="user-settings-content-card flex flex-col lg:min-h-0">
           <div>
             <p className="text-[15px] font-semibold" style={{ color: INK }}>
               Profile information
@@ -686,7 +686,7 @@ export default function UserSettings() {
               Account
             </p>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <div>
+              <div className="user-settings-account-item rounded-xl">
                 <p className="text-[11.5px]" style={{ color: MUTED }}>
                   {roleOrRankLabel}
                 </p>
@@ -697,7 +697,7 @@ export default function UserSettings() {
                   {profile.position || defaultPosition}
                 </p>
               </div>
-              <div>
+              <div className="user-settings-account-item rounded-xl">
                 <p className="text-[11.5px]" style={{ color: MUTED }}>
                   Member since
                 </p>
@@ -708,7 +708,7 @@ export default function UserSettings() {
                   {memberDateStr}
                 </p>
               </div>
-              <div>
+              <div className="user-settings-account-item rounded-xl">
                 <p className="text-[11.5px]" style={{ color: MUTED }}>
                   Sign-in method
                 </p>
@@ -719,7 +719,7 @@ export default function UserSettings() {
                   {isGoogle ? "Google" : "Password"}
                 </p>
               </div>
-              <div>
+              <div className="user-settings-account-item rounded-xl">
                 <p className="text-[11.5px]" style={{ color: MUTED }}>
                   Status
                 </p>
@@ -738,7 +738,7 @@ export default function UserSettings() {
 
         {/* right column */}
         <div className="flex min-w-0 flex-col gap-4 lg:min-h-0">
-          <Card>
+          <Card className="user-settings-content-card">
             <div className="flex items-start gap-3">
               <span
                 className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl"
@@ -756,7 +756,7 @@ export default function UserSettings() {
               </div>
             </div>
             <p
-              className="mt-3 rounded-xl px-3 py-2.5 text-[12.5px] leading-relaxed"
+              className="user-settings-info-panel mt-3 rounded-xl px-3 py-2.5 text-[12.5px] leading-relaxed"
               style={{ background: "#f4f6f5", color: SOFT }}
             >
               Passwords use 8–15 characters with a capital letter, a number
@@ -773,7 +773,7 @@ export default function UserSettings() {
             </button>
           </Card>
 
-          <Card className="flex flex-1 flex-col lg:min-h-0">
+          <Card className="user-settings-content-card flex flex-1 flex-col lg:min-h-0">
             <p className="text-[15px] font-semibold" style={{ color: INK }}>
               Notifications
             </p>
@@ -803,7 +803,7 @@ export default function UserSettings() {
             {prefsError && (
               <p
                 role="alert"
-                className="mt-3 rounded-xl border px-3 py-2 text-[12.5px]"
+                className="user-settings-status-panel mt-3 rounded-xl border px-3 py-2 text-[12.5px]"
                 style={{
                   background: "#fbecec",
                   borderColor: "#f2caca",

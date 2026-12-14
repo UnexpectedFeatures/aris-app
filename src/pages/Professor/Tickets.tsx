@@ -229,7 +229,7 @@ export default function Tickets() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <GhostButton
-              className="group"
+              className="group tickets-action-button"
               disabled={refreshingTickets}
               onClick={() => void handleRefreshTickets()}
             >
@@ -249,7 +249,10 @@ export default function Tickets() {
               </svg>
               Refresh
             </GhostButton>
-            <PrimaryButton onClick={() => { setNewModalOpen(true); setCreateError(null); }}>
+            <PrimaryButton
+              className="tickets-action-button tickets-preserve-hover-color"
+              onClick={() => { setNewModalOpen(true); setCreateError(null); }}
+            >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4">
                 <path d="M12 5v14M5 12h14" />
               </svg>
@@ -260,12 +263,12 @@ export default function Tickets() {
       </section>
 
       {error && (
-        <div className="mb-3 rounded-xl border border-[#f0cfcb] bg-[#fbecec] px-4 py-2.5 text-[12.5px] text-[#c0392b]">
+        <div className="tickets-info-panel mb-3 rounded-xl border border-[#f0cfcb] bg-[#fbecec] px-4 py-2.5 text-[12.5px] text-[#c0392b]">
           {error}
         </div>
       )}
       {saveError && (
-        <div className="mb-3 rounded-xl border border-[#f0cfcb] bg-[#fbecec] px-4 py-2.5 text-[12.5px] text-[#c0392b]">
+        <div className="tickets-info-panel mb-3 rounded-xl border border-[#f0cfcb] bg-[#fbecec] px-4 py-2.5 text-[12.5px] text-[#c0392b]">
           {saveError}
         </div>
       )}
@@ -273,17 +276,19 @@ export default function Tickets() {
       {/* Main Two-Column Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-4 h-[calc(100vh-210px)] min-h-[580px]">
         {/* Left Column: Tickets Directory */}
-        <Card className="flex flex-col overflow-hidden h-full" style={{ padding: 0 }}>
+        <Card className="tickets-content-card flex flex-col overflow-hidden h-full" style={{ padding: 0 }}>
           <div className="p-4 border-b space-y-3" style={{ borderColor: "#eef1ef" }}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[13px] font-semibold uppercase tracking-wider text-[#111c14]">
                 Tickets ({filteredTickets.length})
               </span>
-              <Tabs
-                tabs={["All", "Open", "Closed"]}
-                value={statusFilter}
-                onChange={(t) => setStatusFilter(t as "All" | "Open" | "Closed")}
-              />
+              <div className="tickets-filter-tabs">
+                <Tabs
+                  tabs={["All", "Open", "Closed"]}
+                  value={statusFilter}
+                  onChange={(t) => setStatusFilter(t as "All" | "Open" | "Closed")}
+                />
+              </div>
             </div>
             <SearchInput
               placeholder="Search tickets..."
@@ -295,10 +300,10 @@ export default function Tickets() {
 
           <div className="flex-1 overflow-y-auto divide-y divide-[#f2f4f2]">
             {loading && tickets.length === 0 && (
-              <div className="p-8 text-center text-[13px] text-[#8fa394]">Loading tickets...</div>
+              <div className="tickets-info-panel p-8 text-center text-[13px] text-[#8fa394]">Loading tickets...</div>
             )}
             {!loading && filteredTickets.length === 0 && (
-              <div className="p-8 text-center text-[13px] text-[#8fa394]">No tickets found.</div>
+              <div className="tickets-info-panel p-8 text-center text-[13px] text-[#8fa394]">No tickets found.</div>
             )}
             {filteredTickets.map((ticket, i) => {
               const isSelected = selectedTicket?.id === ticket.id;
@@ -307,8 +312,8 @@ export default function Tickets() {
                 <div
                   key={ticket.id}
                   onClick={() => { setSelectedId(ticket.id); setSaveError(null); setConfirmOpen(false); }}
-                  className={`flex items-start gap-3 p-3.5 transition-colors cursor-pointer ${
-                    isSelected ? "bg-[#eaf4ee] border-l-4 border-l-[#3a7d4e]" : "hover:bg-[#fafbfa]"
+                  className={`tickets-list-item flex items-start gap-3 p-3.5 cursor-pointer ${
+                    isSelected ? "tickets-list-item-selected bg-[#eaf4ee] border-l-4 border-l-[#3a7d4e]" : ""
                   }`}
                 >
                   <Avatar
@@ -348,7 +353,7 @@ export default function Tickets() {
         </Card>
 
         {/* Right Column: Chat Conversation Stream */}
-        <Card className="flex flex-col overflow-hidden h-full" style={{ padding: 0 }}>
+        <Card className="tickets-content-card flex flex-col overflow-hidden h-full" style={{ padding: 0 }}>
           {selectedTicket ? (
             <>
               {/* Active Ticket Header */}
@@ -374,7 +379,7 @@ export default function Tickets() {
                   <button
                     type="button"
                     onClick={() => setConfirmOpen(true)}
-                    className="shrink-0 h-9 px-4 rounded-xl text-[12.5px] font-semibold text-white transition hover:opacity-90"
+                    className="tickets-action-button tickets-preserve-hover-color shrink-0 h-9 px-4 rounded-xl text-[12.5px] font-semibold text-white transition hover:opacity-90"
                     style={{ background: selectedTicket.status === "Open" ? "#3a7d4e" : "#5a6b5e" }}
                   >
                     {selectedTicket.status === "Open" ? "Close Ticket" : "Reopen Ticket"}
@@ -389,7 +394,7 @@ export default function Tickets() {
               >
                 {/* Initial Ticket Description Card */}
                 {selectedTicket.description && (
-                  <div className="rounded-2xl border border-[#e2e8e4] bg-[#f8faf8] p-4 text-[13px] text-[#3d4a41]">
+                  <div className="tickets-info-panel rounded-2xl border border-[#e2e8e4] bg-[#f8faf8] p-4 text-[13px] text-[#3d4a41]">
                     <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#eef1ef] text-[11px] font-semibold uppercase tracking-wider text-[#718076]">
                       <span>Ticket Details</span>
                       <span>{formatDate(selectedTicket.createdAt)}</span>
@@ -416,7 +421,7 @@ export default function Tickets() {
                       </div>
 
                       <div
-                        className={`max-w-[75%] rounded-2xl p-3.5 text-[13px] leading-relaxed shadow-sm ${
+                        className={`tickets-message-bubble max-w-[75%] rounded-2xl p-3.5 text-[13px] leading-relaxed shadow-sm ${
                           !fromAdmin
                             ? "bg-[#3a7d4e] text-white rounded-tr-sm"
                             : "bg-[#f4f6f5] text-[#111c14] rounded-tl-sm border border-[#eef1ef]"
@@ -443,7 +448,7 @@ export default function Tickets() {
                 <button
                   type="submit"
                   disabled={selectedTicket.status === "Closed" || !reply.trim()}
-                  className="h-10 px-4 rounded-xl flex items-center gap-2 text-[13px] font-semibold text-white transition disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="tickets-action-button tickets-preserve-hover-color h-10 px-4 rounded-xl flex items-center gap-2 text-[13px] font-semibold text-white transition disabled:opacity-50 disabled:cursor-not-allowed"
                   style={{ background: BRAND }}
                 >
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4">
@@ -454,7 +459,7 @@ export default function Tickets() {
               </form>
             </>
           ) : (
-            <div className="flex flex-1 items-center justify-center p-6 text-center text-[13px] text-[#8fa394]">
+            <div className="tickets-info-panel flex flex-1 items-center justify-center p-6 text-center text-[13px] text-[#8fa394]">
               Select a ticket to review its conversation.
             </div>
           )}
@@ -470,8 +475,16 @@ export default function Tickets() {
         align="center"
         actions={
           <div className="flex items-center justify-center gap-2 w-full">
-            <GhostButton onClick={() => setConfirmOpen(false)}>Cancel</GhostButton>
-            <PrimaryButton onClick={() => void confirmStatusChange()}>
+            <GhostButton
+              className="tickets-action-button"
+              onClick={() => setConfirmOpen(false)}
+            >
+              Cancel
+            </GhostButton>
+            <PrimaryButton
+              className="tickets-action-button tickets-preserve-hover-color"
+              onClick={() => void confirmStatusChange()}
+            >
               {saving ? "Saving..." : nextStatus === "Closed" ? "Confirm Close" : "Confirm Reopen"}
             </PrimaryButton>
           </div>
@@ -493,8 +506,16 @@ export default function Tickets() {
         align="left"
         actions={
           <div className="flex items-center justify-end gap-2.5 w-full">
-            <GhostButton onClick={() => setNewModalOpen(false)}>Cancel</GhostButton>
-            <PrimaryButton onClick={() => void handleCreateTicket()}>
+            <GhostButton
+              className="tickets-action-button"
+              onClick={() => setNewModalOpen(false)}
+            >
+              Cancel
+            </GhostButton>
+            <PrimaryButton
+              className="tickets-action-button tickets-preserve-hover-color"
+              onClick={() => void handleCreateTicket()}
+            >
               {creating ? "Submitting..." : "Submit Ticket"}
             </PrimaryButton>
           </div>

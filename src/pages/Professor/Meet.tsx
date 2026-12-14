@@ -1134,9 +1134,9 @@ export default function ProfMeet() {
   ].slice(0, 4);
 
   return (
-    <div className="flex flex-col gap-5 pb-5">
+    <div className="meet-page flex flex-col gap-5 pb-5">
       <section
-        className="relative overflow-hidden rounded-3xl p-5 sm:p-6"
+        className="meet-hero relative overflow-hidden rounded-3xl p-5 sm:p-6"
         style={{
           backgroundColor: BRAND_DARK,
           backgroundImage: [
@@ -1165,7 +1165,7 @@ export default function ProfMeet() {
 
       {/* Active In-App Meeting Screen */}
       {activeCall && (
-        <Card className="border border-[#eef1ef]">
+        <Card className="meet-content-card border border-[#eef1ef]">
           {/* Top In-App Meeting Bar */}
           <div className="flex flex-col gap-4 border-b border-[#eef1ef] pb-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
@@ -1245,7 +1245,7 @@ export default function ProfMeet() {
               <button
                 type="button"
                 onClick={() => void endMeet()}
-                className="flex items-center gap-1.5 rounded-xl bg-[#c0392b] px-3.5 py-1.5 text-[12.5px] font-semibold text-white transition hover:bg-[#a93226]"
+                className="meet-preserve-hover-color flex items-center gap-1.5 rounded-xl bg-[#c0392b] px-3.5 py-1.5 text-[12.5px] font-semibold text-white transition hover:bg-[#a93226]"
               >
                 <PhoneOff className="h-3.5 w-3.5" />
                 End Session
@@ -1254,7 +1254,7 @@ export default function ProfMeet() {
           </div>
 
           {/* Active Call Control Card */}
-          <div className="mt-5 rounded-2xl border border-[#2b4c33] bg-[#0d1a10] p-5 text-white sm:p-6">
+          <div className="meet-info-panel mt-5 rounded-2xl border border-[#2b4c33] bg-[#0d1a10] p-5 text-white sm:p-6">
             <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
               <div>
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#2b4c33] px-3 py-1 text-[11.5px] font-semibold text-[#a3d9b1] mb-2">
@@ -1271,7 +1271,7 @@ export default function ProfMeet() {
                 </p>
 
                 {/* Live Caption & Transcript Feed */}
-                <div className="mt-4 rounded-xl bg-[#142618] border border-[#2b4c33] p-3 text-left">
+                <div className="meet-info-panel mt-4 rounded-xl bg-[#142618] border border-[#2b4c33] p-3 text-left">
                   <div className="flex items-center justify-between text-[11px] mb-1.5 font-semibold text-[#a3d9b1]">
                     <span className="flex items-center gap-1.5">
                       <span className="h-2 w-2 rounded-full bg-[#4cd964] animate-pulse" />
@@ -1327,7 +1327,7 @@ export default function ProfMeet() {
         <div className="min-w-0 space-y-5">
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
             {/* Card 1: Start Instant Meeting */}
-            <Card className="flex h-full flex-col justify-between gap-5">
+            <Card className="meet-content-card flex h-full flex-col justify-between gap-5">
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <div
@@ -1367,7 +1367,7 @@ export default function ProfMeet() {
                   <select
                     value={instantCourse}
                     onChange={(e) => setInstantCourse(e.target.value)}
-                    className="w-full h-8 rounded-lg border border-[#d2e7d8] bg-[#f9fbf9] px-2 text-[12px] font-semibold text-[#111c14] outline-none focus:border-[#3a7d4e]"
+                    className="meet-select w-full h-8 rounded-lg border border-[#d2e7d8] bg-[#f9fbf9] px-2 text-[12px] font-semibold text-[#111c14] outline-none focus:border-[#3a7d4e]"
                   >
                     {availableCourses.map((c) => (
                       <option key={c.code} value={`${c.code} · ${c.title}`}>
@@ -1382,7 +1382,10 @@ export default function ProfMeet() {
               </div>
 
               <div className="mt-4 pt-3 border-t border-[#f0f2f0] flex flex-col gap-2">
-                <PrimaryButton onClick={handleStartInstant}>
+                <PrimaryButton
+                  className="meet-preserve-hover-color"
+                  onClick={handleStartInstant}
+                >
                   <Fingerprint className="h-4 w-4" />
                   Verify &amp; Launch Meet
                 </PrimaryButton>
@@ -1395,7 +1398,7 @@ export default function ProfMeet() {
                       "New Meeting Link",
                     );
                   }}
-                  className="flex items-center justify-center gap-1.5 py-1 text-[12px] font-medium text-[#5a6b5e] hover:text-[#111c14] transition"
+                  className="flex w-fit self-center items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-[12px] font-medium text-[#5a6b5e] transition hover:bg-[#f7f9f8]"
                 >
                   <LinkIcon className="h-3.5 w-3.5" />
                   Generate & Copy Link for Later
@@ -1404,7 +1407,7 @@ export default function ProfMeet() {
             </Card>
 
             {/* Card 2: Join Meeting with Code */}
-            <Card className="flex h-full flex-col justify-between gap-5">
+            <Card className="meet-content-card flex h-full flex-col justify-between gap-5">
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <div
@@ -1436,7 +1439,7 @@ export default function ProfMeet() {
               </div>
 
               <div className="mt-4 pt-3 border-t border-[#f0f2f0] space-y-2">
-                <div className="flex min-h-11 items-center rounded-xl border border-[#e2e8e4] bg-white px-3 py-2">
+                <div className="meet-info-panel flex min-h-11 items-center rounded-xl border border-[#e2e8e4] bg-white px-3 py-2">
                   <input
                     type="text"
                     value={joinInput}
@@ -1477,7 +1480,7 @@ export default function ProfMeet() {
             </Card>
 
             {/* Card 3: Schedule Class Session */}
-            <Card className="flex h-full flex-col justify-between gap-5">
+            <Card className="meet-content-card flex h-full flex-col justify-between gap-5">
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <div
@@ -1507,7 +1510,10 @@ export default function ProfMeet() {
               </div>
 
               <div className="mt-4 flex justify-center border-t border-[#f0f2f0] pt-3">
-                <PrimaryButton onClick={() => setIsScheduleOpen(true)}>
+                <PrimaryButton
+                  className="meet-preserve-hover-color"
+                  onClick={() => setIsScheduleOpen(true)}
+                >
                   <Plus className="h-4 w-4" />
                   Schedule Class Session
                 </PrimaryButton>
@@ -1516,7 +1522,7 @@ export default function ProfMeet() {
           </div>
 
           {/* Interactive Camera & Microphone Pre-Call Tester */}
-          <Card>
+          <Card className="meet-content-card">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
               <div>
                 <div className="flex items-center gap-2">
@@ -1567,7 +1573,7 @@ export default function ProfMeet() {
             {isAvTesting ? (
               <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-4 items-center pt-2">
                 {/* Live Video Preview Box */}
-                <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black border border-[#dce3df] shadow-inner">
+                <div className="meet-media-panel relative aspect-video w-full overflow-hidden rounded-2xl bg-black border border-[#dce3df] shadow-inner">
                   <video
                     ref={videoRef}
                     autoPlay
@@ -1597,7 +1603,7 @@ export default function ProfMeet() {
                     <button
                       type="button"
                       onClick={toggleCamera}
-                      className={`flex h-8 w-8 items-center justify-center rounded-xl transition ${
+                      className={`meet-preserve-hover-color flex h-8 w-8 items-center justify-center rounded-xl transition ${
                         cameraOn
                           ? "bg-white/20 text-white hover:bg-white/30"
                           : "bg-[#c0392b] text-white"
@@ -1614,7 +1620,7 @@ export default function ProfMeet() {
                     <button
                       type="button"
                       onClick={toggleMic}
-                      className={`flex h-8 w-8 items-center justify-center rounded-xl transition ${
+                      className={`meet-preserve-hover-color flex h-8 w-8 items-center justify-center rounded-xl transition ${
                         micOn
                           ? "bg-white/20 text-white hover:bg-white/30"
                           : "bg-[#c0392b] text-white"
@@ -1670,7 +1676,7 @@ export default function ProfMeet() {
                     </p>
                   </div>
 
-                  <div className="rounded-2xl bg-[#f7f9f8] p-3.5 border border-[#e2e8e4] space-y-2 text-[12px]">
+                  <div className="meet-info-panel rounded-2xl bg-[#f7f9f8] p-3.5 border border-[#e2e8e4] space-y-2 text-[12px]">
                     <div className="flex items-center justify-between">
                       <span style={{ color: "#5a6b5e" }}>Webcam Sensor:</span>
                       <span
@@ -1703,7 +1709,10 @@ export default function ProfMeet() {
                   </div>
 
                   <div className="flex items-center gap-2 pt-1">
-                    <PrimaryButton onClick={handleStartInstant}>
+                    <PrimaryButton
+                      className="meet-preserve-hover-color"
+                      onClick={handleStartInstant}
+                    >
                       <Fingerprint className="w-4 h-4" />
                       Verify &amp; Launch Now
                     </PrimaryButton>
@@ -1715,7 +1724,7 @@ export default function ProfMeet() {
               </div>
             ) : (
               <div
-                className="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl p-4 cursor-pointer transition hover:bg-[#f7f9f8] border border-dashed border-[#dce3df]"
+                className="meet-info-panel flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl p-4 cursor-pointer transition hover:bg-[#f7f9f8] border border-dashed border-[#dce3df]"
                 onClick={startAvTest}
               >
                 <div className="flex items-center gap-3">
@@ -1748,7 +1757,7 @@ export default function ProfMeet() {
         </div>
 
         <aside className="min-w-0">
-          <Card className="h-fit">
+          <Card className="meet-content-card h-fit">
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
                 <h2
@@ -1765,7 +1774,7 @@ export default function ProfMeet() {
             </div>
 
             {upcomingMeetings.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-[#dce3df] p-4 text-center">
+              <div className="meet-info-panel rounded-2xl border border-dashed border-[#dce3df] p-4 text-center">
                 <p
                   className="text-[12.5px] font-semibold"
                   style={{ color: "#111c14" }}
@@ -1785,7 +1794,7 @@ export default function ProfMeet() {
                 {upcomingMeetings.map((session) => (
                   <div
                     key={session.id}
-                    className="rounded-2xl border border-[#dce3df] bg-[#f7f9f8] p-3.5"
+                    className="meet-info-panel rounded-2xl border border-[#dce3df] bg-[#f7f9f8] p-3.5"
                   >
                     <div className="mb-1.5 flex items-start justify-between gap-2">
                       <p className="min-w-0 text-[13px] font-semibold text-[#111c14]">
@@ -1849,7 +1858,10 @@ export default function ProfMeet() {
             <GhostButton onClick={() => setIsScheduleOpen(false)}>
               Cancel
             </GhostButton>
-            <PrimaryButton onClick={handleScheduleSubmit}>
+            <PrimaryButton
+              className="meet-preserve-hover-color"
+              onClick={handleScheduleSubmit}
+            >
               Schedule & Generate Link
             </PrimaryButton>
           </div>
@@ -1892,7 +1904,7 @@ export default function ProfMeet() {
                       : computeCourseEndTime(schedStartTime, units);
                   if (courseEnd) setSchedEndTime(courseEnd.endTime);
                 }}
-                className="w-full rounded-xl border border-[#e2e8e4] px-3 py-2 text-[13px] outline-none bg-white focus:border-[#3a7d4e]"
+                className="meet-select w-full rounded-xl border border-[#e2e8e4] px-3 py-2 text-[13px] outline-none bg-white focus:border-[#3a7d4e]"
               >
                 {availableCourses.map((c) => (
                   <option key={c.code} value={`${c.code} · ${c.title}`}>

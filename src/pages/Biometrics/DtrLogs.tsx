@@ -245,7 +245,7 @@ export default function DtrLogsPage() {
             </div>
             <button
               type="button"
-              className={`${btn} group inline-flex items-center justify-center gap-2`}
+              className={`${btn} dtr-logs-action-button group inline-flex items-center justify-center gap-2`}
               disabled={s.loading}
               onClick={() => void loadTransactions()}
             >
@@ -273,7 +273,7 @@ export default function DtrLogsPage() {
             Start date
             <input
               type="date"
-              className={inputCls}
+              className={`${inputCls} dtr-date-input`}
               value={draft.start_date}
               onChange={(e) =>
                 setDraft({ ...draft, start_date: e.target.value })
@@ -284,7 +284,7 @@ export default function DtrLogsPage() {
             End date
             <input
               type="date"
-              className={inputCls}
+              className={`${inputCls} dtr-date-input`}
               value={draft.end_date}
               onChange={(e) => setDraft({ ...draft, end_date: e.target.value })}
             />
@@ -299,14 +299,14 @@ export default function DtrLogsPage() {
               !Number.isFinite(Date.parse(draft.end_date)) ||
               new Date(draft.end_date) < new Date(draft.start_date)
             }
-            className={btnPrimary}
+            className={`${btnPrimary} dtr-logs-primary-action`}
           >
             Apply
           </button>
           {hasFilters && (
             <button
               type="button"
-              className={btn}
+              className={`${btn} dtr-logs-action-button`}
               disabled={s.loading}
               onClick={() => {
                 const empty = { emp_code: "", start_date: "", end_date: "" };
@@ -381,13 +381,15 @@ export default function DtrLogsPage() {
           </table>
         </div>
 
-        <Pager
-          page={s.page}
-          totalPages={s.totalPages}
-          total={s.total}
-          disabled={s.loading}
-          onChange={(p) => void loadTransactions(p)}
-        />
+        <div className="dtr-logs-pager">
+          <Pager
+            page={s.page}
+            totalPages={s.totalPages}
+            total={s.total}
+            disabled={s.loading}
+            onChange={(p) => void loadTransactions(p)}
+          />
+        </div>
       </section>
     </div>
   );
