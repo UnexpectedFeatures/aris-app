@@ -1,29 +1,26 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
-  applyTransactionFilters,
   formatPunch,
   fullName,
-  loadTransactions,
-  TransactionFilters,
-  useTransactionsStore,
 } from "../../stores/biometricsTransactionsStore";
-import Pager, {
-  alertErr,
-  btn,
-  btnPrimary,
-  card,
-  input as inputCls,
-} from "../../components/theme";
+import type { BiometricTransaction } from "../../stores/biometricsTransactionsStore";
+import type { TransactionFilters } from "../../stores/biometricsTransactionsStore";
+import { fetchBiometricsTransactions } from "../../services/biometricsService";
+import { alertErr, btn, card } from "../../components/theme";
 import { saveFile } from "../../services/arExportServices";
 import { BRAND_DARK } from "@/config/navigation";
-import { RefreshCw } from "lucide-react";
+import {
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  List,
+  RefreshCw,
+} from "lucide-react";
 
 /* ─── Export ───────────────────────────────────────────────────────────────── */
 
 type ExportFormat = "csv" | "xlsx" | "pdf";
-type TransactionRecord = ReturnType<
-  typeof useTransactionsStore
->["records"][number];
+type TransactionRecord = BiometricTransaction;
 
 const EXPORT_HEADERS = [
   "Date",
@@ -35,6 +32,25 @@ const EXPORT_HEADERS = [
   "State",
   "Terminal",
 ];
+
+const PAGE_SIZE = 100;
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+function dateKey(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function monthRange(date: Date) {
+  const year = date.getFullYear();
+  const month = date.getMonth();
+  return {
+    start_date: dateKey(new Date(year, month, 1)),
+    end_date: dateKey(new Date(year, month + 1, 0)),
+  };
+}
 
 const toExportRow = (r: TransactionRecord): string[] => {
   const { date, time } = formatPunch(r.punch_time);
@@ -134,27 +150,121 @@ async function exportTransactions(
 /* ─── Page ─────────────────────────────────────────────────────────────────── */
 
 export default function DtrLogsPage() {
-  const s = useTransactionsStore();
-  const [draft, setDraft] = useState<TransactionFilters>(s.filters);
+  const [month, setMonth] = useState(
+    () => new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+  );
+  const [selectedDay, setSelectedDay] = useState(() => dateKey(new Date()));
+  const [records, setRecords] = useState<TransactionRecord[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<"calendar" | "list">("calendar");
   const [exportOpen, setExportOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
-    void loadTransactions(1);
-  }, []);
+    let cancelled = false;
+    const range = monthRange(month);
 
-  const hasFilters = !!(s.filters.start_date || s.filters.end_date);
+    async function loadMonth() {
+      setLoading(true);
+      setError(null);
+      setRecords([]);
+      try {
+        const all: TransactionRecord[] = [];
+        let totalPages = 1;
 
-  // Exports exactly the rows the table is showing (current page + filters)
+        for (let page = 1; page <= totalPages; page++) {
+          if (cancelled) return;
+          const body = await fetchBiometricsTransactions({
+            page,
+            limit: PAGE_SIZE,
+            emp_code: "",
+            ...range,
+          });
+          const batch = Array.isArray(body?.data)
+            ? (body.data as TransactionRecord[])
+            : [];
+          all.push(...batch);
+
+          const reportedTotalPages = Number(body?.pagination?.totalPages);
+          if (Number.isInteger(reportedTotalPages) && reportedTotalPages >= 0) {
+            totalPages = reportedTotalPages;
+          } else if (batch.length >= PAGE_SIZE) {
+            totalPages = page + 1;
+          } else {
+            break;
+          }
+        }
+
+        if (!cancelled) setRecords(all);
+      } catch (err) {
+        if (!cancelled) {
+          setError(
+            err instanceof Error ? err.message : "Failed to load transactions.",
+          );
+          setRecords([]);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    void loadMonth();
+    return () => {
+      cancelled = true;
+    };
+  }, [month, refreshKey]);
+
+  const recordsByDay = useMemo(() => {
+    const grouped = new Map<string, TransactionRecord[]>();
+    for (const record of records) {
+      const key = formatPunch(record.punch_time).date;
+      const dayRecords = grouped.get(key) ?? [];
+      dayRecords.push(record);
+      grouped.set(key, dayRecords);
+    }
+    return grouped;
+  }, [records]);
+
+  const monthDays = useMemo(() => {
+    const year = month.getFullYear();
+    const monthIndex = month.getMonth();
+    const leadingDays = new Date(year, monthIndex, 1).getDay();
+    const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+    const cellCount = Math.ceil((leadingDays + daysInMonth) / 7) * 7;
+
+    return Array.from({ length: cellCount }, (_, index) => {
+      const day = index - leadingDays + 1;
+      return day > 0 && day <= daysInMonth
+        ? dateKey(new Date(year, monthIndex, day))
+        : null;
+    });
+  }, [month]);
+
+  const selectedDayRecords = recordsByDay.get(selectedDay) ?? [];
+  const range = monthRange(month);
+  const monthTitle = new Intl.DateTimeFormat("en", {
+    month: "long",
+    year: "numeric",
+  }).format(month);
+  const selectedDayTitle = new Intl.DateTimeFormat("en", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date(`${selectedDay}T00:00:00`));
+
+  // Export all transactions shown in the selected calendar month.
   const handleExport = async (format: ExportFormat) => {
     setExportOpen(false);
-    if (!s.records.length || exporting) return;
+    if (!records.length || exporting) return;
     setExporting(true);
     try {
-      await exportTransactions(format, s.records, s.filters, {
-        page: s.page,
-        totalPages: s.totalPages,
-      });
+      await exportTransactions(format, records, {
+        emp_code: "",
+        ...range,
+      }, { page: 1, totalPages: 1 });
     } catch (err) {
       console.error(`Export (${format}) failed`, err);
       window.alert(
@@ -200,7 +310,7 @@ export default function DtrLogsPage() {
               <button
                 type="button"
                 className={btn}
-                disabled={s.loading || exporting || !s.records.length}
+                disabled={loading || exporting || !records.length}
                 onClick={() => setExportOpen((o) => !o)}
               >
                 {exporting ? "Exporting…" : "Export"}
@@ -219,8 +329,8 @@ export default function DtrLogsPage() {
                       className="px-3 pb-1 pt-2.5 text-[10.5px] font-semibold uppercase tracking-wide"
                       style={{ color: "#b6c3ba" }}
                     >
-                      {s.records.length} record
-                      {s.records.length === 1 ? "" : "s"}
+                      {records.length} record
+                      {records.length === 1 ? "" : "s"}
                     </p>
                     {(
                       [
@@ -246,151 +356,238 @@ export default function DtrLogsPage() {
             <button
               type="button"
               className={`${btn} dtr-logs-action-button group inline-flex items-center justify-center gap-2`}
-              disabled={s.loading}
-              onClick={() => void loadTransactions()}
+              disabled={loading}
+              onClick={() => setRefreshKey((key) => key + 1)}
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${
-                  s.loading ? "animate-spin" : "group-active:animate-spin"
+                  loading ? "animate-spin" : "group-active:animate-spin"
                 }`}
                 aria-hidden="true"
               />
-              {s.loading ? "Loading…" : "Refresh"}
+              {loading ? "Loading…" : "Refresh"}
             </button>
           </div>
         </div>
       </section>
 
       <section className={card}>
-        <form
-          className="flex flex-wrap items-end gap-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void applyTransactionFilters(draft);
-          }}
-        >
-          <label className="grid gap-1 text-xs text-[#8fa394]">
-            Start date
-            <input
-              type="date"
-              className={`${inputCls} dtr-date-input`}
-              value={draft.start_date}
-              onChange={(e) =>
-                setDraft({ ...draft, start_date: e.target.value })
-              }
-            />
-          </label>
-          <label className="grid gap-1 text-xs text-[#8fa394]">
-            End date
-            <input
-              type="date"
-              className={`${inputCls} dtr-date-input`}
-              value={draft.end_date}
-              onChange={(e) => setDraft({ ...draft, end_date: e.target.value })}
-            />
-          </label>
-          <button
-            type="submit"
-            disabled={
-              s.loading ||
-              !draft.start_date ||
-              !draft.end_date ||
-              !Number.isFinite(Date.parse(draft.start_date)) ||
-              !Number.isFinite(Date.parse(draft.end_date)) ||
-              new Date(draft.end_date) < new Date(draft.start_date)
-            }
-            className={`${btnPrimary} dtr-logs-primary-action`}
-          >
-            Apply
-          </button>
-          {hasFilters && (
+        {error && <div className={alertErr}>{error}</div>}
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-[17px] font-semibold text-[#111c14]">
+              {monthTitle}
+            </h2>
+            <p className="mt-0.5 text-[12px] text-[#8fa394]">
+              {records.length} transaction{records.length === 1 ? "" : "s"}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              className="flex items-center rounded-xl bg-[#f3f6f3] p-1"
+              role="group"
+              aria-label="Transaction view"
+            >
+              <button
+                type="button"
+                aria-pressed={viewMode === "calendar"}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] font-medium transition-colors ${
+                  viewMode === "calendar"
+                    ? "bg-white text-[#2f7043] shadow-sm"
+                    : "text-[#718076] hover:text-[#2f7043]"
+                }`}
+                onClick={() => setViewMode("calendar")}
+              >
+                <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+                Calendar
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === "list"}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] font-medium transition-colors ${
+                  viewMode === "list"
+                    ? "bg-white text-[#2f7043] shadow-sm"
+                    : "text-[#718076] hover:text-[#2f7043]"
+                }`}
+                onClick={() => setViewMode("list")}
+              >
+                <List className="h-3.5 w-3.5" aria-hidden="true" />
+                List
+              </button>
+            </div>
             <button
               type="button"
-              className={`${btn} dtr-logs-action-button`}
-              disabled={s.loading}
+              className={btn}
+              aria-label="Previous month"
+              disabled={loading}
               onClick={() => {
-                const empty = { emp_code: "", start_date: "", end_date: "" };
-                setDraft(empty);
-                void applyTransactionFilters(empty);
+                const previous = new Date(
+                  month.getFullYear(),
+                  month.getMonth() - 1,
+                  1,
+                );
+                setMonth(previous);
+                setSelectedDay(dateKey(previous));
               }}
             >
-              Clear
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
-          )}
-        </form>
+            <button
+              type="button"
+              className={btn}
+              aria-label="Next month"
+              disabled={loading}
+              onClick={() => {
+                const next = new Date(
+                  month.getFullYear(),
+                  month.getMonth() + 1,
+                  1,
+                );
+                setMonth(next);
+                setSelectedDay(dateKey(next));
+              }}
+            >
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
 
-        {s.error && <div className={alertErr}>{s.error}</div>}
+        {viewMode === "calendar" ? (
+          <>
+            <div className="mt-3 grid grid-cols-7 gap-0.5 sm:gap-1">
+              {WEEKDAYS.map((day) => (
+                <div
+                  key={day}
+                  className="py-1 text-center text-[9px] font-semibold uppercase tracking-wide text-[#8fa394] sm:text-[10px]"
+                >
+                  {day}
+                </div>
+              ))}
+              {monthDays.map((day, index) => {
+                if (!day) {
+                  return <div key={`empty-${index}`} aria-hidden="true" />;
+                }
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-190 text-left text-[13px]">
-            <thead className="bg-[#FAFBFA] text-[11px] uppercase tracking-wide text-[#B6C3BA]">
-              <tr>
-                <th className="px-5 py-2.5 font-semibold">Date</th>
-                <th className="px-5 py-2.5 font-semibold">Time</th>
-                <th className="px-5 py-2.5 font-semibold">Employee</th>
-                <th className="px-5 py-2.5 font-semibold">Verify</th>
-                <th className="px-5 py-2.5 font-semibold">Area</th>
-                <th className="py-2 pr-4">State</th>
-                <th className="px-5 py-2.5 font-semibold">Terminal</th>
-              </tr>
-            </thead>
-            <tbody>
-              {s.records.map((r) => {
-                const { date, time } = formatPunch(r.punch_time);
+                const count = recordsByDay.get(day)?.length ?? 0;
+                const selected = day === selectedDay;
                 return (
-                  <tr
-                    key={r.id}
-                    className="border-t border-[#F2F4F2] text-[12.5px] text-[#111C14] transition-colors hover:bg-[#FAFBFA]"
+                  <button
+                    key={day}
+                    type="button"
+                    aria-label={`${day}, ${count} transaction${count === 1 ? "" : "s"}`}
+                    aria-pressed={selected}
+                    onClick={() => setSelectedDay(day)}
+                    className={`min-h-[52px] rounded-lg border p-1 text-left transition-colors sm:min-h-[68px] sm:p-1.5 ${
+                      selected
+                        ? "border-[#2f7043] bg-[#f0f7f2]"
+                        : "border-[#eef1ef] bg-white hover:bg-[#fafbfa]"
+                    }`}
                   >
-                    <td className="px-5 py-3">{date}</td>
-                    <td className="px-5 py-3">{time}</td>
-                    <td className="px-5 py-3">
-                      {fullName(r)}
-                      <span className="ml-1 text-[11.5px] text-[#8FA394]">
-                        #{r.emp_code}
+                    <span className="text-[11px] font-semibold text-[#243129] sm:text-[12px]">
+                      {Number(day.slice(-2))}
+                    </span>
+                    {count > 0 && (
+                      <span className="mt-1 block rounded-md bg-[#e8f3eb] px-0.5 py-0.5 text-center text-[8px] font-semibold text-[#2f7043] sm:text-[9px]">
+                        {count} log{count === 1 ? "" : "s"}
                       </span>
-                    </td>
-                    <td className="px-5 py-3">
-                      <span className="rounded-full bg-[#F0F2F0] px-2 py-1 text-[11px] text-[#5A6B5E]">
-                        {r.verify_type_display}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3 text-[#5A6B5E]">
-                      {r.area_alias ?? "—"}
-                    </td>
-                    <td className="py-2 pr-4">
-                      {r.punch_state_display ?? "—"}
-                    </td>
-                    <td className="px-5 py-3 text-[12px] text-[#718076]">
-                      {r.terminal_sn}
-                    </td>
-                  </tr>
+                    )}
+                  </button>
                 );
               })}
-              {!s.records.length && !s.loading && (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="px-5 py-10 text-center text-[13px] text-[#8FA394]"
-                  >
-                    No transactions.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+            </div>
 
-        <div className="dtr-logs-pager">
-          <Pager
-            page={s.page}
-            totalPages={s.totalPages}
-            total={s.total}
-            disabled={s.loading}
-            onChange={(p) => void loadTransactions(p)}
-          />
-        </div>
+            <div className="mt-4 border-t border-[#eef1ef] pt-4">
+              <h3 className="mb-3 text-[14px] font-semibold text-[#243129]">
+                {selectedDayTitle}
+              </h3>
+              {loading ? (
+                <p className="py-6 text-center text-[13px] text-[#8fa394]">
+                  Loading transactions…
+                </p>
+              ) : selectedDayRecords.length === 0 ? (
+                <p className="py-6 text-center text-[13px] text-[#8fa394]">
+                  No transactions for this day.
+                </p>
+              ) : (
+                <TransactionTable records={selectedDayRecords} />
+              )}
+            </div>
+          </>
+        ) : loading ? (
+          <p className="py-8 text-center text-[13px] text-[#8fa394]">
+            Loading transactions…
+          </p>
+        ) : records.length === 0 ? (
+          <p className="py-8 text-center text-[13px] text-[#8fa394]">
+            No transactions for this month.
+          </p>
+        ) : (
+          <TransactionTable records={records} showDate />
+        )}
       </section>
+    </div>
+  );
+}
+
+function TransactionTable({
+  records,
+  showDate = false,
+}: {
+  records: TransactionRecord[];
+  showDate?: boolean;
+}) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-190 text-left text-[13px]">
+        <thead className="bg-[#FAFBFA] text-[11px] uppercase tracking-wide text-[#B6C3BA]">
+          <tr>
+            {showDate && (
+              <th className="px-5 py-2.5 font-semibold">Date</th>
+            )}
+            <th className="px-5 py-2.5 font-semibold">Time</th>
+            <th className="px-5 py-2.5 font-semibold">Employee</th>
+            <th className="px-5 py-2.5 font-semibold">Verify</th>
+            <th className="px-5 py-2.5 font-semibold">Area</th>
+            <th className="py-2 pr-4">State</th>
+            <th className="px-5 py-2.5 font-semibold">Terminal</th>
+          </tr>
+        </thead>
+        <tbody>
+          {records.map((record) => {
+            const { date, time } = formatPunch(record.punch_time);
+            return (
+              <tr
+                key={record.id}
+                className="border-t border-[#F2F4F2] text-[12.5px] text-[#111C14] transition-colors hover:bg-[#FAFBFA]"
+              >
+                {showDate && <td className="px-5 py-3">{date}</td>}
+                <td className="px-5 py-3">{time}</td>
+                <td className="px-5 py-3">
+                  {fullName(record)}
+                  <span className="ml-1 text-[11.5px] text-[#8FA394]">
+                    #{record.emp_code}
+                  </span>
+                </td>
+                <td className="px-5 py-3">
+                  <span className="rounded-full bg-[#F0F2F0] px-2 py-1 text-[11px] text-[#5A6B5E]">
+                    {record.verify_type_display}
+                  </span>
+                </td>
+                <td className="px-5 py-3 text-[#5A6B5E]">
+                  {record.area_alias ?? "—"}
+                </td>
+                <td className="py-2 pr-4">
+                  {record.punch_state_display ?? "—"}
+                </td>
+                <td className="px-5 py-3 text-[12px] text-[#718076]">
+                  {record.terminal_sn}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }
