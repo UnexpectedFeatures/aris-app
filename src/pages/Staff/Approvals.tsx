@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { useAuth } from "@/app/authContext";
 import { BRAND } from "@/config/navigation";
 import { useResource } from "@/hooks/useResource";
-import { saveResource } from "@/services/dataSource";
+import { isDemoMode, saveResource } from "@/services/dataSource";
 import ArDocumentPreviewPanel from "@/components/ArDocumentPreviewPanel";
 import {
   Card,
@@ -164,6 +164,9 @@ function stageStatus(
   if (!role) return { label: "View only", tone: "gray", note: `at ${it.stage}` };
 
   const mine = stages.findIndex((s) => matchesUserPosition(role, s.role_name, s.label));
+  if (role?.trim().toLowerCase() === "head" && it.status === "Pending") {
+    return { label: "Pending", tone: "amber", note: `at ${it.stage}` };
+  }
   if (mine === -1) {
     return { label: it.status, tone: "amber", note: `at ${it.stage}` };
   }
@@ -207,7 +210,7 @@ function StageProgress({ item }: { item: ApprovalItem }) {
       <div className="flex items-center gap-1.5 mt-4 flex-wrap">
         {stages.map((stg, i) => {
           const isRejected = rejected && i === at;
-          const isDone = !isRejected && (finished || i < at);
+          const isDone = !isRejected && ((finished && i === at) || i < at);
           const isCurrent = !isRejected && !isDone && i === at;
           const bg = isRejected
             ? "#fbecec"
@@ -270,7 +273,7 @@ function StageProgress({ item }: { item: ApprovalItem }) {
                     <path d="M6 6l12 12M18 6L6 18" />
                   </svg>
                 )}
-                {stg.label}
+                {stg.label}{finished && i > at ? " (skipped)" : ""}
               </span>
             </span>
           );
@@ -391,6 +394,8 @@ export default function Approvals() {
   const isAdmin = user.role === "administrator";
   const userStaffRole = user.staffStage || (isAdmin ? "Admin" : null);
 
+  const isHead = user.role === "staff" && userStaffRole?.trim().toLowerCase() === "head";
+
   const { data: rawStages } = useResource<ApprovalStageItem[]>("/approvals/stages", []);
   const allStages = Array.isArray(rawStages) ? rawStages : [];
 
@@ -404,7 +409,7 @@ export default function Approvals() {
   const [flash, setFlash] = useState<string | null>(null);
 
   // Dynamic board columns derived from active stages
-  const boardColumns = useMemo(() => {
+  const activeColumns = useMemo(() => {
     if (allStages.length > 0) {
       const active = allStages
         .filter((s) => s.is_active !== false)
@@ -432,9 +437,22 @@ export default function Approvals() {
     }));
   }, [allStages]);
 
+  // A pending submission can still use a renamed or retired workflow stage.
+  const boardColumns = [...activeColumns];
+  for (const item of queue) {
+    if (!boardColumns.some((col) => col.label === item.stage)) {
+      boardColumns.push({
+        key: item.stage,
+        label: item.stage,
+        role_name: item.stageRole || item.stage,
+        color: getStageColor(item.stage, item),
+      });
+    }
+  }
+
   const open = queue.find((it) => it.id === openId) ?? null;
   const openStatus = open ? stageStatus(open, userStaffRole) : null;
-  const next = useMemo(() => (open ? getNextStage(open) : undefined), [open]);
+  const next = useMemo(() => (open && !isHead ? getNextStage(open) : undefined), [open, isHead]);
 
   const isTerminal = useMemo(() => {
     if (!open) return false;
@@ -447,8 +465,8 @@ export default function Approvals() {
 
   const canAct =
     !!open &&
-    (open.status === "Pending" || (isTerminal && open.status !== "Approved")) &&
-    (isAdmin || matchesUserPosition(userStaffRole, open.stageRole, open.stage));
+    (open.status === "Pending" || (!isHead && isTerminal && open.status !== "Approved")) &&
+    (isAdmin || isHead || matchesUserPosition(userStaffRole, open.stageRole, open.stage));
 
   const q = query.trim().toLowerCase();
   const visible = queue.filter((it) => {
@@ -461,14 +479,13 @@ export default function Approvals() {
     );
   });
 
-  const column = (colLabel: string, colRole: string) =>
-    visible.filter((it) => it.stage === colLabel || it.stageRole === colRole || it.stage === colRole);
+  const column = (colLabel: string) => visible.filter((it) => it.stage === colLabel);
 
   const awaiting = userStaffRole
     ? queue.filter(
         (it) =>
           it.status === "Pending" &&
-          (isAdmin || matchesUserPosition(userStaffRole, it.stageRole, it.stage)),
+          (isAdmin || isHead || matchesUserPosition(userStaffRole, it.stageRole, it.stage)),
       ).length
     : 0;
   const inPipeline = queue.filter((it) => it.status === "Pending").length;
@@ -516,13 +533,14 @@ export default function Approvals() {
             remark.trim() ||
             (target
               ? `Approved at the ${item.stage} stage. Forwarded to ${target}.`
-              : "Approved at the final stage and cleared for payroll."),
+              : (isHead ? "Approved by Head and cleared for payroll." : "Approved at the final stage and cleared for payroll.")),
         },
       };
     });
 
     try {
-      await saveResource("/approvals", updatedQueue, "PUT");
+      if (isDemoMode) await saveResource("/approvals", updatedQueue, "PUT");
+      else await saveResource(`/approvals/${item.id}`, { action, remark: remark.trim() }, "PATCH");
       setQueue(updatedQueue);
     } catch (reason) {
       setFlash(reason instanceof Error ? reason.message : "Unable to save the decision.");
@@ -632,21 +650,23 @@ export default function Approvals() {
               <p className="text-[11.5px]" style={{ color: "#8fa394" }}>
                 {next
                   ? `Approving forwards this to ${next.label}.`
-                  : "Final stage — approving clears it for payroll."}
+                  : isHead ? "Approving skips all remaining stages and calculates payroll." : "Final stage — approving clears it for payroll."}
               </p>
               <div className="flex items-center gap-2 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => decide(open, "Disapprove")}
-                  className="h-9 px-4 rounded-xl text-[13px] font-semibold border transition-colors hover:bg-[#fdf3f2] cursor-pointer"
-                  style={{
-                    borderColor: "#edc9c5",
-                    color: "#c0392b",
-                    background: "#fff",
-                  }}
-                >
-                  Disapprove &amp; return
-                </button>
+                {!isHead && (
+                  <button
+                    type="button"
+                    onClick={() => decide(open, "Disapprove")}
+                    className="h-9 px-4 rounded-xl text-[13px] font-semibold border transition-colors hover:bg-[#fdf3f2] cursor-pointer"
+                    style={{
+                      borderColor: "#edc9c5",
+                      color: "#c0392b",
+                      background: "#fff",
+                    }}
+                  >
+                    Disapprove &amp; return
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => decide(open, "Approve")}
@@ -813,8 +833,8 @@ export default function Approvals() {
       {/* Pipeline board — dynamic columns per stage */}
       <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 2xl:grid-cols-4">
         {boardColumns.map((col) => {
-          const cards = column(col.label, col.role_name);
-          const isMine = isAdmin || matchesUserPosition(userStaffRole, col.role_name, col.label);
+          const cards = column(col.label);
+          const isMine = isAdmin || isHead || matchesUserPosition(userStaffRole, col.role_name, col.label);
           return (
             <div
               key={col.key}

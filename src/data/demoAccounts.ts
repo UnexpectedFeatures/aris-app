@@ -1,5 +1,5 @@
 export type UserRole = "administrator" | "professor" | "staff";
-export type StaffStage = "Checker" | "Secretary" | "HR" | "Accounting";
+export type StaffStage = "Checker" | "Secretary" | "HR" | "Accounting" | "Head";
 
 export interface UserAccount {
   id: string;
