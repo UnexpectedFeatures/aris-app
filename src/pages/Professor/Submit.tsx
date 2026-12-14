@@ -14,7 +14,7 @@ import {
 } from "@/components/SubmitUi";
 import { useAuth } from "@/app/authContext";
 import { useResource } from "@/hooks/useResource";
-import { loadResource, saveResource } from "@/services/dataSource";
+import { isDemoMode, loadResource, saveResource } from "@/services/dataSource";
 import { supabase } from "@/services/supabase";
 import { fetchProgramCodes } from "@/services/programService";
 import { fetchAllocatedProfessorCourses } from "@/services/professorCourses";
@@ -103,16 +103,32 @@ function getManilaDateParts(value: string | Date): ManilaDateParts | null {
   return { year: part("year"), month: part("month"), day: part("day") };
 }
 
+function getSubmissionYear(submission: any): number | undefined {
+  const timestamp =
+    submission?.created_at ||
+    submission?.record?.created_at ||
+    submission?.submitted ||
+    submission?.record?.reviewedAt ||
+    "";
+  const normalizedTimestamp =
+    typeof timestamp === "string"
+      ? timestamp.replace(/\s*·\s*/, " ")
+      : timestamp;
+  return getManilaDateParts(normalizedTimestamp)?.year;
+}
+
 function parsePeriodLabel(
   value: string,
   defaultYear?: number,
 ): PeriodParts | null {
   const match = value.match(
-    /^([A-Za-z]+)(?:\s+(\d{4}))?(?:\s+(I|II))?(?:\s+\([^)]*\))?$/i,
+    /^([A-Za-z]+)(?:\s+(\d{4}))?(?:\s+(I|II|Cycle\s+[12]))?(?:\s+\([^)]*\))?$/i,
   );
   if (!match) return null;
   const month = MONTH_NAMES.findIndex(
-    (name) => name.toLowerCase() === match[1].toLowerCase(),
+    (name) =>
+      name.toLowerCase() === match[1].toLowerCase() ||
+      name.slice(0, 3).toLowerCase() === match[1].toLowerCase(),
   );
   if (month < 0) return null;
   const year = match[2]
@@ -122,9 +138,9 @@ function parsePeriodLabel(
 
   let half: PeriodCycle | undefined = undefined;
   const rawHalf = (match[3] || "").toLowerCase();
-  if (rawHalf === "i") {
+  if (rawHalf === "i" || rawHalf === "cycle 1") {
     half = "I";
-  } else if (rawHalf === "ii") {
+  } else if (rawHalf === "ii" || rawHalf === "cycle 2") {
     half = "II";
   }
 
@@ -586,7 +602,7 @@ function hasActiveSubmissionStatus(record: any): boolean {
   )
     .trim()
     .toLowerCase();
-  return status !== "rejected" && status !== "returned";
+  return !["rejected", "returned", "disapproved", "declined"].includes(status);
 }
 
 function getApiErrorDetails(reason: unknown): {
@@ -776,21 +792,13 @@ export default function ProfSubmit() {
       reviseSubmission?.period ||
         reviseSubmission?.record?.period ||
         currentMonthName(),
-      getManilaDateParts(
-        reviseSubmission?.created_at ||
-          reviseSubmission?.record?.created_at ||
-          "",
-      )?.year,
+      getSubmissionYear(reviseSubmission),
     ),
   );
   const revisionPeriod = isRevision
     ? normalizePeriodLabel(
         reviseSubmission?.period || reviseSubmission?.record?.period || period,
-        getManilaDateParts(
-          reviseSubmission?.created_at ||
-            reviseSubmission?.record?.created_at ||
-            "",
-        )?.year,
+        getSubmissionYear(reviseSubmission),
       )
     : null;
   const [availablePeriods, setAvailablePeriods] = useState<string[]>([]);
@@ -858,14 +866,7 @@ export default function ProfSubmit() {
         records.forEach((r: any) => {
           const p = r?.period || r?.record?.period;
           if (p && typeof p === "string") {
-            const recordDate = getManilaDateParts(
-              r?.created_at ||
-                r?.record?.created_at ||
-                r?.submitted_at ||
-                r?.record?.submitted_at ||
-                "",
-            );
-            const parts = parsePeriodLabel(p, recordDate?.year);
+            const parts = parsePeriodLabel(p, getSubmissionYear(r));
             if (parts) {
               monthSet.add(`${parts.year}-${parts.month}`);
               if (parts.half && hasActiveSubmissionStatus(r)) {
@@ -919,7 +920,7 @@ export default function ProfSubmit() {
     void loadAvailableMonths();
   }, [user?.email]);
 
-  const lastAutoFilledMonth = useRef<string | null>(null);
+  const syncGeneration = useRef(0);
 
   // Auto-fill courses from Google Meet data when the selected period changes.
   useEffect(() => {
@@ -935,10 +936,12 @@ export default function ProfSubmit() {
       return;
     }
 
+    let cancelled = false;
     const runAutoFill = async () => {
       try {
         const meetings = await fetchMeetingsFromDb(user?.email);
 
+        if (cancelled) return;
         const filtered = meetings.filter((m) => {
           const rawDate = m.meeting_date || m.started_at || m.created_at;
           if (!rawDate) return false;
@@ -948,9 +951,6 @@ export default function ProfSubmit() {
         });
 
         if (filtered.length === 0) {
-          if (!isRevision) {
-            setCourses([]);
-          }
           return;
         }
 
@@ -1008,14 +1008,15 @@ export default function ProfSubmit() {
           };
         });
 
-        applyMeetAutofill(autofillItems, true);
-        lastAutoFilledMonth.current = period;
+        applyMeetAutofill(autofillItems);
+
       } catch (err) {
         console.warn("Auto-fill from Meet failed:", err);
       }
     };
 
     void runAutoFill();
+    return () => { cancelled = true; };
   }, [period, user?.email, monthsLoading, availableCourses.length]);
 
   // Course blocks in report
@@ -1056,11 +1057,7 @@ export default function ProfSubmit() {
         setPeriod(
           normalizePeriodLabel(
             reviseSubmission.period || reviseSubmission.record?.period,
-            getManilaDateParts(
-              reviseSubmission.created_at ||
-                reviseSubmission.record?.created_at ||
-                "",
-            )?.year,
+            getSubmissionYear(reviseSubmission),
           ),
         );
       }
@@ -1073,24 +1070,13 @@ export default function ProfSubmit() {
       if (reviseSubmission.record?.college) {
         setCollege(reviseSubmission.record.college);
       }
-      if (reviseSubmission.record?.notes) {
-        const rawNotes = reviseSubmission.record.notes;
-        if (!/disapprov|reject|returned/i.test(rawNotes)) {
-          setNotes(rawNotes);
-        } else {
-          setNotes("");
-        }
-      }
-      if (
-        reviseSubmission.record?.attachment &&
-        reviseSubmission.record.attachment !== "None"
-      ) {
-        const names = String(reviseSubmission.record.attachment)
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean)
-          .slice(0, 5);
-        setAttachments(names.map((name) => ({ name })));
+      const saved = reviseSubmission.record;
+      setNotes(saved?.notes ?? "");
+      setFieldOverrides(saved?.fieldOverrides ?? saved?.templateFields ?? {});
+      if (saved?.attachmentFiles?.length) {
+        setAttachments(saved.attachmentFiles);
+      } else if (saved?.attachment && saved.attachment !== "None") {
+        setAttachments(String(saved.attachment).split(", ").map((name) => ({ name })));
       }
       const parsed = parseTablesToCourseBlocks(
         reviseSubmission.record?.tables,
@@ -1240,7 +1226,6 @@ export default function ProfSubmit() {
   // Core handler to apply autofilled info from Google Meet to Teaching Load courses
   const applyMeetAutofill = (
     items: MeetTeachingLoadAutofill[],
-    replace = false,
   ) => {
     const selectedPeriod = parsePeriodLabel(period);
 
@@ -1254,14 +1239,11 @@ export default function ProfSubmit() {
       : items || [];
 
     if (validItems.length === 0) {
-      if (replace && !isRevision) {
-        setCourses([]);
-      }
       return;
     }
 
     setCourses((prevCourses) => {
-      const updated = replace ? [] : [...prevCourses];
+      const updated = [...prevCourses];
 
       for (const item of validItems) {
         const itemTopicUpper = (
@@ -1432,6 +1414,7 @@ export default function ProfSubmit() {
 
   // Real-time listener & initial check for Google Meet autofills (scoped to authenticated professor)
   useEffect(() => {
+    if (isRevision) return;
     const userKey = user?.email || user?.id;
     const pending = getPendingMeetTeachingLoadAutofills(userKey);
     if (pending && pending.length > 0) {
@@ -1444,10 +1427,14 @@ export default function ProfSubmit() {
             parts,
             parts.day <= 15 ? "I" : "II",
           );
-          setPeriod(targetPeriod);
+          if (targetPeriod !== period) {
+            setCourses([]);
+            setPeriod(targetPeriod);
+          } else {
+            applyMeetAutofill(pending);
+          }
         }
       }
-      applyMeetAutofill(pending);
     }
 
     const handler = (e: Event) => {
@@ -1469,7 +1456,11 @@ export default function ProfSubmit() {
                 parts,
                 parts.day <= 15 ? "I" : "II",
               );
-              setPeriod(targetPeriod);
+              if (targetPeriod !== period) {
+                setCourses([]);
+                setPeriod(targetPeriod);
+                return;
+              }
             }
           }
           applyMeetAutofill([evtDetail]);
@@ -1481,10 +1472,17 @@ export default function ProfSubmit() {
     return () => {
       window.removeEventListener("aris:meet-autofill-added", handler);
     };
-  }, [user?.email, user?.id]);
+  }, [user?.email, user?.id, isRevision, period]);
 
   // Manual sync button to pull recent completed Google Meet session into teaching load for the selected period
+  useEffect(() => {
+    syncGeneration.current++;
+    setIsSyncingMeet(false);
+    return () => { syncGeneration.current++; };
+  }, [period, user?.email]);
+
   const handleSyncFromGoogleMeet = async () => {
+    const generation = ++syncGeneration.current;
     setIsSyncingMeet(true);
     try {
       const selectedPeriod = parsePeriodLabel(period);
@@ -1505,6 +1503,7 @@ export default function ProfSubmit() {
 
       // 2. Fetch completed meetings from DB scoped to this professor and filter for selectedPeriod
       const dbMeetings = await fetchMeetingsFromDb(user?.email);
+      if (generation !== syncGeneration.current) return;
       const userEmailLower = (user?.email || "").toLowerCase().trim();
       const completedForPeriod = (dbMeetings || []).filter((m) => {
         const isFinished =
@@ -1603,18 +1602,15 @@ export default function ProfSubmit() {
           message: `No Google Meet Found for ${period}`,
           details: `No completed Google Meet sessions were found for ${period}. Only sessions held within this period can be auto-filled.`,
         });
-        if (!isRevision) {
-          setCourses([]);
-        }
         setIsSyncingMeet(false);
         return;
       }
 
-      applyMeetAutofill(allItemsForPeriod, true);
+      applyMeetAutofill(allItemsForPeriod);
     } catch (err) {
       console.warn("Sync from Google Meet failed:", err);
     } finally {
-      setIsSyncingMeet(false);
+      if (generation === syncGeneration.current) setIsSyncingMeet(false);
     }
   };
 
@@ -1866,7 +1862,7 @@ export default function ProfSubmit() {
         if (typeof label !== "string" || !hasActiveSubmissionStatus(record)) {
           return false;
         }
-        const existing = parsePeriodLabel(label);
+        const existing = parsePeriodLabel(label, getSubmissionYear(record));
         return Boolean(
           existing &&
           existing.month === selected.month &&
@@ -1992,18 +1988,15 @@ export default function ProfSubmit() {
         topics:
           combinedTopics || "Course syllabus alignment and lecture execution",
         tasks: combinedTasks || "Lecture and Discussion, Activity",
-        notes:
-          notes && !/disapprov|reject|returned/i.test(notes)
-            ? notes
-            : isRevision
-              ? "Resubmitted with corrections."
-              : notes,
+        notes,
         attachment:
           attachments.length > 0
             ? attachments.map((a) => a.name).join(", ")
             : undefined,
         attachmentFile: attachments.find((a) => a.content) ?? undefined,
-        attachmentFiles: attachments.filter((a) => a.content),
+        attachmentFiles: attachments,
+        attachmentNames: attachments.map((file) => file.name),
+        fieldOverrides,
         reviewer: initialStage.role_name || initialStage.label,
         reviewedAt: now,
         remark: isRevision
@@ -2011,53 +2004,6 @@ export default function ProfSubmit() {
           : "Received and queued for review.",
       },
     };
-
-    // Synchronize local storage in demo mode so History immediately displays the revised submission
-    try {
-      const auditKeys = [
-        "aris:demo:/audit",
-        `aris:demo:/audit?email=${encodeURIComponent(user?.email || "")}`,
-      ];
-      for (const k of auditKeys) {
-        const stored = localStorage.getItem(k);
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          const isArr = Array.isArray(parsed);
-          const logs = isArr ? parsed : parsed?.logs || [];
-          const updated = logs.map((log: any) => {
-            const match =
-              (log.id && log.id === record.id) ||
-              (log.record?.reference && log.record.reference === reference);
-            if (match) {
-              return {
-                ...log,
-                result: "Pending",
-                action: "AR resubmitted · Returned for correction addressed",
-                time: now,
-                stage: initialStage.label,
-                stage_role: initialStage.role_name || initialStage.label,
-                stage_key: initialStage.stage_key,
-                approval_stage: initialStage.stage_key,
-                stage_order: initialStage.stage_order,
-                record: {
-                  ...log.record,
-                  ...record.record,
-                },
-              };
-            }
-            return log;
-          });
-          localStorage.setItem(
-            k,
-            JSON.stringify(isArr ? updated : { ...parsed, logs: updated }),
-          );
-        }
-      }
-    } catch (syncErr) {
-      console.warn("Could not sync local audit store:", syncErr);
-    }
-
-    if (await stopIfAlreadySubmitted()) return;
 
     // Build the filled AR document and attach it to the submission.
     let payload: Record<string, unknown>;
@@ -2091,6 +2037,53 @@ export default function ProfSubmit() {
     try {
       // Submit directly to accomplishment_reports (and report_entries)
       await saveResource("/professor/accomplishment-reports", payload);
+      if (isDemoMode && isRevision) {
+        // Synchronize local storage in demo mode so History immediately displays the revised submission
+        try {
+          const auditKeys = [
+            "aris:demo:/audit",
+            `aris:demo:/audit?email=${encodeURIComponent(user?.email || "")}`,
+          ];
+          for (const k of auditKeys) {
+            const stored = localStorage.getItem(k);
+            if (stored) {
+              const parsed = JSON.parse(stored);
+              const isArr = Array.isArray(parsed);
+              const logs = isArr ? parsed : parsed?.logs || [];
+              const updated = logs.map((log: any) => {
+                const match =
+                  (log.id && log.id === record.id) ||
+                  (log.record?.reference && log.record.reference === reference);
+                if (match) {
+                  return {
+                    ...log,
+                    result: "Pending",
+                    action: "AR resubmitted · Returned for correction addressed",
+                    time: now,
+                    stage: initialStage.label,
+                    stage_role: initialStage.role_name || initialStage.label,
+                    stage_key: initialStage.stage_key,
+                    approval_stage: initialStage.stage_key,
+                    stage_order: initialStage.stage_order,
+                    record: {
+                      ...log.record,
+                      ...(payload.record as typeof record.record),
+                      updatedAt: new Date().toISOString(),
+                    },
+                  };
+                }
+                return log;
+              });
+              localStorage.setItem(
+                k,
+                JSON.stringify(isArr ? updated : { ...parsed, logs: updated }),
+              );
+            }
+          }
+        } catch (syncErr) {
+          console.warn("Could not sync local audit store:", syncErr);
+        }
+      }
       navigate("/prof/history");
     } catch (reason) {
       const errorDetails = getApiErrorDetails(reason);
@@ -2105,25 +2098,8 @@ export default function ProfSubmit() {
         return;
       }
 
-      try {
-        await saveResource("/professor/submissions", payload);
-        navigate("/prof/history");
-      } catch (fallbackReason) {
-        const fallbackErrorDetails = getApiErrorDetails(fallbackReason);
-        const displayedReason =
-          fallbackErrorDetails.status === 409 ? fallbackReason : reason;
-        const displayedErrorDetails =
-          fallbackErrorDetails.status === 409
-            ? fallbackErrorDetails
-            : errorDetails;
-        setSubmitError(
-          displayedErrorDetails.message ||
-            (displayedReason instanceof Error
-              ? displayedReason.message
-              : "Unable to submit this record."),
-        );
-        setIsSubmitting(false);
-      }
+      setSubmitError(errorDetails.message || (reason instanceof Error ? reason.message : "Unable to submit this record."));
+      setIsSubmitting(false);
     }
   };
 
@@ -2422,7 +2398,7 @@ export default function ProfSubmit() {
                   You can edit teaching loads, class schedules, dates held,
                   topics, tasks, and upload new documents below. Resubmitting
                   will reset the status to <strong>Pending</strong> and return
-                  it to the <strong>Faculty Checker</strong> stage for review.
+                  it to the first stage of its approval workflow for review.
                 </p>
               </div>
             </div>
@@ -2504,7 +2480,10 @@ export default function ProfSubmit() {
                 <select
                   value={period}
                   onChange={(e) => {
-                    if (!isRevision) setPeriod(e.target.value);
+                    if (!isRevision) {
+                      setCourses([]);
+                      setPeriod(e.target.value);
+                    }
                   }}
                   className={`${inputCls} appearance-none pr-10`}
                   style={inputStyle}

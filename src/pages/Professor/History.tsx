@@ -840,19 +840,11 @@ export default function ProfHistory() {
         log.stage_role ||
         "Checker";
 
+      const result = log.result ?? log.status ?? log.record?.submissionStatus;
       const status: StatusKind =
-        log.result === "Missing"
-          ? "Flagged"
-          : log.result === "Approved"
-            ? "Approved"
-            : log.result === "Rejected" ||
-                log.result === "Disapproved" ||
-                log.status === "Rejected" ||
-                log.status === "Disapproved" ||
-                log.record?.submissionStatus === "Rejected" ||
-                log.record?.submissionStatus === "Disapproved"
-              ? "Rejected"
-              : "Pending";
+        result === "Missing" ? "Flagged" :
+        result === "Approved" ? "Approved" :
+        result === "Rejected" || result === "Disapproved" ? "Rejected" : "Pending";
 
       const units = log.target?.includes("·")
         ? log.target.split("·")[1].trim()
@@ -936,12 +928,10 @@ export default function ProfHistory() {
         const email = ((rec as any).email || "").toLowerCase().trim();
         return (
           (userEmail && email && email === userEmail) ||
-          (userName &&
-            fName &&
-            (fName.includes(userName) || userName.includes(fName)))
+          ((!userEmail || !email) && userName && fName === userName)
         );
       });
-      if (matched.length > 0) source = matched;
+      source = matched;
     }
 
     // Deduplicate so resubmissions or multiple database records for the same submission never duplicate
@@ -957,23 +947,13 @@ export default function ProfHistory() {
         uniqueMap.set(refKey, r);
       } else {
         const existing = uniqueMap.get(refKey)!;
-        const timeExisting =
-          new Date(
-            existing.record?.reviewedAt || existing.submitted,
-          ).getTime() || 0;
-        const timeCurrent =
-          new Date(r.record?.reviewedAt || r.submitted).getTime() || 0;
-        // Prefer the newest state. Pending resubmissions replace an older
-        // rejection, while an explicit rejected/disapproved state is preserved.
-        if (
-          timeCurrent > timeExisting ||
-          (r.status === "Pending" &&
-            (existing.status === "Rejected" ||
-              existing.status === "Disapproved")) ||
-          ((r.status === "Rejected" || r.status === "Disapproved") &&
-            existing.status !== "Rejected" &&
-            existing.status !== "Disapproved")
-        ) {
+        const timestamp = (item: HistoryRecord) => {
+          const raw = (item.record as { updatedAt?: string })?.updatedAt || item.record?.reviewedAt || item.submitted;
+          return Date.parse(raw.replace(/\s*·\s*/, " ")) || 0;
+        };
+        const current = timestamp(r);
+        const prior = timestamp(existing);
+        if (current > prior || (current === prior && r.status === "Pending" && (existing.status === "Rejected" || existing.status === "Disapproved"))) {
           uniqueMap.set(refKey, r);
         }
       }
