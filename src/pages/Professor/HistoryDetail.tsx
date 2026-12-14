@@ -147,7 +147,9 @@ export default function HistoryDetail() {
   const { row, idx } = resolved;
   const isRejected = row.status === "Rejected" || row.status === "Disapproved";
   const handleRevise = () => {
-    navigate("/prof/submit", { state: { reviseSubmission: row } });
+    const submitPath =
+      row.type === "DTR" ? "/prof/submit/dtr" : "/prof/submit";
+    navigate(submitPath, { state: { reviseSubmission: row } });
   };
 
   const detailContent = (

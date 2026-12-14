@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router";
-import { Loader2, Send } from "lucide-react";
-import { dtrTable } from "@/components/ui";
+import { useLocation, useNavigate } from "react-router";
+import { Loader2, Pencil, Send } from "lucide-react";
+import { dtrTable, type RecordPayload } from "@/components/ui";
 import {
   SubmitPageHeader,
   StickyActionBar,
@@ -17,7 +17,7 @@ import {
 import { fetchBiometricsTransactions } from "@/services/biometricsService";
 import { useAuth } from "@/app/authContext";
 import { useResource } from "@/hooks/useResource";
-import { loadResource, saveResource } from "@/services/dataSource";
+import { isDemoMode, loadResource, saveResource } from "@/services/dataSource";
 import type { AuditApiResponse, AuditLog } from "@/data/demoAuditLogs";
 import DocxViewer from "@/components/DocxViewer";
 import {
@@ -28,8 +28,22 @@ import {
   type DtrExportData,
   type DtrExportRow,
 } from "@/services/dtrExportService";
+import {
+  parseDtrPeriodSelection,
+  type DtrPeriod,
+} from "@/utils/dtrPeriod";
 
-type DtrPeriod = "first-half" | "second-half";
+type DtrRevisionSubmission = {
+  id?: string;
+  period?: string;
+  stage?: string;
+  remark?: string;
+  record?: Partial<RecordPayload> & { id?: string };
+};
+
+type DtrLocationState = {
+  reviseSubmission?: DtrRevisionSubmission;
+};
 
 type PunchRecord = {
   punch_time: string;
@@ -128,10 +142,35 @@ const fieldClass =
 
 export default function DtrSubmitPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const reviseSubmission = (
+    location.state as DtrLocationState | null
+  )?.reviseSubmission;
+  const isRevision = Boolean(reviseSubmission);
+  const revisionPeriod = parseDtrPeriodSelection(
+    reviseSubmission?.period || reviseSubmission?.record?.period,
+  );
+  const revisionRef =
+    reviseSubmission?.record?.reference ||
+    reviseSubmission?.id ||
+    reviseSubmission?.record?.id ||
+    "";
+  const revisionReason =
+    reviseSubmission?.record?.remark ||
+    reviseSubmission?.remark ||
+    "Returned for faculty correction. Please review the DTR and resubmit.";
+  const revisionReviewer =
+    reviseSubmission?.record?.reviewer ||
+    reviseSubmission?.stage ||
+    "Faculty Checker";
   const { user } = useAuth();
   const s = useTransactionsStore();
-  const [month, setMonth] = useState(currentMonth);
-  const [period, setPeriod] = useState<DtrPeriod>("first-half");
+  const [month, setMonth] = useState(
+    () => revisionPeriod?.month ?? currentMonth(),
+  );
+  const [period, setPeriod] = useState(
+    () => revisionPeriod?.period ?? "first-half",
+  );
   const [loaded, setLoaded] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [submitNotice, setSubmitNotice] = useState<string | null>(null);
@@ -219,16 +258,20 @@ export default function DtrSubmitPage() {
       const months = Array.from(monthSet).sort();
       setAvailableMonths(months);
 
-      // Default to current month if it has data, else first available month
-      const current = currentMonth();
-      if (months.includes(current)) {
-        setMonth(current);
-      } else if (months.length > 0) {
-        setMonth(months[0]);
+      if (!isRevision) {
+        // Default to current month if it has data, else first available month
+        const current = currentMonth();
+        if (months.includes(current)) {
+          setMonth(current);
+        } else if (months.length > 0) {
+          setMonth(months[0]);
+        }
       }
     } catch {
-      // Fall back to current month if discovery fails
-      setMonth(currentMonth());
+      if (!isRevision) {
+        // Fall back to current month if discovery fails
+        setMonth(currentMonth());
+      }
     } finally {
       setMonthsLoading(false);
     }
@@ -336,13 +379,15 @@ export default function DtrSubmitPage() {
     setSubmitError(null);
     setSubmitNotice(null);
 
-    // Check for existing submission in the same month/period
-    const { periodLabel } = getDtrDateRange(month, period);
-    const exists = await checkExistingSubmission(periodLabel);
-    if (exists && !duplicateModalConfirmed) {
-      setDuplicatePeriod(periodLabel);
-      setShowDuplicateModal(true);
-      return;
+    if (!isRevision) {
+      // Check for existing submission in the same month/period
+      const { periodLabel } = getDtrDateRange(month, period);
+      const exists = await checkExistingSubmission(periodLabel);
+      if (exists && !duplicateModalConfirmed) {
+        setDuplicatePeriod(periodLabel);
+        setShowDuplicateModal(true);
+        return;
+      }
     }
     await runSubmit();
   };
@@ -363,7 +408,12 @@ export default function DtrSubmitPage() {
       const punchCount = punches.length;
       const punchCountLabel = `${punchCount} punch record${punchCount === 1 ? "" : "s"}`;
 
-      const reference = `DTR-${Date.now()}`;
+      const reference = isRevision
+        ? revisionRef || `DTR-${Date.now()}`
+        : `DTR-${Date.now()}`;
+      const existingId = isRevision
+        ? reviseSubmission?.id || reviseSubmission?.record?.id || reference
+        : undefined;
       const now = new Date().toLocaleString();
       const facultyName = user?.name?.toUpperCase() ?? "Faculty";
       const facultyNumber = user?.employee_id ?? "—";
@@ -381,9 +431,9 @@ export default function DtrSubmitPage() {
       ];
 
       const record = {
-        id: reference,
+        id: existingId || reference,
         reference,
-        is_revision: false,
+        is_revision: isRevision,
         type: "DTR" as const,
         period: periodLabel,
         units: punchCountLabel,
@@ -398,11 +448,14 @@ export default function DtrSubmitPage() {
         facultyEmail: user?.email,
         facultyName,
         facultyNumber,
-        event: `DTR submitted · ${periodLabel}`,
+        event: isRevision
+          ? `DTR resubmitted with corrections · ${periodLabel}`
+          : `DTR submitted · ${periodLabel}`,
         // For the dedicated dtr-submissions endpoint:
         periodStart: startDate,
         periodEnd: endDate,
         record: {
+          id: existingId,
           period: periodLabel,
           reference,
           email: user?.email,
@@ -415,7 +468,9 @@ export default function DtrSubmitPage() {
           attachment: undefined as string | undefined,
           reviewer: initialStage.role_name || initialStage.label,
           reviewedAt: now,
-          remark: "Received and queued for review.",
+          remark: isRevision
+            ? `Resubmitted with corrections. Queued for ${initialStage.role_name || initialStage.label} review.`
+            : "Received and queued for review.",
         },
       };
 
@@ -449,7 +504,11 @@ export default function DtrSubmitPage() {
         return;
       }
 
-      await saveResource("/professor/dtr-submissions", payload);
+      await saveResource(
+        "/professor/dtr-submissions",
+        payload,
+        isDemoMode && isRevision ? "PUT" : "POST",
+      );
 
       // Sync local demo audit store so History immediately shows the new submission
       try {
@@ -463,12 +522,14 @@ export default function DtrSubmitPage() {
           .join("")
           .slice(0, 2)
           .toUpperCase();
-        const newAuditEntry = {
-          id: reference,
+        const newAuditEntry: AuditLog = {
+          id: existingId || reference,
           actor: facultyName,
           init: initials,
           type: "DTR",
-          action: `DTR submitted · ${periodLabel}`,
+          action: isRevision
+            ? "DTR resubmitted · Returned for correction addressed"
+            : `DTR submitted · ${periodLabel}`,
           target: `${periodLabel} · ${punchCountLabel}`,
           time: now,
           result: "Pending",
@@ -485,11 +546,21 @@ export default function DtrSubmitPage() {
             if (stored) {
               const parsed = JSON.parse(stored) as unknown;
               const isArr = Array.isArray(parsed);
-              const logs: unknown[] = isArr
-                ? (parsed as unknown[])
-                : (((parsed as Record<string, unknown>)?.logs as unknown[]) ??
-                  []);
-              const next = [newAuditEntry, ...logs];
+              const logs: AuditLog[] = isArr
+                ? (parsed as AuditLog[])
+                : ((parsed as AuditApiResponse)?.logs ?? []);
+              const updated = logs.map((log) => {
+                const matches =
+                  (Boolean(existingId) && log.id === existingId) ||
+                  log.record?.reference === reference;
+                if (!isRevision || !matches) return log;
+                return {
+                  ...log,
+                  ...newAuditEntry,
+                  record: { ...log.record, ...newAuditEntry.record },
+                };
+              });
+              const next = isRevision ? updated : [newAuditEntry, ...logs];
               localStorage.setItem(
                 k,
                 JSON.stringify(
@@ -520,6 +591,12 @@ export default function DtrSubmitPage() {
 
   /* ── Preview (DTR format + punches appended as a new page) ── */
   const canExport = !profileLoading && loaded && !loading && !error && records.length > 0;
+  const selectableMonths =
+    isRevision &&
+    revisionPeriod &&
+    !availableMonths.includes(revisionPeriod.month)
+      ? [...availableMonths, revisionPeriod.month].sort()
+      : availableMonths;
 
   const handlePreview = async () => {
     setIsPreparing(true);
@@ -610,9 +687,43 @@ export default function DtrSubmitPage() {
     <div className="mx-auto max-w-[1180px] pb-6">
       <SubmitPageHeader
         kind="DTR"
-        title="Submit DTR"
-        subtitle="Review your biometric transactions for a semi-monthly period."
+        showSwitcher={!isRevision}
+        title={isRevision ? "Revise & Resubmit DTR" : "Submit DTR"}
+        subtitle={
+          isRevision
+            ? `Make corrections to submission ${revisionRef} and resubmit it for review.`
+            : "Review your biometric transactions for a semi-monthly period."
+        }
       />
+
+      {isRevision && (
+        <div className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-5 shadow-sm">
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl border border-amber-200 bg-amber-100 text-amber-700">
+              <Pencil className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-[15px] font-bold text-amber-900">
+                Returned DTR ({revisionRef})
+              </h2>
+              <p className="mt-3 text-[11px] font-bold uppercase tracking-wider text-amber-700">
+                Reviewer feedback
+              </p>
+              <p className="mt-1 text-[13px] font-semibold leading-relaxed text-amber-950">
+                {revisionReason}
+              </p>
+              <p className="mt-1.5 text-[11.5px] text-amber-800">
+                Returned by: <span className="font-semibold">{revisionReviewer}</span>
+              </p>
+              <p className="mt-2.5 text-[12px] leading-snug text-amber-800">
+                Review the biometric transactions and preview the document for
+                this period. Resubmitting rebuilds the DTR and resets its status
+                to <strong>Pending</strong> at the first approval stage.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showDuplicateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm bg-black/40">
@@ -664,14 +775,14 @@ export default function DtrSubmitPage() {
               value={month}
               onChange={(e) => setMonth(e.target.value)}
               className={fieldClass}
-              disabled={monthsLoading}
+              disabled={monthsLoading || isRevision}
             >
               {monthsLoading ? (
                 <option disabled>Loading months…</option>
-              ) : availableMonths.length === 0 ? (
+              ) : selectableMonths.length === 0 ? (
                 <option disabled>No transactions found</option>
               ) : (
-                availableMonths.map((m) => {
+                selectableMonths.map((m) => {
                   const [yr, mo] = m.split("-");
                   const monthName = new Date(`${yr}-${mo}-01`).toLocaleString(
                     "en-PH",
@@ -695,6 +806,7 @@ export default function DtrSubmitPage() {
               value={period}
               onChange={(e) => setPeriod(e.target.value as DtrPeriod)}
               className={fieldClass}
+              disabled={isRevision}
             >
               <option value="first-half">1–15</option>
               <option value="second-half">16–end of month</option>
@@ -841,7 +953,14 @@ export default function DtrSubmitPage() {
         )}
       </section>
 
-      <StickyActionBar status="Review your records before submitting">
+      <StickyActionBar
+        tone={isRevision ? "danger" : "brand"}
+        status={
+          isRevision
+            ? `Revision mode: ${revisionRef}`
+            : "Review your records before submitting"
+        }
+      >
         <button
           type="button"
           disabled={!canExport || isPreparing || isExporting}
@@ -852,7 +971,7 @@ export default function DtrSubmitPage() {
         </button>
         <button
           type="button"
-          onClick={() => navigate("/prof/submit")}
+          onClick={() => navigate(isRevision ? "/prof/history" : "/prof/submit")}
           className={actionBtn.ghost}
         >
           Cancel
@@ -868,7 +987,7 @@ export default function DtrSubmitPage() {
             !!error ||
             records.length === 0
           }
-          className={actionBtn.primary}
+          className={isRevision ? actionBtn.danger : actionBtn.primary}
         >
           {isSubmitting ? (
             <>
@@ -877,8 +996,17 @@ export default function DtrSubmitPage() {
             </>
           ) : (
             <>
-              <Send className="h-4 w-4" />
-              Submit DTR
+              {isRevision ? (
+                <>
+                  <Pencil className="h-4 w-4" />
+                  Resubmit with Changes
+                </>
+              ) : (
+                <>
+                  <Send className="h-4 w-4" />
+                  Submit DTR
+                </>
+              )}
             </>
           )}
         </button>

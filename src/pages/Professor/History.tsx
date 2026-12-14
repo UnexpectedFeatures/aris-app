@@ -798,7 +798,11 @@ export default function ProfHistory() {
   const { user } = useAuth();
 
   const handleRevise = (recordToRevise: HistoryRecord) => {
-    navigate("/prof/submit", { state: { reviseSubmission: recordToRevise } });
+    const submitPath =
+      recordToRevise.type === "DTR" ? "/prof/submit/dtr" : "/prof/submit";
+    navigate(submitPath, {
+      state: { reviseSubmission: recordToRevise },
+    });
   };
 
   const openDetail = (row: HistoryRecord, idx: number) => {
