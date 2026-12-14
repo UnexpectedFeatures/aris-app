@@ -26,6 +26,12 @@ export default function MeetSessionHost() {
     return () => clearTimeout(timer);
   }, [notice?.id]);
 
+  useEffect(() => {
+    if (!verify.open || verify.phase !== "failed" || !verify.retryable) return;
+    const timer = setTimeout(() => void runScan(), 1200);
+    return () => clearTimeout(timer);
+  }, [verify.open, verify.phase, verify.retryable]);
+
   return (
     <>
       {notice && (
@@ -46,7 +52,7 @@ export default function MeetSessionHost() {
             <GhostButton className="meet-cancel-button" onClick={cancelVerify}>
               {verify.purpose === "in" ? "Cancel" : "Skip for now"}
             </GhostButton>
-            {verify.phase === "failed" && (
+            {verify.phase === "failed" && !verify.retryable && (
               <PrimaryButton onClick={() => void runScan()}>
                 <Fingerprint className="h-4 w-4" />
                 Try again
@@ -72,7 +78,14 @@ export default function MeetSessionHost() {
             />
           </div>
           {verify.phase === "failed" ? (
-            <p className="text-[13px] text-red-700">{verify.error}</p>
+            <>
+              <p className="text-[13px] text-red-700">{verify.error}</p>
+              {verify.retryable && (
+                <p className="text-[12px] text-[#8fa394]" aria-live="polite">
+                  Retrying automatically. Place your finger when prompted.
+                </p>
+              )}
+            </>
           ) : (
             <p
               className="text-[13px] font-semibold text-[#111c14]"

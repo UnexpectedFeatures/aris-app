@@ -28,6 +28,7 @@ export type VerifyState = {
   purpose: VerifyPurpose;
   phase: "idle" | "scanning" | "failed";
   error: string | null;
+  retryable: boolean;
 };
 
 export type MeetHost = {
@@ -63,6 +64,7 @@ const SCAN_TEXT: Record<string, string> = {
   sensor_unavailable: "Fingerprint sensor is not connected.",
   busy: "The authenticator is busy with another operation.",
 };
+const AUTO_RETRY_SCAN_CODES = new Set(Object.keys(SCAN_TEXT));
 
 /* ─── Tauri / URL helpers ──────────────────────────────────────────────────── */
 
@@ -124,7 +126,13 @@ async function closeInAppMeet() {
 
 let state: MeetState = {
   activeCall: null,
-  verify: { open: false, purpose: "in", phase: "idle", error: null },
+  verify: {
+    open: false,
+    purpose: "in",
+    phase: "idle",
+    error: null,
+    retryable: false,
+  },
   transcript: [],
   notice: null,
   meetingsVersion: 0,
@@ -175,7 +183,7 @@ let scanId = 0;
 
 export async function runScan() {
   const id = ++scanId;
-  setVerify({ phase: "scanning", error: null });
+  setVerify({ phase: "scanning", error: null, retryable: false });
   try {
     const connection = await authenticatorApi.connectionStatus();
     if (id !== scanId) return;
@@ -197,7 +205,11 @@ export async function runScan() {
     const match = await authenticatorApi.send("match", { timeoutMs: 10000 });
     if (id !== scanId) return;
     if (!matchesFingerprintRegistration(match, deviceId, registration)) {
-      throw new Error("Fingerprint does not match your ARIS account.");
+      throw {
+        code: "no_match",
+        message: "Fingerprint does not match your ARIS account.",
+        retryable: true,
+      };
     }
 
     const ts = new Date().toISOString();
@@ -214,6 +226,7 @@ export async function runScan() {
     setVerify({
       phase: "failed",
       error: SCAN_TEXT[err.code] ?? err.message,
+      retryable: err.retryable || AUTO_RETRY_SCAN_CODES.has(err.code),
     });
   }
 }
@@ -222,7 +235,13 @@ export async function runScan() {
 function requestVerify(purpose: VerifyPurpose) {
   return new Promise<string | null>((resolve) => {
     verifyResolve = resolve;
-    setVerify({ open: true, purpose, phase: "idle", error: null });
+    setVerify({
+      open: true,
+      purpose,
+      phase: "idle",
+      error: null,
+      retryable: false,
+    });
     void runScan();
   });
 }
@@ -232,7 +251,7 @@ export function cancelVerify() {
   void authenticatorApi.send("cancel").catch(() => {});
   const resolve = verifyResolve;
   verifyResolve = null;
-  setVerify({ open: false, phase: "idle", error: null });
+  setVerify({ open: false, phase: "idle", error: null, retryable: false });
   resolve?.(null);
 }
 
