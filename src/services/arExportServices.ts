@@ -28,6 +28,7 @@ export type ArExportData = {
   facultyName: string;
   facultyNumber: string;
   college: string;
+  campus?: string;
   notes?: string;
   courses: ArExportCourse[];
 };
@@ -38,6 +39,7 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /** Field names (normalized) that prefill from data already on the page. */
 const PREFILL: [string[], (d: ArExportData) => string][] = [
+  [["universitybranch", "universitycampus", "campus", "branch"], (d) => d.campus ?? ""],
   [["period", "reportingperiod"], (d) => d.period],
   [["name", "facultyname", "submittedby"], (d) => d.facultyName],
   [

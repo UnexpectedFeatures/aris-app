@@ -9,6 +9,7 @@ export type ProfileModalData = {
   lastname: string;
   email: string;
   department?: string;
+  defaultCampus?: string;
   roleOrRank?: string;
   status?: string;
   phone?: string;
@@ -170,6 +171,7 @@ export default function ProfileDetailsModal({
         middlename: data.middlename || "",
         lastname: data.lastname || "",
         email: data.email || "",
+        defaultCampus: data.defaultCampus,
         department: data.department || "",
         roleOrRank: data.roleOrRank || "",
         status: data.status || "Active",
@@ -565,6 +567,21 @@ export default function ProfileDetailsModal({
             {/* account */}
             <Section title="Account">
               <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 [&>*]:min-w-0">
+                {formData.defaultCampus !== undefined && (
+                  <label className={LABEL}>
+                    Default campus
+                    <select
+                      className={fieldClass}
+                      disabled={!isEditing}
+                      value={formData.defaultCampus}
+                      onChange={(event) => setFormData({ ...formData, defaultCampus: event.target.value })}
+                    >
+                      {["CONGRESS", "SOUTH", "CAMARIN", "BAGONG SILANG"].map((campus) => (
+                        <option key={campus} value={campus}>{campus}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <div>
                   <label className={LABEL}>Department</label>
                   {isEditing &&

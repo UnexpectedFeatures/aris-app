@@ -152,7 +152,7 @@ export default function DtrSubmitPage() {
   const [availableMonths, setAvailableMonths] = useState<string[]>([]);
   const [monthsLoading, setMonthsLoading] = useState(true);
 
-  const { data: profile } = useResource<{ department?: string | null }>(
+  const { data: profile } = useResource<{ department?: string | null; default_campus?: string }>(
     "/users/me/profile",
     {},
   );
@@ -334,9 +334,10 @@ export default function DtrSubmitPage() {
       facultyName: user?.name?.toUpperCase() ?? "Faculty",
       facultyNumber: user?.employee_id ?? "—",
       college: dtrCollege,
+      campus: profile?.default_campus,
       rows: [],
     };
-  }, [month, period, user?.name, user?.employee_id, dtrCollege]);
+  }, [month, period, user?.name, user?.employee_id, dtrCollege, profile?.default_campus]);
 
   const fieldValues = useMemo(
     () => resolveFieldValues(templateFields, fieldOverrides, fieldData),

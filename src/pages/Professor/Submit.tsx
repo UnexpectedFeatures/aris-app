@@ -653,6 +653,7 @@ export function parseTablesToCourseBlocks(
   tables?: any[],
   defaultTopics?: string,
   defaultTasks?: string,
+  defaultCampus = "CONGRESS",
 ): CourseBlock[] {
   if (!tables || !Array.isArray(tables) || tables.length === 0) {
     return [];
@@ -681,7 +682,7 @@ export function parseTablesToCourseBlocks(
           units: row[2] ?? 3,
           days: String(row[3] || "MON | THU"),
           time: String(row[4] || ""),
-          campus: String(row[5] || "CONGRESS"),
+          campus: String(row[5] || defaultCampus),
         }))
       : [];
 
@@ -704,7 +705,7 @@ export function parseTablesToCourseBlocks(
                 units: 3,
                 days: "MON | THU",
                 time: "",
-                campus: "CONGRESS",
+                campus: defaultCampus,
               },
             ],
     };
@@ -712,6 +713,12 @@ export function parseTablesToCourseBlocks(
 }
 
 export default function ProfSubmit() {
+  const { data, loading } = useResource<{ default_campus?: string }>("/users/me/profile", {});
+  if (loading) return <p className="p-4 text-sm">Loading professor profile?</p>;
+  return <SubmissionForm defaultCampus={data?.default_campus || "CONGRESS"} />;
+}
+
+function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
@@ -1001,7 +1008,7 @@ export default function ProfSubmit() {
               m.info ||
               `${parsed.courseCode} ONLINE CLASS LECTURE & DISCUSSION`,
             tasks: "Lecture and Discussion, Activity",
-            campus: m.campus || "CONGRESS",
+            campus: m.campus || defaultCampus,
             createdAt: m.created_at || new Date().toISOString(),
           };
         });
@@ -1024,11 +1031,12 @@ export default function ProfSubmit() {
         reviseSubmission.record.tables,
         reviseSubmission.record.topics,
         reviseSubmission.record.tasks,
+        defaultCampus,
       );
       if (parsed.length > 0) return parsed;
     }
     return [];
-  }, [reviseSubmission]);
+  }, [reviseSubmission, defaultCampus]);
 
   const [courses, setCourses] = useState<CourseBlock[]>(initialCourses);
   const [heldDateErrors, setHeldDateErrors] = useState<Record<string, string>>(
@@ -1080,12 +1088,13 @@ export default function ProfSubmit() {
         reviseSubmission.record?.tables,
         reviseSubmission.record?.topics,
         reviseSubmission.record?.tasks,
+        defaultCampus,
       );
       if (parsed.length > 0) {
         setCourses(parsed);
       }
     }
-  }, [reviseSubmission]);
+  }, [reviseSubmission, defaultCampus]);
 
   useEffect(() => {
     if (monthsLoading) return;
@@ -1325,7 +1334,7 @@ export default function ProfSubmit() {
               units: item.units || rows[rowIdx].units,
               days: targetDays,
               time: formattedTime || rows[rowIdx].time,
-              campus: rows[rowIdx].campus || item.campus || "CONGRESS",
+              campus: rows[rowIdx].campus || item.campus || defaultCampus,
             };
           } else {
             rows.push({
@@ -1335,7 +1344,7 @@ export default function ProfSubmit() {
               units: item.units || 3,
               days: item.meetingDay || "MON",
               time: item.meetingTime,
-              campus: item.campus || "CONGRESS",
+              campus: item.campus || defaultCampus,
             });
           }
 
@@ -1379,7 +1388,7 @@ export default function ProfSubmit() {
             units: courseUnits,
             days: item.meetingDay || "MON",
             time: item.meetingTime,
-            campus: item.campus || "CONGRESS",
+            campus: item.campus || defaultCampus,
           };
 
           const newCourseBlock: CourseBlock = {
@@ -1576,7 +1585,7 @@ export default function ProfSubmit() {
             durationMinutes: m.duration_minutes ?? 0,
             topics: m.info || meetTopic,
             tasks: "Lecture and Discussion, Activity",
-            campus: m.campus || "CONGRESS",
+            campus: m.campus || defaultCampus,
             createdAt: m.created_at || new Date().toISOString(),
           };
         });
@@ -1735,7 +1744,7 @@ export default function ProfSubmit() {
       setClassRowDraft({
         code: existingRow.code || targetCourse?.code || "",
         ...parseSectionValue(existingRow.section || ""),
-        campus: existingRow.campus || "CONGRESS",
+        campus: existingRow.campus || defaultCampus,
         dayTimes,
         units: String(existingRow.units || targetCourse?.units || 3),
         days: dayArr,
@@ -1746,7 +1755,7 @@ export default function ProfSubmit() {
         ...emptyClassRow,
         code: targetCourse?.code || "",
         units: String(targetCourse?.units || 5),
-        campus: "CONGRESS",
+        campus: defaultCampus,
         dayTimes: Object.fromEntries(
           emptyClassRow.days.map((day) => [day, { start: "", end: "" }]),
         ),
@@ -1881,7 +1890,7 @@ export default function ProfSubmit() {
     void requestFields("submit");
   };
 
-  const runSubmit = async () => {
+  const runSubmit = async (reviewedFields: string[]) => {
     setIsSubmitting(true);
     setSubmitError(null);
 
@@ -2010,7 +2019,7 @@ export default function ProfSubmit() {
         exportData,
         fieldOverrides,
       );
-      assertFieldsCurrent(fields);
+      assertFieldsCurrent(fields, reviewedFields);
       payload = {
         ...record,
         record: {
@@ -2120,10 +2129,12 @@ export default function ProfSubmit() {
       facultyName,
       facultyNumber,
       college,
+      campus: defaultCampus,
       notes,
       courses,
     }),
     [
+      defaultCampus,
       revisionPeriod,
       period,
       facultyName,
@@ -2161,14 +2172,14 @@ export default function ProfSubmit() {
   }, []);
 
   // The format may have been re-uploaded since the form was built.
-  const assertFieldsCurrent = (fields: string[]) => {
-    if (fields.join("\n") === templateFields.join("\n")) return;
+  const assertFieldsCurrent = (fields: string[], reviewedFields: string[]) => {
+    if (fields.join("\n") === reviewedFields.join("\n")) return;
     setTemplateFields(fields);
     throw new Error(
       "The AR format changed. Review the updated format fields, then try again.",
     );
   };
-  const handleExport = async (kind: "docx" | "pdf") => {
+  const handleExport = async (kind: "docx" | "pdf", reviewedFields: string[]) => {
     setIsExporting(true);
     setSubmitError(null);
     try {
@@ -2176,7 +2187,7 @@ export default function ProfSubmit() {
         exportData,
         fieldOverrides,
       );
-      assertFieldsCurrent(fields);
+      assertFieldsCurrent(fields, reviewedFields);
       const base = safeFileName(`AR_${facultyName}_${exportData.period}`);
 
       if (kind === "docx") {
@@ -2289,27 +2300,30 @@ export default function ProfSubmit() {
   /* ── Fill-in dialog shown before preview / export / submit ── */
   type FieldsAction = "preview" | "docx" | "pdf" | "submit";
   const [fieldsAction, setFieldsAction] = useState<FieldsAction | null>(null);
+  const [fieldsToFill, setFieldsToFill] = useState<string[]>([]);
 
-  const runAction = (action: FieldsAction) => {
+  const runAction = (action: FieldsAction, reviewedFields: string[]) => {
     if (action === "preview") setIsPreviewOpen(true);
-    else if (action === "submit") void runSubmit();
-    else void handleExport(action);
+    else if (action === "submit") void runSubmit(reviewedFields);
+    else void handleExport(action, reviewedFields);
   };
 
-  // Rescans the format, then asks for its fields. No {tags} → runs straight away.
   const requestFields = async (action: FieldsAction) => {
     const fields = await rescanTemplate();
-    if (fields.length === 0) {
-      runAction(action);
+    const values = resolveFieldValues(fields, fieldOverrides, exportData);
+    const missing = fields.filter((field) => !values[field].trim());
+    if (missing.length === 0) {
+      runAction(action, fields);
       return;
     }
+    setFieldsToFill(missing);
     setFieldsAction(action);
   };
 
   const confirmFields = () => {
     const action = fieldsAction;
     setFieldsAction(null);
-    if (action) runAction(action);
+    if (action) runAction(action, templateFields);
   };
   return (
     <div className="pb-6 max-w-[1180px] mx-auto">
@@ -3843,7 +3857,7 @@ export default function ProfSubmit() {
             </header>
 
             <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
-              {templateFields.map((field, i) => {
+              {fieldsToFill.map((field, i) => {
                 const value = fieldValues[field] ?? "";
                 return (
                   <div key={field}>

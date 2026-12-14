@@ -91,6 +91,7 @@ const defaultPreferences = { desktop: true, weekly: true, mentions: false };
 type UserProfileData = {
   id?: string;
   employee_id?: string;
+  default_campus?: string;
   firstname?: string;
   middlename?: string | null;
   lastname?: string;
@@ -165,6 +166,7 @@ export default function UserSettings() {
     return {
       id: p.id,
       employee_id: p.employee_id,
+      default_campus: p.default_campus,
       firstname: p.firstname || initialFirstName,
       middlename:
         p.middlename || (p.middlename === null ? "" : initialMiddleName),
@@ -275,13 +277,14 @@ export default function UserSettings() {
       lastname: profile.lastname,
       email: profile.email,
       department: profile.department || "",
+      defaultCampus: user.role === "professor" ? profile.default_campus : undefined,
       roleOrRank: profile.position || defaultPosition,
       status: profile.status || "Active",
       phone: profile.phone || "",
       address: profile.address || "",
       oauthConnected: profile.provider === "google",
     };
-  }, [profile, defaultPosition]);
+  }, [profile, defaultPosition, user.role]);
 
   const handleSaveProfile = async (updatedData: ProfileModalData) => {
     const patchPayload: Record<string, string | null> = {
@@ -293,6 +296,10 @@ export default function UserSettings() {
       phone: updatedData.phone?.trim() || null,
       address: updatedData.address?.trim() || null,
     };
+
+    if (user.role === "professor" && updatedData.defaultCampus) {
+      patchPayload.default_campus = updatedData.defaultCampus;
+    }
 
     if (updatedData.password?.trim()) {
       patchPayload.password = updatedData.password.trim();
@@ -649,13 +656,20 @@ export default function UserSettings() {
                 empty={!profile.lastname}
               />
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className={`grid grid-cols-1 gap-3 ${user.role === "professor" ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
               <Field label="Email address" value={profile.email} />
               <Field
                 label="Department"
                 value={profile.department || "Unassigned"}
                 empty={!profile.department}
               />
+              {user.role === "professor" && (
+                <Field
+                  label="Default campus"
+                  value={profile.default_campus || "Unassigned"}
+                  empty={!profile.default_campus}
+                />
+              )}
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field

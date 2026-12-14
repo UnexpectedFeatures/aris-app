@@ -506,7 +506,7 @@ export async function endMeet() {
         durationMinutes,
         topics: autofillTopic,
         tasks: autofillTask,
-        campus: "CONGRESS",
+        campus: "",
         createdAt: new Date().toISOString(),
       },
       hostEmail,

@@ -27,6 +27,7 @@ export type DtrExportData = {
   facultyName: string;
   facultyNumber: string;
   college: string;
+  campus?: string;
   rows: DtrExportRow[];
 };
 
@@ -36,6 +37,7 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /** Field names (normalized) that prefill from data already on the page. */
 const PREFILL: [string[], (d: DtrExportData) => string][] = [
+  [["universitybranch", "universitycampus", "campus", "branch"], (d) => d.campus ?? ""],
   [["period", "reportingperiod"], (d) => d.period],
   [["name", "facultyname", "submittedby"], (d) => d.facultyName],
   [
