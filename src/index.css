@@ -16,6 +16,146 @@ button {
   cursor: pointer;
 }
 
+.authenticator-panel {
+  transition:
+    box-shadow 180ms ease,
+    border-color 180ms ease;
+}
+
+.authenticator-panel:hover {
+  box-shadow: 0 7px 18px rgba(16, 32, 20, 0.09) !important;
+}
+
+.authenticator-hero {
+  transition: filter 180ms ease;
+}
+
+.authenticator-hero:hover {
+  filter: brightness(1.025);
+}
+
+.authenticator-hero-icon,
+.authenticator-status-icon {
+  transition: transform 180ms ease;
+}
+
+.authenticator-hero:hover .authenticator-hero-icon,
+.authenticator-panel:hover .authenticator-status-icon {
+  transform: scale(1.04);
+}
+
+.authenticator-stat-card {
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+.authenticator-stat-card:hover {
+  transform: translateY(-1px);
+  border-color: #cfe6d8;
+  background-color: #f7faf7;
+  box-shadow: 0 4px 12px rgba(16, 32, 20, 0.07);
+}
+
+.authenticator-detail-card {
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease,
+    background-color 160ms ease;
+}
+
+.authenticator-detail-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(16, 32, 20, 0.06);
+}
+
+.authenticator-tutorial-step {
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+.authenticator-tutorial-step:hover {
+  transform: translateX(2px);
+  border-color: #dcebe1;
+  background-color: #f7faf7;
+}
+
+.authenticator-status-info {
+  transition: box-shadow 160ms ease;
+}
+
+.authenticator-status-info:hover {
+  box-shadow: 0 2px 8px rgba(16, 32, 20, 0.07);
+}
+
+.authenticator-refresh-button {
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease,
+    color 150ms ease,
+    background-color 150ms ease;
+}
+
+.authenticator-refresh-button:enabled:hover {
+  color: #2f7043 !important;
+  box-shadow: 0 2px 6px rgba(16, 32, 20, 0.1);
+  transform: translateY(-1px);
+}
+
+.authenticator-refresh-button:enabled:active {
+  transform: translateY(0);
+}
+
+.authenticator-options-toggle {
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
+}
+
+.authenticator-options-toggle:hover,
+.authenticator-options[open] > .authenticator-options-toggle {
+  border-color: #dcebe1;
+  background-color: #f0f7f2;
+  color: #2f7043;
+}
+
+.authenticator-options-toggle:focus-visible {
+  outline: 2px solid #4a9d62;
+  outline-offset: 2px;
+}
+
+.authenticator-port-select {
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.authenticator-port-select:enabled:hover {
+  border-color: #b9d8c1;
+  background-color: #fff;
+}
+
+.authenticator-port-select:focus-visible {
+  border-color: #3a7d4e;
+  box-shadow: 0 0 0 3px rgba(58, 125, 78, 0.12);
+  outline: none;
+}
+
+.authenticator-port-select:disabled {
+  cursor: not-allowed;
+}
+
+.authenticator-port-refresh {
+  align-self: flex-end;
+  height: 2.5rem;
+}
+
 .announcement-filter-card,
 .announcement-pinned-card {
   transition: box-shadow 180ms ease;
@@ -218,6 +358,32 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .authenticator-panel,
+  .authenticator-hero,
+  .authenticator-hero-icon,
+  .authenticator-status-icon,
+  .authenticator-stat-card,
+  .authenticator-detail-card,
+  .authenticator-tutorial-step,
+  .authenticator-status-info,
+  .authenticator-refresh-button,
+  .authenticator-options-toggle,
+  .authenticator-port-select {
+    transition: none;
+  }
+
+  .authenticator-hero:hover,
+  .authenticator-hero:hover .authenticator-hero-icon,
+  .authenticator-panel:hover .authenticator-status-icon,
+  .authenticator-stat-card:hover,
+  .authenticator-detail-card:hover,
+  .authenticator-tutorial-step:hover,
+  .authenticator-refresh-button:enabled:hover,
+  .authenticator-refresh-button:enabled:active {
+    transform: none;
+    filter: none;
+  }
+
   .announcement-card,
   .announcement-read-toggle,
   .announcement-filter-tabs button,

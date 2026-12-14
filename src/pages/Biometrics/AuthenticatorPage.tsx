@@ -164,7 +164,7 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className={card}>
+    <section className={`${card} authenticator-panel`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2
@@ -188,7 +188,7 @@ function Section({
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl border border-[#eef1ef] bg-[#fafbfa] p-3">
+    <div className="authenticator-stat-card rounded-2xl border border-[#eef1ef] bg-[#fafbfa] p-3">
       <p className="text-[11.5px]" style={{ color: "#8fa394" }}>
         {label}
       </p>
@@ -222,7 +222,7 @@ function AuthenticatorHero({
 }) {
   return (
     <section
-      className="relative overflow-hidden rounded-3xl p-6 sm:p-8"
+      className="authenticator-hero relative overflow-hidden rounded-3xl p-6 sm:p-8"
       style={{
         backgroundColor: BRAND_DARK,
         backgroundImage: [
@@ -245,7 +245,7 @@ function AuthenticatorHero({
         }`}
       >
         <div className="flex items-start gap-4">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.08] text-[#8ed09d]">
+          <span className="authenticator-hero-icon flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.08] text-[#8ed09d]">
             <Fingerprint className="h-6 w-6" aria-hidden="true" />
           </span>
           <div className="pt-0.5">
@@ -312,7 +312,7 @@ function HowToUse({
   const completedCount = done.filter(Boolean).length;
 
   return (
-    <section className="rounded-3xl border border-[#e8eee9] bg-white p-5 shadow-[0_2px_8px_rgba(16,32,20,0.04)] sm:p-6">
+    <section className="authenticator-panel rounded-3xl border border-[#e8eee9] bg-white p-5 shadow-[0_2px_8px_rgba(16,32,20,0.04)] sm:p-6">
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 text-[#2f7043]">
@@ -361,7 +361,7 @@ function HowToUse({
             <li
               key={s.title}
               aria-current={isCurrent ? "step" : undefined}
-              className={`rounded-2xl border p-3.5 transition-colors ${
+              className={`authenticator-tutorial-step rounded-2xl border p-3.5 transition-colors ${
                 isCurrent
                   ? "border-[#cfe6d8] bg-[#f3f8f4]"
                   : isDone
@@ -411,7 +411,7 @@ function HowToUse({
         </div>
       )}
 
-      <div className="mt-5 rounded-2xl border border-[#eef1ef] bg-[#fafbfa] p-3.5">
+      <div className="authenticator-detail-card mt-5 rounded-2xl border border-[#eef1ef] bg-[#fafbfa] p-3.5">
         <div className="flex items-center gap-2">
           <CircleHelp className="h-4 w-4 shrink-0 text-[#5a6b5e]" aria-hidden="true" />
           <p className="text-[12px] font-semibold" style={{ color: "#111c14" }}>
@@ -511,7 +511,7 @@ function ProfessorAuthenticatorPage() {
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)]">
         <section
-          className={`overflow-hidden rounded-3xl border bg-white shadow-[0_2px_8px_rgba(16,32,20,0.04)] ${
+          className={`authenticator-panel overflow-hidden rounded-3xl border bg-white shadow-[0_2px_8px_rgba(16,32,20,0.04)] ${
             status.connected
               ? "border-[#cfe6d8]"
               : "border-[#e8eee9]"
@@ -521,7 +521,7 @@ function ProfessorAuthenticatorPage() {
             <div className="flex items-start justify-between gap-4">
               <div className="flex min-w-0 items-start gap-4">
                 <span
-                  className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${
+                  className={`authenticator-status-icon flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${
                     status.connected
                       ? "bg-[#eaf4ee] text-[#2f7043]"
                       : a.connecting || autoConnectPort
@@ -560,13 +560,13 @@ function ProfessorAuthenticatorPage() {
 
             {status.connected && dev && (
               <div className="mt-6 grid gap-2 border-t border-[#eef1ef] pt-5 sm:grid-cols-3">
-                <div className="rounded-2xl bg-[#f7faf7] p-3.5">
+                <div className="authenticator-detail-card rounded-2xl bg-[#f7faf7] p-3.5">
                   <p className="text-[11px] font-medium text-[#8fa394]">DEVICE ID</p>
                   <p className="mt-1 truncate text-[13px] font-semibold text-[#111c14]">
                     {dev.deviceId}
                   </p>
                 </div>
-                <div className="rounded-2xl bg-[#f7faf7] p-3.5">
+                <div className="authenticator-detail-card rounded-2xl bg-[#f7faf7] p-3.5">
                   <p className="text-[11px] font-medium text-[#8fa394]">FINGERPRINT SENSOR</p>
                   <p className="mt-1 text-[13px] font-semibold text-[#111c14]">
                     {info
@@ -576,7 +576,7 @@ function ProfessorAuthenticatorPage() {
                       : (dev.sensorStatus ?? "Checking…")}
                   </p>
                 </div>
-                <div className="rounded-2xl bg-[#f7faf7] p-3.5">
+                <div className="authenticator-detail-card rounded-2xl bg-[#f7faf7] p-3.5">
                   <p className="text-[11px] font-medium text-[#8fa394]">FIRMWARE</p>
                   <p className="mt-1 text-[13px] font-semibold text-[#111c14]">
                     {dev.firmwareVersion ?? "—"}
@@ -586,7 +586,7 @@ function ProfessorAuthenticatorPage() {
             )}
 
             {status.connected && (
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#f7faf7] px-4 py-3">
+              <div className="authenticator-detail-card mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#f7faf7] px-4 py-3">
                 <p className="text-[12px] text-[#5a6b5e]">
                   Connected on <span className="font-semibold text-[#111c14]">{status.portName}</span>
                 </p>
@@ -601,15 +601,15 @@ function ProfessorAuthenticatorPage() {
             )}
 
             {!status.connected && !a.connecting && (
-              <div className="mt-5 flex items-center gap-2 rounded-2xl border border-[#eef1ef] bg-[#fafbfa] px-4 py-3 text-[12px] text-[#738579]">
+              <div className="authenticator-detail-card mt-5 flex items-center gap-2 rounded-2xl border border-[#eef1ef] bg-[#fafbfa] px-4 py-3 text-[12px] text-[#738579]">
                 <CircleHelp className="h-4 w-4 shrink-0 text-[#5a6b5e]" aria-hidden="true" />
                 <span>ARIS keeps looking for your device while you work on other pages.</span>
               </div>
             )}
           </div>
 
-          <details className="group border-t border-[#eef1ef] bg-[#fcfdfc] px-5 py-4 sm:px-6">
-            <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-[13px] font-semibold text-[#2f7043]">
+          <details className="authenticator-options group border-t border-[#eef1ef] bg-[#fcfdfc] px-5 py-4 sm:px-6">
+            <summary className="authenticator-options-toggle flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 rounded-xl border border-transparent px-3 py-2 text-[13px] font-semibold text-[#2f7043]">
               <span className="flex items-center gap-2">
                 <Settings2 className="h-4 w-4" aria-hidden="true" />
                 Connection options
@@ -625,26 +625,29 @@ function ProfessorAuthenticatorPage() {
             <p className="mt-2 text-[12px] leading-relaxed text-[#8fa394]">
               Usually you won’t need this. Use manual selection if more than one device is connected or auto-connect fails.
             </p>
-            <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-              <select
-                className={`${input} min-w-0 flex-1`}
-                value={port}
-                onChange={(e) => setPort(e.target.value)}
-                disabled={status.connected || a.connecting}
-                aria-label="Select authenticator serial port"
-              >
-                <option value="">
-                  {a.ports.length ? "Choose a serial port…" : "No serial devices detected"}
-                </option>
-                {a.ports.map((p) => (
-                  <option key={p.name} value={p.name}>
-                    {p.name}
-                    {p.product ? ` — ${p.product}` : ""}
+            <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end">
+              <label className="grid min-w-0 flex-1 gap-1 text-[11px] font-semibold text-[#5a6b5e]">
+                Serial device
+                <select
+                  className={`${input} authenticator-port-select min-w-0 w-full cursor-pointer`}
+                  value={port}
+                  onChange={(e) => setPort(e.target.value)}
+                  disabled={status.connected || a.connecting}
+                  aria-label="Select authenticator serial port"
+                >
+                  <option value="">
+                    {a.ports.length ? "Choose a serial port…" : "No serial devices detected"}
                   </option>
-                ))}
-              </select>
+                  {a.ports.map((p) => (
+                    <option key={p.name} value={p.name}>
+                      {p.name}
+                      {p.product ? ` — ${p.product}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <button
-                className={`${btn} group inline-flex items-center justify-center gap-2`}
+                className={`${btn} authenticator-port-refresh authenticator-refresh-button group inline-flex items-center justify-center gap-2`}
                 onClick={() => void handleRefreshPorts()}
                 disabled={status.connected || a.connecting || refreshingPorts}
               >
@@ -793,25 +796,29 @@ function AdminAuthenticatorPage({
             title="USB connection"
             description="ARIS connects automatically when one device is detected. Use these controls as a manual fallback; opening the port may reboot the ESP32 (~3 s)."
           >
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                className={`${input} min-w-0 flex-1`}
-                value={port}
-                onChange={(e) => setPort(e.target.value)}
-                disabled={status.connected}
-              >
-                <option value="">
-                  {a.ports.length ? "Select a COM port" : "No devices detected"}
-                </option>
-                {a.ports.map((p) => (
-                  <option key={p.name} value={p.name}>
-                    {p.name}
-                    {p.product ? ` — ${p.product}` : ""}
-                  </option>
-                ))}
-              </select>
+            <div className="flex flex-wrap items-end gap-2">
+                <label className="grid min-w-0 flex-1 gap-1 text-xs text-[#8fa394]">
+                  Serial device
+                  <select
+                    className={`${input} authenticator-port-select min-w-0 w-full cursor-pointer`}
+                    value={port}
+                    onChange={(e) => setPort(e.target.value)}
+                    disabled={status.connected}
+                    aria-label="Select authenticator serial port"
+                  >
+                    <option value="">
+                      {a.ports.length ? "Select a COM port" : "No devices detected"}
+                    </option>
+                    {a.ports.map((p) => (
+                      <option key={p.name} value={p.name}>
+                        {p.name}
+                        {p.product ? ` — ${p.product}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               <button
-                className={btn}
+                  className={`${btn} authenticator-port-refresh authenticator-refresh-button`}
                 onClick={() => void a.refreshPorts()}
                 disabled={status.connected}
               >
@@ -857,7 +864,7 @@ function AdminAuthenticatorPage({
             title="Fingerprint sensor"
             action={
               <button
-                className={btn}
+                className={`${btn} authenticator-refresh-button`}
                 onClick={() => void a.refreshInfo()}
                 disabled={!status.connected || running}
               >
@@ -875,7 +882,7 @@ function AdminAuthenticatorPage({
               <Stat label="Security level" value={show(info?.securityLevel)} />
             </div>
             <div
-              className={`rounded-xl border px-3 py-2 text-sm font-medium ${
+              className={`authenticator-status-info rounded-xl border px-3 py-2 text-sm font-medium ${
                 ready
                   ? "border-[#cfe6d8] bg-[#eaf4ee] text-[#2f7043]"
                   : "border-[#eef1ef] bg-[#fafbfa] text-[#5a6b5e]"
@@ -979,7 +986,7 @@ function AdminAuthenticatorPage({
           )}
 
           {showSteps && (
-            <div className="rounded-2xl border border-[#eef1ef] bg-[#fafbfa] p-4">
+            <div className="authenticator-detail-card rounded-2xl border border-[#eef1ef] bg-[#fafbfa] p-4">
               <div className="overflow-x-auto">
                 <EnrollSteps current={stepCurrent} failedAt={stepFailed} />
               </div>
@@ -1110,7 +1117,7 @@ function AdminAuthenticatorPage({
         </Section>
 
         {/* Advanced management — admin only */}
-        <details className={card}>
+        <details className={`${card} authenticator-panel`}>
           <summary className="cursor-pointer text-base font-semibold">
             Advanced management
           </summary>
