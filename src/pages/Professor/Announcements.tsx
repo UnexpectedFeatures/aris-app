@@ -224,7 +224,10 @@ export default function ProfAnnouncements() {
             </p>
           </div>
           {unreadCount > 0 ? (
-            <GhostButton onClick={markAllAsRead}>
+            <GhostButton
+              className="announcement-read-toggle"
+              onClick={markAllAsRead}
+            >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-[#3a7d4e]">
                 <path d="M18 6L7 17l-5-5" />
                 <path d="M22 10l-7.5 7.5-1.5-1.5" />
@@ -310,7 +313,7 @@ export default function ProfAnnouncements() {
                             : "Unread. Click to mark as read"
                         }
                         aria-pressed={isRead}
-                        className={`flex flex-shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[12px] font-semibold transition-colors ${
+                        className={`announcement-read-toggle flex flex-shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[12px] font-semibold transition-colors ${
                           isRead
                             ? "bg-[#eaf4ee] text-[#2f7043] hover:bg-[#dcefe2]"
                             : "bg-[#3a7d4e] text-white hover:bg-[#2f7043]"

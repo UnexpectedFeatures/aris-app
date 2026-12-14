@@ -560,7 +560,7 @@ function LatestSubmissionCard({
 }) {
   if (!submission || !submission.reference) {
     return (
-      <Card className="mb-4 py-8 text-center border-dashed">
+      <Card className="history-info-card mb-4 py-8 text-center border-dashed">
         <p className="text-[13px] font-medium" style={{ color: "#5a6b5e" }}>
           No active submissions filed yet
         </p>
@@ -592,7 +592,7 @@ function LatestSubmissionCard({
     : "Payroll Disbursement";
 
   return (
-    <Card className="mb-4">
+    <Card className="history-info-card mb-4">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="text-[13px] font-semibold" style={{ color: "#111c14" }}>
@@ -1151,7 +1151,7 @@ export default function ProfHistory() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div
-              className="flex items-center gap-1 rounded-xl border p-0.5"
+              className="history-view-tabs flex items-center gap-1 rounded-xl border p-0.5"
               style={{
                 borderColor: "rgba(255,255,255,0.12)",
                 background: "rgba(255,255,255,0.05)",
@@ -1160,7 +1160,9 @@ export default function ProfHistory() {
               <button
                 type="button"
                 onClick={() => setViewMode("separated")}
-                className="flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-semibold transition-all hover:brightness-105 active:scale-[0.98]"
+                className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-semibold transition-colors ${
+                  viewMode === "separated" ? "history-view-active" : ""
+                }`}
                 style={{
                   background: viewMode === "separated" ? "#fff" : "transparent",
                   color: viewMode === "separated" ? "#111c14" : "#b6c3ba",
@@ -1183,7 +1185,9 @@ export default function ProfHistory() {
               <button
                 type="button"
                 onClick={() => setViewMode("unified")}
-                className="flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-semibold transition-all hover:brightness-105 active:scale-[0.98]"
+                className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-semibold transition-colors ${
+                  viewMode === "unified" ? "history-view-active" : ""
+                }`}
                 style={{
                   background: viewMode === "unified" ? "#fff" : "transparent",
                   color: viewMode === "unified" ? "#111c14" : "#b6c3ba",
@@ -1204,7 +1208,10 @@ export default function ProfHistory() {
                 Unified Month
               </button>
             </div>
-            <GhostButton className="group" onClick={() => reload()}>
+            <GhostButton
+              className="group history-action-button"
+              onClick={() => reload()}
+            >
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
@@ -1222,7 +1229,7 @@ export default function ProfHistory() {
             </GhostButton>
             <div className="relative">
               <GhostButton
-                className="active:scale-[0.98]"
+                className="history-action-button active:scale-[0.98]"
                 onClick={() => setExportOpen((o) => !o)}
               >
                 <svg
@@ -1264,7 +1271,7 @@ export default function ProfHistory() {
                         type="button"
                         disabled={rows.length === 0}
                         onClick={() => handleExport(fmt)}
-                        className="w-full cursor-pointer px-3 py-2 text-left text-[12.5px] transition-colors enabled:hover:bg-[#fafbfa] enabled:active:bg-[#f0f2f0] disabled:cursor-not-allowed disabled:opacity-40"
+                        className="history-export-option w-full cursor-pointer px-3 py-2 text-left text-[12.5px] transition-colors enabled:hover:bg-[#fafbfa] enabled:active:bg-[#f0f2f0] disabled:cursor-not-allowed disabled:opacity-40"
                         style={{ color: "#3d4a41" }}
                       >
                         {label}
@@ -1295,7 +1302,7 @@ export default function ProfHistory() {
               { label: "Pending Review", value: unifiedStats.pending, color: "#996515" },
               { label: "Blocked", value: unifiedStats.blocked, color: "#c0392b" },
             ].map((s) => (
-              <Card key={s.label} className="py-4">
+              <Card key={s.label} className="history-info-card py-4">
                 <p className="text-[28px] font-bold leading-none tracking-tight tabular-nums" style={{ color: s.color }}>
                   {s.value}
                 </p>
@@ -1316,7 +1323,7 @@ export default function ProfHistory() {
           </div>
 
           {unifiedGroups.length === 0 ? (
-            <Card className="py-12 text-center">
+            <Card className="history-info-card py-12 text-center">
               <p className="text-[13px]" style={{ color: "#8fa394" }}>
                 {searchQuery ? "No matching pay cycles found." : "No submission records filed yet."}
               </p>
@@ -1381,7 +1388,7 @@ export default function ProfHistory() {
                   <div
                     key={item.id}
                     onClick={() => openDetail(item, gi)}
-                    className="flex-1 rounded-xl border p-4 text-left transition-all hover:shadow-md cursor-pointer min-h-[120px] flex flex-col justify-between"
+                    className="history-record-card flex-1 rounded-xl border p-4 text-left cursor-pointer min-h-[120px] flex flex-col justify-between"
                     style={{
                       borderColor:
                         item.status === "Approved"
@@ -1452,7 +1459,7 @@ export default function ProfHistory() {
               };
 
               return (
-                <Card key={`${group.period}-${gi}`} className="p-4">
+                <Card key={`${group.period}-${gi}`} className="history-info-card p-4">
                   <div className="flex items-center justify-between gap-3 mb-3.5 flex-wrap">
                     <div>
                       <p className="text-[14px] font-bold" style={{ color: "#111c14" }}>
@@ -1499,11 +1506,16 @@ export default function ProfHistory() {
               ["Pending", loading ? "â€”" : String(pendingCount)],
               ["Rejected", loading ? "â€”" : String(rejectedCount)],
             ].map(([l, v]) => (
-              <StatCard key={l} label={l} value={v} />
+              <StatCard
+                key={l}
+                label={l}
+                value={v}
+                className="history-info-card"
+              />
             ))}
           </StatGrid>
 
-          <Card className="p-0 overflow-x-auto">
+          <Card className="history-info-card p-0 overflow-x-auto">
             <div
               className="flex items-center justify-between p-4 border-b"
               style={{ borderColor: "#eef1ef" }}
