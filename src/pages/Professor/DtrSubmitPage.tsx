@@ -102,7 +102,7 @@ async function fetchAllPunches(
   endDate: string,
 ): Promise<PunchRecord[]> {
   const all: PunchRecord[] = [];
-  for (let page = 1; true; page++) {
+  for (let page = 1; ; page++) {
     const body = await fetchBiometricsTransactions({
       page,
       limit: FETCH_ALL_PAGE_SIZE,
