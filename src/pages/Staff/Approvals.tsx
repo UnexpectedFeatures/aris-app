@@ -4,7 +4,7 @@ import { useAuth } from "@/app/authContext";
 import { BRAND } from "@/config/navigation";
 import { useResource } from "@/hooks/useResource";
 import { isDemoMode, saveResource } from "@/services/dataSource";
-import ArDocumentPreviewPanel from "@/components/ArDocumentPreviewPanel";
+import DocumentPreviewPanel from "@/components/DocumentPreviewPanel";
 import {
   Card,
   CardHeader,
@@ -697,24 +697,20 @@ export default function Approvals() {
           }
         />
 
-        {open.type === "AR" ? (
-          <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
-            <Card className="min-w-0 p-4 sm:p-5 xl:col-span-5">
-              {reviewPanel}
-            </Card>
-            <Card className="min-w-0 p-4 sm:p-5 xl:sticky xl:top-4 xl:col-span-7">
-              <CardHeader
-                title="Document Preview"
-                description="Rendered Word (.docx) Accomplishment Report."
-              />
-              <div className="mt-3">
-                <ArDocumentPreviewPanel record={open.record} />
-              </div>
-            </Card>
-          </div>
-        ) : (
-          <Card className="min-w-0 p-4 sm:p-5">{reviewPanel}</Card>
-        )}
+        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
+          <Card className="min-w-0 p-4 sm:p-5 xl:col-span-5">
+            {reviewPanel}
+          </Card>
+          <Card className="min-w-0 p-4 sm:p-5 xl:sticky xl:top-4 xl:col-span-7">
+            <CardHeader
+              title="Document Preview"
+              description={open.type === "DTR" ? "Submitted Daily Time Record (.docx)." : "Rendered Word (.docx) Accomplishment Report."}
+            />
+            <div className="mt-3">
+              <DocumentPreviewPanel type={open.type} record={open.record} />
+            </div>
+          </Card>
+        </div>
       </div>
     );
   }

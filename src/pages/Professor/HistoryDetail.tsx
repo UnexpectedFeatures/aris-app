@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { useAuth } from "@/app/authContext";
 import { useResource } from "@/hooks/useResource";
-import ArDocumentPreviewPanel from "@/components/ArDocumentPreviewPanel";
+import DocumentPreviewPanel from "@/components/DocumentPreviewPanel";
 import {
   Badge,
   Card,
@@ -287,7 +287,7 @@ export default function HistoryDetail() {
               description="Rendered Word (.docx) Accomplishment Report."
             />
             <div className="mt-3">
-              <ArDocumentPreviewPanel record={row.record} />
+              <DocumentPreviewPanel type="AR" record={row.record} />
             </div>
           </Card>
         </div>
