@@ -3,14 +3,9 @@ import { useNavigate } from "react-router";
 import { Loader2, Send } from "lucide-react";
 import { dtrTable } from "@/components/ui";
 import {
-  FieldLabel,
-  SectionCard,
-  SectionHeader,
   SubmitPageHeader,
   StickyActionBar,
   actionBtn,
-  inputCls,
-  inputStyle,
 } from "@/components/SubmitUi";
 import Pager from "@/components/theme";
 import {
@@ -25,14 +20,11 @@ import { useResource } from "@/hooks/useResource";
 import { loadResource, saveResource } from "@/services/dataSource";
 import type { AuditApiResponse, AuditLog } from "@/data/demoAuditLogs";
 import DocxViewer from "@/components/DocxViewer";
-import { fetchMainDtrFormat } from "@/services/dtrFormatService";
 import {
   buildDtrExport,
   bytesToBase64,
   exportDocx,
-  resolveFieldValues,
   safeFileName,
-  scanTemplateFields,
   type DtrExportData,
   type DtrExportRow,
 } from "@/services/dtrExportService";
@@ -54,8 +46,7 @@ type ApprovalStageLite = {
   is_active?: boolean;
 };
 
-const FETCH_ALL_PAGE_SIZE = 2000;
-const FETCH_ALL_MAX_PAGES = 50;
+const FETCH_ALL_PAGE_SIZE = 100;
 
 function currentMonth() {
   const now = new Date();
@@ -111,7 +102,7 @@ async function fetchAllPunches(
   endDate: string,
 ): Promise<PunchRecord[]> {
   const all: PunchRecord[] = [];
-  for (let page = 1; page <= FETCH_ALL_MAX_PAGES; page++) {
+  for (let page = 1; true; page++) {
     const body = await fetchBiometricsTransactions({
       page,
       limit: FETCH_ALL_PAGE_SIZE,
@@ -152,7 +143,7 @@ export default function DtrSubmitPage() {
   const [availableMonths, setAvailableMonths] = useState<string[]>([]);
   const [monthsLoading, setMonthsLoading] = useState(true);
 
-  const { data: profile } = useResource<{ department?: string | null; default_campus?: string }>(
+  const { data: profile, loading: profileLoading } = useResource<{ department?: string | null; default_campus?: string }>(
     "/users/me/profile",
     {},
   );
@@ -194,8 +185,6 @@ export default function DtrSubmitPage() {
     null,
   );
   const [previewBytes, setPreviewBytes] = useState<Uint8Array | null>(null);
-  const [previewLoading, setPreviewLoading] = useState(false);
-  const templateRef = useRef<Uint8Array | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
 
   const handleDuplicateModalClose = () => setShowDuplicateModal(false);
@@ -315,22 +304,18 @@ export default function DtrSubmitPage() {
   };
 
   /* ── DTR format fields + export data ── */
-  const [templateFields, setTemplateFields] = useState<string[]>([]);
-  const [fieldOverrides, setFieldOverrides] = useState<Record<string, string>>(
-    {},
-  );
-  const [fieldsLoading, setFieldsLoading] = useState(false);
-
   // Page-level data (no punch rows) used to prefill the format fields
   const fieldData = useMemo<DtrExportData>(() => {
     let periodLabel = "";
+    let startDate = "";
     try {
-      periodLabel = getDtrDateRange(month, period).periodLabel;
+      ({ periodLabel, startDate } = getDtrDateRange(month, period));
     } catch {
       /* invalid month: leave blank */
     }
     return {
       period: periodLabel,
+      periodStart: startDate,
       facultyName: user?.name?.toUpperCase() ?? "Faculty",
       facultyNumber: user?.employee_id ?? "—",
       college: dtrCollege,
@@ -338,41 +323,6 @@ export default function DtrSubmitPage() {
       rows: [],
     };
   }, [month, period, user?.name, user?.employee_id, dtrCollege, profile?.default_campus]);
-
-  const fieldValues = useMemo(
-    () => resolveFieldValues(templateFields, fieldOverrides, fieldData),
-    [templateFields, fieldOverrides, fieldData],
-  );
-
-  const rescanTemplate = async (): Promise<string[]> => {
-    setFieldsLoading(true);
-    try {
-      const { bytes } = await fetchMainDtrFormat();
-      templateRef.current = bytes;
-      const fields = scanTemplateFields(bytes);
-      setTemplateFields(fields);
-      return fields;
-    } catch {
-      templateRef.current = null;
-      setTemplateFields([]);
-      return [];
-    } finally {
-      setFieldsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    void rescanTemplate();
-  }, []);
-
-  // The format may have been re-uploaded since the form was built.
-  const assertFieldsCurrent = (fields: string[]) => {
-    if (fields.join("\n") === templateFields.join("\n")) return;
-    setTemplateFields(fields);
-    throw new Error(
-      "The DTR format changed. Review the updated format fields, then try again.",
-    );
-  };
 
   // Pulls every page of punches for the selected period, not just the displayed one
   const buildExportData = async (): Promise<DtrExportData> => {
@@ -394,7 +344,7 @@ export default function DtrSubmitPage() {
       setShowDuplicateModal(true);
       return;
     }
-    void requestFields("submit");
+    await runSubmit();
   };
 
   const runSubmit = async () => {
@@ -472,11 +422,10 @@ export default function DtrSubmitPage() {
       // Build the filled DTR document and attach it to the submission.
       let payload: Record<string, unknown>;
       try {
-        const { bytes, fields, values } = await buildDtrExport(
+        const { bytes, values } = await buildDtrExport(
           { ...fieldData, rows: dtrRows },
-          fieldOverrides,
+          {},
         );
-        assertFieldsCurrent(fields);
         payload = {
           ...record,
           record: {
@@ -499,6 +448,8 @@ export default function DtrSubmitPage() {
         setIsSubmitting(false);
         return;
       }
+
+      await saveResource("/professor/dtr-submissions", payload);
 
       // Sync local demo audit store so History immediately shows the new submission
       try {
@@ -556,22 +507,6 @@ export default function DtrSubmitPage() {
         console.warn("Could not sync local audit store:", syncErr);
       }
 
-      // 1. Try the dedicated DTR endpoint first
-      try {
-        await saveResource("/professor/dtr-submissions", payload);
-        navigate("/prof/history");
-        return;
-      } catch {
-        // fall through to the generic submissions endpoint
-      }
-
-      // 2. Fallback: generic accomplishment-reports / submissions endpoint
-      try {
-        await saveResource("/professor/accomplishment-reports", payload);
-      } catch {
-        await saveResource("/professor/submissions", payload);
-      }
-
       navigate("/prof/history");
     } catch (err) {
       setSubmitError(
@@ -584,13 +519,16 @@ export default function DtrSubmitPage() {
   };
 
   /* ── Preview (DTR format + punches appended as a new page) ── */
-  const canExport = loaded && !loading && !error && records.length > 0;
+  const canExport = !profileLoading && loaded && !loading && !error && records.length > 0;
 
   const handlePreview = async () => {
     setIsPreparing(true);
     setSubmitError(null);
     try {
-      setPreviewSource(await buildExportData());
+      const data = await buildExportData();
+      const { bytes } = await buildDtrExport(data, {});
+      setPreviewSource(data);
+      setPreviewBytes(bytes);
       setIsPreviewOpen(true);
     } catch (err) {
       setSubmitError(
@@ -600,36 +538,6 @@ export default function DtrSubmitPage() {
       setIsPreparing(false);
     }
   };
-
-  // Rebuilds the preview whenever the punches or the format fields change
-  useEffect(() => {
-    if (!isPreviewOpen || !previewSource) return;
-    let cancelled = false;
-    setPreviewLoading(true);
-
-    (async () => {
-      try {
-        const { bytes } = await buildDtrExport(
-          previewSource,
-          fieldOverrides,
-          templateRef.current?.slice(),
-        );
-        if (!cancelled) setPreviewBytes(bytes);
-      } catch (err) {
-        if (cancelled) return;
-        setSubmitError(
-          err instanceof Error ? err.message : "Unable to build preview",
-        );
-        setIsPreviewOpen(false);
-      } finally {
-        if (!cancelled) setPreviewLoading(false);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isPreviewOpen, previewSource, fieldOverrides]);
 
   // Prints the preview pages through the browser's own renderer.
   const printPreview = (fileName: string) => {
@@ -696,31 +604,6 @@ export default function DtrSubmitPage() {
     setIsPreviewOpen(false);
     setPreviewBytes(null);
     setPreviewSource(null);
-  };
-
-  /* ── Fill-in dialog shown before preview / submit ── */
-  type FieldsAction = "preview" | "submit";
-  const [fieldsAction, setFieldsAction] = useState<FieldsAction | null>(null);
-
-  const runAction = (action: FieldsAction) => {
-    if (action === "preview") void handlePreview();
-    else void runSubmit();
-  };
-
-  // Rescans the format, then asks for its fields. No {tags} → runs straight away.
-  const requestFields = async (action: FieldsAction) => {
-    const fields = await rescanTemplate();
-    if (fields.length === 0) {
-      runAction(action);
-      return;
-    }
-    setFieldsAction(action);
-  };
-
-  const confirmFields = () => {
-    const action = fieldsAction;
-    setFieldsAction(null);
-    if (action) runAction(action);
   };
 
   return (
@@ -958,59 +841,11 @@ export default function DtrSubmitPage() {
         )}
       </section>
 
-      {/* ── DTR Format Fields (scanned from the uploaded template) ── */}
-      <SectionCard>
-        <SectionHeader
-          num="{ }"
-          title="DTR Format Fields"
-          subtitle="Scanned from the {placeholders} in the uploaded DTR format. Filled in on preview and submit."
-          actions={
-            <button
-              type="button"
-              onClick={() => void rescanTemplate()}
-              disabled={fieldsLoading}
-              className="px-3 py-1.5 rounded-lg text-[12px] font-bold border border-[#3a7d4e] text-[#3a7d4e] hover:bg-[#eaf4ee] transition-colors disabled:opacity-50"
-            >
-              {fieldsLoading ? "Scanning…" : "Rescan format"}
-            </button>
-          }
-        />
-        {templateFields.length === 0 ? (
-          <p className="text-[12.5px] text-[#718576]">
-            {fieldsLoading
-              ? "Scanning DTR format…"
-              : "No {placeholders} found in the DTR format."}
-          </p>
-        ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {templateFields.map((field) => (
-              <div key={field}>
-                <FieldLabel>
-                  {field.replace(/([a-z])([A-Z])/g, "$1 $2")}
-                </FieldLabel>
-                <input
-                  type="text"
-                  value={fieldValues[field] ?? ""}
-                  onChange={(e) =>
-                    setFieldOverrides((prev) => ({
-                      ...prev,
-                      [field]: e.target.value,
-                    }))
-                  }
-                  className={inputCls}
-                  style={inputStyle}
-                />
-              </div>
-            ))}
-          </div>
-        )}
-      </SectionCard>
-
       <StickyActionBar status="Review your records before submitting">
         <button
           type="button"
-          disabled={!canExport || isPreparing || isExporting || fieldsLoading}
-          onClick={() => void requestFields("preview")}
+          disabled={!canExport || isPreparing || isExporting}
+          onClick={handlePreview}
           className={actionBtn.ghost}
         >
           {isPreparing ? "Preparing…" : "Preview and Export"}
@@ -1026,6 +861,7 @@ export default function DtrSubmitPage() {
           type="button"
           onClick={handleSubmit}
           disabled={
+            profileLoading ||
             !loaded ||
             loading ||
             isSubmitting ||
@@ -1048,89 +884,6 @@ export default function DtrSubmitPage() {
         </button>
       </StickyActionBar>
 
-      {/* ── Fill-in dialog ── */}
-      {fieldsAction && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setFieldsAction(null);
-          }}
-        >
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              confirmFields();
-            }}
-            onKeyDown={(e) => e.key === "Escape" && setFieldsAction(null)}
-            className="flex max-h-[90vh] w-full max-w-[560px] flex-col rounded-2xl border border-[#e2e8e4] bg-white shadow-2xl"
-          >
-            <header className="border-b border-[#eef2ef] px-6 py-4">
-              <h3 className="text-[15px] font-bold text-[#111c14]">
-                Fill in DTR Format Details
-              </h3>
-              <p className="text-[11.5px] text-[#718076]">
-                These fill the {"{placeholders}"} in the DTR format before it is{" "}
-                {fieldsAction === "submit" ? "submitted" : "previewed"}.
-              </p>
-            </header>
-
-            <div className="flex-1 space-y-4 overflow-y-auto px-6 py-5">
-              {templateFields.map((field, i) => {
-                const value = fieldValues[field] ?? "";
-                return (
-                  <div key={field}>
-                    <FieldLabel>
-                      {field.replace(/([a-z])([A-Z])/g, "$1 $2")}
-                    </FieldLabel>
-                    <input
-                      type="text"
-                      autoFocus={i === 0}
-                      value={value}
-                      onChange={(e) =>
-                        setFieldOverrides((prev) => ({
-                          ...prev,
-                          [field]: e.target.value,
-                        }))
-                      }
-                      className={inputCls}
-                      style={{
-                        ...inputStyle,
-                        borderColor: value.trim() ? "#e2e8e4" : "#fcd34d",
-                      }}
-                    />
-                    {!value.trim() && (
-                      <p className="mt-1 text-[11px] text-amber-700">
-                        Empty. This will print blank.
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            <footer className="flex justify-end gap-2 border-t border-[#eef2ef] px-6 py-4">
-              <button
-                type="button"
-                onClick={() => setFieldsAction(null)}
-                className="px-4 py-2 rounded-xl text-[12px] font-semibold text-gray-600 hover:bg-gray-100"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="rounded-xl px-5 py-2 text-[12px] font-bold text-white"
-                style={{ background: "#3a7d4e" }}
-              >
-                {fieldsAction === "submit"
-                  ? "Continue & Submit"
-                  : "Continue to Preview"}
-              </button>
-            </footer>
-          </form>
-        </div>
-      )}
-
-      {/* ── PREVIEW MODAL: template + appended DTR page ── */}
       {isPreviewOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4"
@@ -1163,11 +916,6 @@ export default function DtrSubmitPage() {
               </button>
             </header>
             <div className="flex-1 overflow-auto bg-[#f0f2f0] p-4">
-              {previewLoading && !previewBytes && (
-                <p className="py-10 text-center text-[12.5px] text-gray-500">
-                  Building preview…
-                </p>
-              )}
               <DocxViewer
                 bytes={previewBytes}
                 containerRef={previewRef}
@@ -1186,7 +934,7 @@ export default function DtrSubmitPage() {
                 <button
                   key={kind}
                   type="button"
-                  disabled={isExporting || previewLoading || !previewBytes}
+                  disabled={isExporting || !previewBytes}
                   onClick={() => void exportFromPreview(kind)}
                   className="rounded-xl border px-4 py-2 text-[12px] font-bold uppercase disabled:opacity-50"
                   style={{ borderColor: "#3a7d4e", color: "#3a7d4e" }}

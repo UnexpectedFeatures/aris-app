@@ -1,7 +1,8 @@
 /* eslint-disable preserve-caught-error */
+import { apiClient } from "./apiClient";
 import PizZip from "pizzip";
 import Docxtemplater from "docxtemplater";
-import { scanTemplateFields } from "@/services/arExportServices";
+import { scanTemplateFields as scanAllFields } from "@/services/arExportServices";
 import { fetchMainDtrFormat } from "./dtrFormatService";
 
 // Format-agnostic helpers are shared with AR
@@ -11,7 +12,6 @@ export {
   exportImages,
   exportPdf,
   safeFileName,
-  scanTemplateFields,
 } from "@/services/arExportServices";
 
 /** One punch as shown in the DTR table: [date, time, state, area] */
@@ -24,6 +24,7 @@ export type DtrExportRow = [
 
 export type DtrExportData = {
   period: string;
+  periodStart: string;
   facultyName: string;
   facultyNumber: string;
   college: string;
@@ -34,6 +35,44 @@ export type DtrExportData = {
 /* ───────────── Template fields ({placeholders} in the DTR format) ───────────── */
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+// Older UCC templates used a placeholder for the printed Form 48 signatory.
+const isVerifyingOfficer = (tag: string) => norm(tag) === "verifyingofficer";
+
+const scheduleTags = new Set(["regulardays", "saturdayhours"]);
+
+function editableField(tag: string) {
+  return !isVerifyingOfficer(tag) && !scheduleTags.has(norm(tag));
+}
+
+export function scanTemplateFields(template: Uint8Array): string[] {
+  return scanAllFields(template).filter(editableField);
+}
+
+type ScheduleSlot = { day_of_week: string; start_time: string; end_time: string };
+
+function scheduleHours(slots: ScheduleSlot[]) {
+  const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const groups = new Map<string, string[]>();
+  const clock = (time: string) => {
+    const hour = Number(time.slice(0, 2));
+    return `${hour % 12 || 12}:${time.slice(3, 5)} ${hour < 12 ? "AM" : "PM"}`;
+  };
+  let saturday = "";
+  for (const day of days) {
+    const ranges = slots.filter((slot) => slot.day_of_week === day)
+      .sort((a, b) => a.start_time.localeCompare(b.start_time))
+      .map((slot) => `${clock(slot.start_time)}–${clock(slot.end_time)}`);
+    const hours = [...new Set(ranges)].join(", ");
+    if (!hours) continue;
+    if (day === "Saturday") saturday = hours;
+    else groups.set(hours, [...(groups.get(hours) ?? []), day.slice(0, 3)]);
+  }
+  return {
+    regulardays: [...groups].map(([hours, days]) => `${days.join("/")} ${hours}`).join("\n"),
+    saturdayhours: saturday,
+  };
+}
 
 /** Field names (normalized) that prefill from data already on the page. */
 const PREFILL: [string[], (d: DtrExportData) => string][] = [
@@ -240,6 +279,100 @@ function templateErrorMessage(err: unknown) {
     : "The DTR format is not a valid .docx file";
 }
 
+const WORD_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+
+function wordChildren(parent: Element, name: string): Element[] {
+  return Array.from(parent.childNodes).filter(
+    (node): node is Element => node.nodeType === 1 &&
+      (node as Element).namespaceURI === WORD_NS && (node as Element).localName === name,
+  );
+}
+
+function writeTimes(cell: Element, times: string[]) {
+  const doc = cell.ownerDocument;
+  const paragraph = wordChildren(cell, "p")[0];
+  const run = wordChildren(paragraph, "r")[0] ??
+    paragraph.appendChild(doc.createElementNS(WORD_NS, "w:r"));
+  // Keep the template's paragraph alignment and run formatting.
+  for (const old of Array.from(cell.getElementsByTagNameNS(WORD_NS, "t"))) {
+    old.parentNode?.removeChild(old);
+  }
+  times.forEach((time, index) => {
+    if (index) run.appendChild(doc.createElementNS(WORD_NS, "w:br"));
+    const text = run.appendChild(doc.createElementNS(WORD_NS, "w:t"));
+    text.textContent = time;
+  });
+}
+
+function fillTimeGrids(xml: string, rows: DtrExportRow[]): string | undefined {
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  const days = new Map<number, Element[][]>();
+  for (const table of Array.from(doc.getElementsByTagNameNS(WORD_NS, "tbl"))) {
+    let starts: number[] = [];
+    for (const row of wordChildren(table, "tr")) {
+      const cells = wordChildren(row, "tc");
+      const labels = cells.map((cell) => norm(cell.textContent ?? ""));
+      if (labels.includes("arrival") && labels.includes("departure")) {
+        starts = [];
+        for (let i = 1; i + 3 < labels.length; i++) {
+          if (labels.slice(i, i + 4).join("/") === "arrival/departure/arrival/departure") {
+            starts.push(i);
+          }
+        }
+        continue;
+      }
+      for (const start of starts) {
+        const label = cells[start - 1]?.textContent?.trim() ?? "";
+        if (!/^(0?[1-9]|[12][0-9]|3[01])$/.test(label) || cells.length < start + 4) continue;
+        const day = Number(label);
+        const copies = days.get(day) ?? [];
+        copies.push(cells.slice(start, start + 4));
+        days.set(day, copies);
+      }
+    }
+  }
+  if (!days.size) return undefined;
+
+  type Punch = { day: number; column: number; seconds: number; time: string };
+  const punches: Punch[] = rows.map(([date, time, state]) => {
+    const day = Number(/^\d{4}-\d{2}-(\d{2})$/.exec(date)?.[1]);
+    const clock = /^(1[0-2]|0?[1-9]):([0-5]\d)(:[0-5]\d)?\s*(AM|PM)$/i.exec(time.trim());
+    const direction = norm(state);
+    const arrival = ["checkin", "timein", "in", "breakin", "overtimein"].includes(direction);
+    const departure = ["checkout", "timeout", "out", "breakout", "overtimeout"].includes(direction);
+    if (!days.has(day) || !clock || (!arrival && !departure)) {
+      throw new Error(`Cannot place DTR punch in the template: ${date}, ${time}, ${state}.`);
+    }
+    const pm = clock[4].toUpperCase() === "PM";
+    return {
+      day, column: (pm ? 2 : 0) + (departure ? 1 : 0),
+      seconds: ((Number(clock[1]) % 12) * 60 + Number(clock[2])) * 60 + Number(clock[3]?.slice(1) ?? 0),
+      time: clock[1] + ":" + clock[2] + (clock[3] ?? ""),
+    };
+  });
+  punches.sort((a, b) => a.seconds - b.seconds);
+  for (const [day, copies] of days) {
+    const slots: Punch[][] = [[], [], [], []];
+    for (const punch of punches) {
+      if (punch.day === day) slots[punch.column].push(punch);
+    }
+    for (const start of [0, 2]) {
+      const arrivals = slots[start];
+      const departures = slots[start + 1];
+      // Two distinct check-ins can represent a half-day on check-in-only devices.
+      if (!departures.length && arrivals.length === 2 && arrivals[0].seconds < arrivals[1].seconds) {
+        departures.push(arrivals[1]);
+        arrivals.splice(1, 1);
+      }
+    }
+    for (let col = 0; col < 4; col++) {
+      const times = slots[col].map((p) => p.time);
+      if (times.length) for (const cells of copies) writeTimes(cells[col], times);
+    }
+  }
+  return new XMLSerializer().serializeToString(doc);
+}
+
 function trimTrailingEmptyParagraphs(head: string): string {
   const TRAILING_PARA =
     /<w:p(?:\s[^>]*)?>(?:(?!<w:p[\s>]|<\/w:p>)[\s\S])*<\/w:p>\s*$/;
@@ -261,10 +394,7 @@ function trimTrailingEmptyParagraphs(head: string): string {
   return head;
 }
 
-/**
- * 1. Fills the template's {placeholders} with `fieldValues`.
- * 2. Appends the DTR page (new page) before the body-level <w:sectPr>.
- */
+/** Populate the uploaded form, with a punch-list fallback for older templates. */
 export function buildDtrDocx(
   template: Uint8Array,
   data: DtrExportData,
@@ -278,7 +408,9 @@ export function buildDtrDocx(
       nullGetter: () => "",
       // Exact tag text as key, so labels with spaces or "/" work.
       parser: (tag: string) => ({
-        get: (scope: Record<string, string>) => scope[tag.trim()] ?? "",
+        get: (scope: Record<string, string>) => isVerifyingOfficer(tag)
+          ? "ATTY. JESSAMINE JARED S. NAS"
+          : scope[tag.trim()] ?? "",
       }),
     });
     doc.render(fieldValues);
@@ -289,6 +421,12 @@ export function buildDtrDocx(
   const zip = doc.getZip();
   const xml = zip.file("word/document.xml")?.asText();
   if (!xml) throw new Error("The DTR format is not a valid .docx file");
+
+  const filled = fillTimeGrids(xml, data.rows);
+  if (filled !== undefined) {
+    zip.file("word/document.xml", filled);
+    return zip.generate({ type: "uint8array", compression: "DEFLATE" });
+  }
 
   const bodyEnd = xml.lastIndexOf("</w:body>");
   if (bodyEnd === -1) throw new Error("The DTR format has no document body");
@@ -314,7 +452,18 @@ export async function buildDtrExport(
   template?: Uint8Array,
 ) {
   const src = template ?? (await fetchMainDtrFormat()).bytes;
-  const fields = scanTemplateFields(src);
+  const tags = scanAllFields(src);
+  const fields = tags.filter(editableField);
   const values = resolveFieldValues(fields, overrides, data);
+  const scheduleFields = tags.filter((tag) => scheduleTags.has(norm(tag)));
+  if (scheduleFields.length) {
+    const response = await apiClient.get<ScheduleSlot[]>("/professor-allocations/me/schedule", {
+      params: { date: data.periodStart },
+    });
+    const hours = scheduleHours(response.data);
+    for (const tag of scheduleFields) {
+      values[tag] = norm(tag) === "regulardays" ? hours.regulardays : hours.saturdayhours;
+    }
+  }
   return { bytes: buildDtrDocx(src, data, values), fields, values };
 }

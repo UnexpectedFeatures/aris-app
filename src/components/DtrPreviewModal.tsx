@@ -1,14 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import DocxViewer from "./DocxViewer";
-import { fetchMainDtrFormat } from "@/services/dtrFormatService";
 import {
-  buildDtrDocx,
+  buildDtrExport,
   exportDocx,
   exportImages,
   exportPdf,
-  resolveFieldValues,
   safeFileName,
-  scanTemplateFields,
   type DtrExportData,
 } from "@/services/dtrExportService";
 
@@ -39,10 +36,7 @@ export default function DtrPreviewModal({ open, onClose, data }: Props) {
 
     (async () => {
       try {
-        const template = await fetchMainDtrFormat();
-        const fields = scanTemplateFields(template.bytes);
-        const fieldValues = resolveFieldValues(fields, {}, data);
-        const built = buildDtrDocx(template.bytes, data, fieldValues);
+        const { bytes: built } = await buildDtrExport(data, {});
         if (!cancelled) {
           setBytes(built);
           setStatus("ready");
@@ -102,8 +96,7 @@ export default function DtrPreviewModal({ open, onClose, data }: Props) {
               Preview · {data.period}
             </h3>
             <p className="text-[12px] text-[#718576]">
-              Uploaded DTR format with your punch records appended as the last
-              page.
+              Your DTR template with attendance for the selected period.
             </p>
           </div>
           <button
