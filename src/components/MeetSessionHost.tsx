@@ -43,7 +43,7 @@ export default function MeetSessionHost() {
         }
         actions={
           <div className="flex items-center justify-end gap-2 w-full">
-            <GhostButton onClick={cancelVerify}>
+            <GhostButton className="meet-cancel-button" onClick={cancelVerify}>
               {verify.purpose === "in" ? "Cancel" : "Skip for now"}
             </GhostButton>
             {verify.phase === "failed" && (

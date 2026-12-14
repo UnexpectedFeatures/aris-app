@@ -37,6 +37,29 @@ button {
   transform: translateY(0);
 }
 
+.meet-cancel-button:enabled {
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease,
+    color 150ms ease,
+    background-color 150ms ease;
+}
+
+.meet-cancel-button:enabled:hover {
+  box-shadow: 0 2px 6px rgba(16, 32, 20, 0.1);
+  color: #2f7043 !important;
+  transform: translateY(-1px);
+}
+
+.meet-cancel-button:enabled:active {
+  transform: translateY(0);
+}
+
+.meet-page input[type="date"]::-webkit-calendar-picker-indicator,
+.meet-page input[type="time"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+}
+
 .meet-page .meet-content-card {
   transition:
     transform 180ms ease,
@@ -501,6 +524,24 @@ button {
   box-shadow: 0 2px 8px rgba(16, 32, 20, 0.06);
 }
 
+.user-settings-cancel-button:enabled {
+  transition:
+    transform 150ms ease,
+    box-shadow 150ms ease,
+    color 150ms ease,
+    background-color 150ms ease;
+}
+
+.user-settings-cancel-button:enabled:hover {
+  box-shadow: 0 2px 6px rgba(16, 32, 20, 0.1);
+  color: #2f7043 !important;
+  transform: translateY(-1px);
+}
+
+.user-settings-cancel-button:enabled:active {
+  transform: translateY(0);
+}
+
 .tickets-content-card {
   transition: box-shadow 180ms ease;
 }
@@ -651,6 +692,7 @@ button {
   .authenticator-options-toggle,
   .authenticator-port-select,
   .meet-page button,
+  .meet-cancel-button,
   .meet-page .meet-content-card,
   .meet-page .meet-info-panel,
   .meet-page .meet-media-panel,
@@ -664,6 +706,7 @@ button {
   .user-settings-status-panel,
   .user-settings-preference-row,
   .user-settings-account-item,
+  .user-settings-cancel-button,
   .dtr-logs-action-button,
   .dtr-logs-primary-action,
   .dtr-logs-pager button {
@@ -681,10 +724,14 @@ button {
   .meet-page .meet-content-card:hover,
   .meet-page button:enabled:hover,
   .meet-page button:enabled:active,
+  .meet-cancel-button:enabled:hover,
+  .meet-cancel-button:enabled:active,
   .system-settings-content-card:hover,
   .system-settings-action-button:enabled:hover,
   .system-settings-action-button:enabled:active,
   .user-settings-content-card:hover,
+  .user-settings-cancel-button:enabled:hover,
+  .user-settings-cancel-button:enabled:active,
   .dtr-logs-action-button:enabled:hover,
   .dtr-logs-action-button:enabled:active,
   .dtr-logs-primary-action:enabled:hover,

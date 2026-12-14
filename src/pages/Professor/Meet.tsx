@@ -2020,7 +2020,7 @@ export default function ProfMeet() {
           </div>
 
           <div className="rounded-xl bg-[#f0f7f2] p-3 text-[12px] text-[#2d633e] border border-[#d2e7d8]">
-            🔒 Hosted by <strong>{oauthEmail}</strong>. Google Meet room and
+            Hosted by <strong>{oauthEmail}</strong>. Google Meet room and
             calendar invite links will be automatically created under this
             account.
           </div>

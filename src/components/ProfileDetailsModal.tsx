@@ -759,7 +759,7 @@ export default function ProfileDetailsModal({
                       setShowPassword(false);
                     }
                   }}
-                  className="h-10 cursor-pointer rounded-xl border border-[#e2e8e4] bg-white px-4 text-[13px] font-medium text-[#3d4a41] transition-colors hover:bg-[#f7f9f8] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="user-settings-cancel-button h-10 cursor-pointer rounded-xl border border-[#e2e8e4] bg-white px-4 text-[13px] font-medium text-[#3d4a41] transition-colors hover:bg-[#f7f9f8] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Cancel
                 </button>
