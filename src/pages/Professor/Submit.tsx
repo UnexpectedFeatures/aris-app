@@ -961,9 +961,7 @@ export default function ProfSubmit() {
           const rawDate = m.meeting_date || m.started_at || m.created_at || "";
           const dateParts = getManilaDateParts(rawDate);
           const meetingDate = dateParts
-            ? new Date(
-                Date.UTC(dateParts.year, dateParts.month - 1, dateParts.day),
-              )
+            ? new Date(dateParts.year, dateParts.month - 1, dateParts.day)
             : new Date(Number.NaN);
           const meetDateStr = dateParts
             ? `${dateParts.year}-${String(dateParts.month).padStart(2, "0")}-${String(dateParts.day).padStart(2, "0")}`
@@ -1302,21 +1300,23 @@ export default function ProfSubmit() {
             !rows[0].section.trim() &&
             Boolean(item.section.trim());
 
-          const rowIdx = isDummyRow
-            ? 0
-            : rows.findIndex(
-                (r) =>
-                  r.section.trim().toUpperCase() ===
-                  item.section.trim().toUpperCase(),
-              );
+          const rowIdx = rows.findIndex((row) => {
+            const sameSection = isDummyRow ||
+              row.section.trim().toUpperCase() === item.section.trim().toUpperCase();
+            return sameSection && (!row.days.trim() || row.days.split("|").some(
+              (day) => day.trim().toUpperCase().slice(0, 3) === item.meetingDay,
+            ));
+          });
 
           if (rowIdx >= 0) {
             const targetDays = rows[rowIdx].days || item.meetingDay;
-            const dayParts = targetDays.split(" | ");
-            const formattedTime =
-              dayParts.length > 1
-                ? Array(dayParts.length).fill(item.meetingTime).join(" | ")
-                : item.meetingTime;
+            const existingTimes = rows[rowIdx].time.split("|").map((time) => time.trim());
+            const formattedTime = targetDays.split("|").map((day, index) => {
+              if (day.trim().toUpperCase().slice(0, 3) === item.meetingDay && item.meetingTime) {
+                return item.meetingTime;
+              }
+              return existingTimes[index] || existingTimes[0];
+            }).join(" | ");
 
             rows[rowIdx] = {
               ...rows[rowIdx],
@@ -1532,9 +1532,7 @@ export default function ProfSubmit() {
           const rawDate = m.meeting_date || m.started_at || m.created_at || "";
           const dateParts = getManilaDateParts(rawDate);
           const meetingDate = dateParts
-            ? new Date(
-                Date.UTC(dateParts.year, dateParts.month - 1, dateParts.day),
-              )
+            ? new Date(dateParts.year, dateParts.month - 1, dateParts.day)
             : new Date(Number.NaN);
           const meetDateStr = dateParts
             ? `${dateParts.year}-${String(dateParts.month).padStart(2, "0")}-${String(dateParts.day).padStart(2, "0")}`
