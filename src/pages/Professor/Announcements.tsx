@@ -251,9 +251,11 @@ export default function ProfAnnouncements() {
 
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
         <div>
-          <Card className="mb-4 p-3">
+          <Card className="announcement-filter-card mb-4 p-3">
             <div className="overflow-x-auto">
-              <Tabs tabs={tabs} value={tab} onChange={setTab} />
+              <div className="announcement-filter-tabs">
+                <Tabs tabs={tabs} value={tab} onChange={setTab} />
+              </div>
             </div>
           </Card>
           {error && <p className="mb-3 text-[12px] text-red-600">{error}</p>}
@@ -271,12 +273,12 @@ export default function ProfAnnouncements() {
                 <Card
                   key={p.id}
                   onClick={() => !isRead && markAsRead(p.id)}
-                  className={`flex gap-4 cursor-pointer transition-all border ${
+                  className={`announcement-card flex gap-4 cursor-pointer border ${
                     isRead ? "bg-white/80 border-[#edf2ee]" : "bg-white border-[#c8e6d0] shadow-sm"
                   }`}
                 >
                   <div
-                    className="w-10 h-10 rounded-2xl flex items-center justify-center text-white text-[12px] font-semibold flex-shrink-0"
+                    className="announcement-avatar w-10 h-10 rounded-2xl flex items-center justify-center text-white text-[12px] font-semibold flex-shrink-0"
                     style={{ background: initialsColor(p.title.length), opacity: isRead ? 0.7 : 1 }}
                   >
                     {p.initials}
@@ -284,7 +286,7 @@ export default function ProfAnnouncements() {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2 mb-1">
                       <div className="flex items-center gap-2 min-w-0">
-                        <p className={`text-[15px] truncate ${isRead ? "font-medium text-[#405145]" : "font-semibold text-[#111c14]"}`}>
+                        <p className={`announcement-title text-[15px] truncate ${isRead ? "font-medium text-[#405145]" : "font-semibold text-[#111c14]"}`}>
                           {p.title}
                         </p>
                         {p.pinned && (
@@ -355,9 +357,11 @@ export default function ProfAnnouncements() {
 
                     <div className="flex items-center gap-3 mt-3 pt-2 border-t border-[#f4f6f5]">
                       <Badge tone={p.tone}>{p.tag}</Badge>
-                      <Badge tone={isRead ? "gray" : "green"} dot={!isRead}>
+                      <span className="announcement-status">
+                        <Badge tone={isRead ? "gray" : "green"} dot={!isRead}>
                         {isRead ? "Read" : "Unread"}
-                      </Badge>
+                        </Badge>
+                      </span>
                       <span className="text-[12px] ml-auto" style={{ color: "#8fa394" }}>
                         {p.date}
                       </span>
@@ -369,7 +373,7 @@ export default function ProfAnnouncements() {
           </div>
         </div>
 
-        <Card>
+        <Card className="announcement-pinned-card">
           <p className="text-[13px] font-semibold mb-3" style={{ color: "#111c14" }}>
             Pinned Notices
           </p>
@@ -380,7 +384,7 @@ export default function ProfAnnouncements() {
             {unifiedItems
               .filter((p) => p.pinned)
               .map((p) => (
-                <div key={p.id} className="flex items-start gap-2">
+                <div key={p.id} className="announcement-pinned-item flex items-start gap-2">
                   <span className="w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0" style={{ background: BRAND }} />
                   <div>
                     <p className="text-[12.5px] leading-snug font-medium" style={{ color: "#3d4a41" }}>
