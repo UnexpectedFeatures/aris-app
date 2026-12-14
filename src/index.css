@@ -37,14 +37,6 @@ button {
   transform: translateY(0);
 }
 
-.meet-page .meet-hero {
-  transition: box-shadow 180ms ease;
-}
-
-.meet-page .meet-hero:hover {
-  box-shadow: 0 10px 24px rgba(13, 26, 16, 0.16);
-}
-
 .meet-page .meet-content-card {
   transition:
     transform 180ms ease,
@@ -659,7 +651,6 @@ button {
   .authenticator-options-toggle,
   .authenticator-port-select,
   .meet-page button,
-  .meet-page .meet-hero,
   .meet-page .meet-content-card,
   .meet-page .meet-info-panel,
   .meet-page .meet-media-panel,

@@ -613,9 +613,9 @@ function ProfessorAuthenticatorPage() {
               <span className="flex items-center gap-2">
                 <Settings2 className="h-4 w-4" aria-hidden="true" />
                 Connection options
-              </span>
-              <span className="rounded-full bg-[#f0f2f0] px-2.5 py-1 text-[10px] font-semibold text-[#738579]">
-                Manual fallback
+                <span className="rounded-full bg-[#f0f2f0] px-2.5 py-1 text-[10px] font-semibold text-[#738579]">
+                  Manual fallback
+                </span>
               </span>
               <ChevronDown
                 className="h-4 w-4 text-[#8fa394] transition-transform group-open:rotate-180"
