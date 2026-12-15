@@ -1,5 +1,18 @@
 export type DtrPeriod = "first-half" | "second-half";
 
+export function matchesDtrPeriod(
+  record: { periodStart?: string; period?: string },
+  range: { startDate: string; periodLabel: string },
+): boolean {
+  if (record.periodStart) return record.periodStart === range.startDate;
+  if (record.period === range.periodLabel) return true;
+  const firstDate = record.period?.split(/\s+[–-]\s+/)[0];
+  const expected = new Date(range.startDate + "T00:00:00Z").toLocaleDateString("en-US", {
+    month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
+  });
+  return firstDate === expected;
+}
+
 export type DtrPeriodSelection = {
   month: string;
   period: DtrPeriod;

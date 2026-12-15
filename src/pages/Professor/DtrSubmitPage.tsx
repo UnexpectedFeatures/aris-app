@@ -1,3 +1,4 @@
+import { isAxiosError } from "axios";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Loader2, Pencil, Send } from "lucide-react";
@@ -17,7 +18,7 @@ import {
 import { fetchBiometricsTransactions } from "@/services/biometricsService";
 import { useAuth } from "@/app/authContext";
 import { useResource } from "@/hooks/useResource";
-import { isDemoMode, loadResource, saveResource } from "@/services/dataSource";
+import { isDemoMode, saveResource } from "@/services/dataSource";
 import type { AuditApiResponse, AuditLog } from "@/data/demoAuditLogs";
 import DocxViewer from "@/components/DocxViewer";
 import {
@@ -29,6 +30,7 @@ import {
   type DtrExportRow,
 } from "@/services/dtrExportService";
 import {
+  matchesDtrPeriod,
   parseDtrPeriodSelection,
   type DtrPeriod,
 } from "@/utils/dtrPeriod";
@@ -147,7 +149,11 @@ export default function DtrSubmitPage() {
     location.state as DtrLocationState | null
   )?.reviseSubmission;
   const isRevision = Boolean(reviseSubmission);
-  const revisionPeriod = parseDtrPeriodSelection(
+  const savedStart = reviseSubmission?.record?.periodStart;
+  const revisionPeriod = savedStart ? {
+    month: savedStart.slice(0, 7),
+    period: savedStart.endsWith("-16") ? "second-half" : "first-half",
+  } as const : parseDtrPeriodSelection(
     reviseSubmission?.period || reviseSubmission?.record?.period,
   );
   const revisionRef =
@@ -176,9 +182,14 @@ export default function DtrSubmitPage() {
   const [submitNotice, setSubmitNotice] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [showDuplicateModal, setShowDuplicateModal] = useState(false);
-  const [duplicatePeriod, setDuplicatePeriod] = useState<string | null>(null);
-  const [duplicateModalConfirmed, setDuplicateModalConfirmed] = useState(false);
+  const { data: history, loading: checkingHistory, error: historyError, reload: reloadHistory } =
+    useResource<AuditApiResponse | AuditLog[]>(`/audit?email=${encodeURIComponent(user.email)}`, []);
+  const selectedRange = getDtrDateRange(month, period);
+  const historyRows = Array.isArray(history) ? history : history?.logs ?? [];
+  const alreadySubmitted = !isRevision && historyRows.some((entry) =>
+    entry.type === "DTR" && matchesDtrPeriod(entry.record, selectedRange),
+  );
+  const unavailable = !isRevision && (checkingHistory || !!historyError || alreadySubmitted);
   const [availableMonths, setAvailableMonths] = useState<string[]>([]);
   const [monthsLoading, setMonthsLoading] = useState(true);
 
@@ -226,11 +237,6 @@ export default function DtrSubmitPage() {
   const [previewBytes, setPreviewBytes] = useState<Uint8Array | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
 
-  const handleDuplicateModalClose = () => setShowDuplicateModal(false);
-  const handleDuplicateModalConfirm = () => {
-    setDuplicateModalConfirmed(true);
-    setShowDuplicateModal(false);
-  };
 
   // Load months that have biometric data so the selector only shows valid options
   const loadAvailableMonths = async () => {
@@ -281,17 +287,6 @@ export default function DtrSubmitPage() {
     void loadAvailableMonths();
   }, []);
 
-  const [modalAnimate, setModalAnimate] = useState(false);
-
-  // Animate modal in when it opens
-  useEffect(() => {
-    if (showDuplicateModal) {
-      setModalAnimate(true);
-    } else {
-      setModalAnimate(false);
-    }
-  }, [showDuplicateModal]);
-
   const loading = s.loading;
   const error = localError ?? s.error;
   const records = loaded ? s.records : [];
@@ -319,32 +314,6 @@ export default function DtrSubmitPage() {
   useEffect(() => {
     void fetchRange();
   }, [month, period]);
-
-  const checkExistingSubmission = async (periodLabel: string) => {
-    const endpoint = user?.email
-      ? `/audit?email=${encodeURIComponent(user.email)}`
-      : "/audit";
-    try {
-      const response = await loadResource<AuditApiResponse | AuditLog[]>(
-        endpoint,
-        [],
-      );
-      const logs: AuditLog[] = Array.isArray(response)
-        ? response
-        : Array.isArray((response as AuditApiResponse)?.logs)
-          ? (response as AuditApiResponse).logs
-          : [];
-      return logs.some(
-        (entry) =>
-          entry?.type === "DTR" &&
-          (entry?.action?.includes(periodLabel) ||
-            entry?.target?.includes(periodLabel) ||
-            entry?.record?.period?.includes(periodLabel)),
-      );
-    } catch {
-      return false;
-    }
-  };
 
   /* ── DTR format fields + export data ── */
   // Page-level data (no punch rows) used to prefill the format fields
@@ -376,23 +345,7 @@ export default function DtrSubmitPage() {
 
   /* ── Submit ── */
   const handleSubmit = async () => {
-    setSubmitError(null);
-    setSubmitNotice(null);
-
-    if (!isRevision) {
-      // Check for existing submission in the same month/period
-      const { periodLabel } = getDtrDateRange(month, period);
-      const exists = await checkExistingSubmission(periodLabel);
-      if (exists && !duplicateModalConfirmed) {
-        setDuplicatePeriod(periodLabel);
-        setShowDuplicateModal(true);
-        return;
-      }
-    }
-    await runSubmit();
-  };
-
-  const runSubmit = async () => {
+    if (unavailable || isSubmitting) return;
     setIsSubmitting(true);
     setSubmitError(null);
     setSubmitNotice(null);
@@ -580,10 +533,13 @@ export default function DtrSubmitPage() {
 
       navigate("/prof/history");
     } catch (err) {
+      if (isAxiosError(err) && err.response?.status === 409) reloadHistory();
       setSubmitError(
-        err instanceof Error
-          ? err.message
-          : "Unable to submit DTR. Please try again.",
+        isAxiosError(err) && err.response?.status === 409
+          ? err.response.data?.message || "This DTR has already been submitted."
+          : err instanceof Error
+            ? err.message
+            : "Unable to submit DTR. Please try again.",
       );
       setIsSubmitting(false);
     }
@@ -720,40 +676,6 @@ export default function DtrSubmitPage() {
                 this period. Resubmitting rebuilds the DTR and resets its status
                 to <strong>Pending</strong> at the first approval stage.
               </p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {showDuplicateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm bg-black/40">
-          <div
-            className={`bg-white rounded-xl p-6 max-w-md w-full shadow-2xl transition-all duration-300 ease-out ${modalAnimate ? "scale-100 opacity-100" : "scale-95 opacity-0"}`}
-          >
-            <h3 className="text-xl font-bold text-[#111c14] mb-4">
-              DTR Already Submitted
-            </h3>
-            <p className="text-[#5a6b5e] mb-6">
-              You have already submitted a DTR for {duplicatePeriod}. Would you
-              like to submit again for this month?
-            </p>
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={handleDuplicateModalClose}
-                className="flex-1 rounded-xl border px-5 py-2.5 text-[13px] font-semibold text-[#5a6b5e] transition-all hover:bg-[#f7f9f8] active:scale-[0.98]"
-                style={{ borderColor: "#e2e8e4" }}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleDuplicateModalConfirm}
-                className="flex-1 rounded-xl px-5 py-2.5 text-[13px] font-bold text-white transition-all active:scale-[0.98]"
-                style={{ background: "#3a7d4e" }}
-              >
-                Submit Anyway
-              </button>
             </div>
           </div>
         </div>
@@ -958,7 +880,7 @@ export default function DtrSubmitPage() {
         status={
           isRevision
             ? `Revision mode: ${revisionRef}`
-            : "Review your records before submitting"
+            : historyError ? "Unable to check submission history." : alreadySubmitted ? `DTR already submitted for ${selectedRange.periodLabel}` : "Review your records before submitting"
         }
       >
         <button
@@ -976,10 +898,12 @@ export default function DtrSubmitPage() {
         >
           Cancel
         </button>
+        {!isRevision && historyError && <button type="button" className={actionBtn.ghost} onClick={reloadHistory}>Retry period check</button>}
         <button
           type="button"
           onClick={handleSubmit}
           disabled={
+            unavailable ||
             profileLoading ||
             !loaded ||
             loading ||
@@ -994,7 +918,7 @@ export default function DtrSubmitPage() {
               <Loader2 className="h-4 w-4 animate-spin" />
               Submitting…
             </>
-          ) : (
+          ) : alreadySubmitted ? "Already submitted" : !isRevision && checkingHistory ? "Checking period..." : (
             <>
               {isRevision ? (
                 <>

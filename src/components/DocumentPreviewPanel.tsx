@@ -47,11 +47,13 @@ function toArExportData(record: RecordPayload): ArExportData {
   };
 }
 
-export default function ArDocumentPreviewPanel({
+export default function DocumentPreviewPanel({
   record,
+  type,
   heightClassName = "h-[74vh]",
 }: {
   record: RecordWithExportFile;
+  type: "AR" | "DTR";
   heightClassName?: string;
 }) {
   const viewerRef = useRef<HTMLDivElement | null>(null);
@@ -65,10 +67,8 @@ export default function ArDocumentPreviewPanel({
   const baseName =
     safeFileName(
       record.exportFile?.name?.replace(/\.docx$/i, "") ||
-        `AR_${record.facultyName}_${record.period}` ||
-        record.reference ||
-        "Accomplishment_Report",
-    ) || "Accomplishment_Report";
+        `${type}_${record.facultyName}_${record.period}`,
+    ) || type;
   const fileName = `${baseName}.docx`;
 
   const { attachedBytes, decodeError } = useMemo(() => {
@@ -85,7 +85,7 @@ export default function ArDocumentPreviewPanel({
 
   useEffect(() => {
     setRenderError(null);
-    if (attachedContent) {
+    if (attachedContent || type === "DTR") {
       setGeneratedBytes(null);
       setGenError(null);
       setGenerating(false);
@@ -122,7 +122,7 @@ export default function ArDocumentPreviewPanel({
     return () => {
       cancelled = true;
     };
-  }, [attachedContent, record]);
+  }, [attachedContent, record, type]);
 
   const activeBytes = attachedBytes ?? generatedBytes;
   const errorMessage = decodeError || genError || renderError;
@@ -136,6 +136,10 @@ export default function ArDocumentPreviewPanel({
       setDownloading(false);
     }
   };
+
+  if (type === "DTR" && !attachedContent) {
+    return <p className="text-[13px] text-[#5a6b5e]">This DTR submission has no saved Word document.</p>;
+  }
 
   return (
     <div className="space-y-3">

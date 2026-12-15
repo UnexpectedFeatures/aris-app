@@ -14,6 +14,7 @@ interface ServerUser extends Omit<UserAccount, "name" | "role"> {
 	firstname?: string;
 	lastname?: string;
 	role: ServerUserRole;
+	position?: UserAccount["staffStage"];
 }
 
 interface SignInPayload {
@@ -101,6 +102,7 @@ export async function signIn(email: string, password: string): Promise<AuthSessi
 			name: payload.user.name?.trim()
 				|| [payload.user.firstname, payload.user.lastname].filter(Boolean).join(" ").trim()
 				|| payload.user.email,
+			...(payload.user.role === "staff" && payload.user.position ? { staffStage: payload.user.position } : {}),
 			role: payload.user.role === "admin" ? "administrator" : payload.user.role,
 		},
 	};
