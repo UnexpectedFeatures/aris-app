@@ -1,13 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
-import {
-  AreaChart,
-  Area,
-  ResponsiveContainer,
-  XAxis,
-  Tooltip,
-  CartesianGrid,
-} from "recharts";
+import SubmissionActivityCard from "@/components/SubmissionActivityCard";
 import {
   AlertCircle,
   ArrowRight,
@@ -220,13 +213,6 @@ export default function ProfOverview() {
   const pct = (n: number) =>
     totalCount > 0 ? Math.round((n / totalCount) * 100) : 0;
 
-  const trendTotal = activityTrend.reduce((sum, t) => sum + t.v, 0);
-  const trendPeak = activityTrend.reduce<{ m: string; v: number } | null>(
-    (best, t) => (!best || t.v > best.v ? t : best),
-    null,
-  );
-  const trendAvg = activityTrend.length ? trendTotal / activityTrend.length : 0;
-
   const hero = loadingAudit
     ? {
         title: "Loading your overview…",
@@ -269,7 +255,7 @@ export default function ProfOverview() {
   ];
 
   return (
-    <div className="flex min-h-full flex-col gap-4 xl:h-full xl:min-h-[620px]">
+    <div className="flex min-h-full flex-col gap-4">
       {/* status hero */}
       <section
         className="relative flex-shrink-0 overflow-hidden rounded-3xl p-5 sm:p-6"
@@ -414,126 +400,9 @@ export default function ProfOverview() {
       </div>
 
       {/* activity and recent */}
-      <div className="grid gap-4 xl:min-h-0 xl:flex-1 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] xl:grid-rows-[minmax(0,1fr)]">
+      <div className="grid gap-4 xl:min-h-0 xl:flex-1 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-4 xl:min-h-0">
-          <Card className="prof-overview-card flex flex-col xl:min-h-0 xl:flex-1">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-[15px] font-semibold" style={{ color: INK }}>
-                  Submission activity
-                </p>
-                <p className="mt-0.5 text-[12px]" style={{ color: MUTED }}>
-                  Records submitted over the last 6 months
-                </p>
-              </div>
-              {activityTrend.length > 0 && (
-                <Badge tone="green" dot>
-                  On track
-                </Badge>
-              )}
-            </div>
-
-            <div className="relative mt-3 min-h-[120px] flex-1">
-              {activityTrend.length > 0 ? (
-                <div className="absolute inset-0">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart
-                      data={activityTrend}
-                      margin={{ top: 8, right: 8, left: 8, bottom: 0 }}
-                    >
-                      <defs>
-                        <linearGradient id="pg" x1="0" y1="0" x2="0" y2="1">
-                          <stop
-                            offset="0%"
-                            stopColor={BRAND}
-                            stopOpacity={0.28}
-                          />
-                          <stop
-                            offset="100%"
-                            stopColor={BRAND}
-                            stopOpacity={0}
-                          />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid
-                        vertical={false}
-                        stroke="#eef1ef"
-                        strokeDasharray="3 4"
-                      />
-                      <XAxis
-                        dataKey="m"
-                        tickLine={false}
-                        axisLine={false}
-                        tick={{ fontSize: 11, fill: MUTED }}
-                      />
-                      <Tooltip
-                        cursor={{ stroke: "#d6ded8", strokeDasharray: "3 3" }}
-                        contentStyle={{
-                          borderRadius: 12,
-                          border: "1px solid #eef1ef",
-                          fontSize: 12,
-                          boxShadow: "0 8px 24px rgba(16,32,20,0.10)",
-                        }}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="v"
-                        stroke={BRAND}
-                        strokeWidth={2.5}
-                        fill="url(#pg)"
-                        activeDot={{
-                          r: 5,
-                          fill: "#fff",
-                          stroke: BRAND,
-                          strokeWidth: 2,
-                        }}
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
-              ) : (
-                <div
-                  className="absolute inset-0 flex items-center justify-center rounded-2xl text-[12.5px]"
-                  style={{ background: "#fafbfa", color: MUTED }}
-                >
-                  {loadingAudit || loadingDashboard
-                    ? "Loading activity..."
-                    : "No submission activity yet."}
-                </div>
-              )}
-            </div>
-
-            {activityTrend.length > 0 && (
-              <div
-                className="mt-3 grid grid-cols-3 divide-x border-t pt-3"
-                style={{ borderColor: "#eef1ef" }}
-              >
-                {[
-                  ["Total", String(trendTotal)],
-                  ["Best month", trendPeak ? `${trendPeak.m} · ${trendPeak.v}` : "—"],
-                  ["Monthly average", String(Number(trendAvg.toFixed(1)))],
-                ].map(([label, value], i) => (
-                  <div
-                    key={label}
-                    className={`rounded-lg py-1 transition-colors hover:bg-[#f7f9f8] ${
-                      i === 0 ? "pr-4" : "px-4"
-                    }`}
-                    style={{ borderColor: "#eef1ef" }}
-                  >
-                    <p className="text-[11.5px]" style={{ color: MUTED }}>
-                      {label}
-                    </p>
-                    <p
-                      className="mt-0.5 text-[16px] font-bold tracking-tight tabular-nums"
-                      style={{ color: INK }}
-                    >
-                      {value}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
+          <SubmissionActivityCard kind="submissions" months={activityTrend} loading={loadingDashboard} />
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {/* status breakdown */}

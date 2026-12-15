@@ -417,6 +417,7 @@ export type RecordTable = {
 
 /** A filed AR / DTR payload, as captured on the Submit Record page. */
 export type RecordPayload = {
+  periodStart?: string;
   period: string;
   reference: string;
   facultyName: string;

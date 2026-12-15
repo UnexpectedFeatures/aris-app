@@ -1,13 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import {
-  Area,
-  AreaChart,
-  Line,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-} from "recharts";
+import SubmissionActivityCard from "@/components/SubmissionActivityCard";
 import { BRAND, BRAND_DARK } from "@/config/navigation";
 import { Badge, Card, PageTitle, StatCard, StatGrid } from "@/components/ui";
 import { useResource } from "@/hooks/useResource";
@@ -136,89 +129,7 @@ export default function StaffOverview() {
       </StatGrid>
 
       <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <Card>
-          <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p
-                className="text-[15px] font-semibold"
-                style={{ color: "#111c14" }}
-              >
-                Submission activity
-              </p>
-              <p className="mt-0.5 text-[12px]" style={{ color: "#8fa394" }}>
-                Records submitted over the last 6 months
-              </p>
-            </div>
-            {activityTrend.length > 0 && (
-              <div className="flex flex-col gap-1">
-                <Badge tone="green" dot>
-                  Approved
-                </Badge>
-                <Badge tone="red" dot>
-                  Rejected
-                </Badge>
-              </div>
-            )}
-          </div>
-          <div className="h-44">
-            {activityTrend.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart
-                  data={activityTrend}
-                  margin={{ top: 6, right: 4, left: 4, bottom: 0 }}
-                >
-                  <defs>
-                    <linearGradient
-                      id="staffActivityFill"
-                      x1="0"
-                      y1="0"
-                      x2="0"
-                      y2="1"
-                    >
-                      <stop offset="0%" stopColor={BRAND} stopOpacity={0.2} />
-                      <stop offset="100%" stopColor={BRAND} stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <XAxis
-                    dataKey="month"
-                    tickLine={false}
-                    axisLine={false}
-                    tick={{ fontSize: 11, fill: "#8fa394" }}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      borderRadius: 12,
-                      border: "1px solid #eef1ef",
-                      fontSize: 12,
-                    }}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="approved"
-                    name="Approved"
-                    stroke={BRAND}
-                    strokeWidth={2}
-                    fill="url(#staffActivityFill)"
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="rejected"
-                    name="Rejected"
-                    stroke="#e3342f"
-                    strokeWidth={2}
-                    dot={false}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="h-full flex items-center justify-center text-[12px] text-[#8fa394]">
-                {loading
-                  ? "Loading activity..."
-                  : "No submission activity yet."}
-              </div>
-            )}
-          </div>
-        </Card>
+        <SubmissionActivityCard kind="reviews" months={activityTrend} loading={loading} />
 
         <div className="space-y-3">
           <Card style={{ background: BRAND_DARK }}>
