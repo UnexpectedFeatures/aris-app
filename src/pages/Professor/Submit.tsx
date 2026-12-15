@@ -241,6 +241,88 @@ export type DbCourse = {
   allocations?: AllocatedCourseAllocation[];
 };
 
+function findAllocatedCourseSection(
+  course: DbCourse | undefined,
+  item: MeetTeachingLoadAutofill,
+): AllocatedCourseAllocation | undefined {
+  const allocationMap = new Map<string, AllocatedCourseAllocation>();
+  for (const allocation of course?.allocations ?? []) {
+    const key = [
+      allocation.program_code,
+      allocation.year_level,
+      allocation.section,
+    ]
+      .join("|")
+      .toUpperCase();
+    if (!allocationMap.has(key)) allocationMap.set(key, allocation);
+  }
+  const allocations = Array.from(allocationMap.values());
+  if (allocations.length === 0) return undefined;
+
+  const requestedSection = item.section.trim().toUpperCase();
+  if (requestedSection) {
+    const parsedSection = parseSectionValue(requestedSection);
+    if (parsedSection.program) {
+      const exactMatch = allocations.find(
+        (allocation) =>
+          allocation.program_code.trim().toUpperCase() ===
+            parsedSection.program &&
+          String(allocation.year_level) === parsedSection.year &&
+          allocation.section.trim().toUpperCase() === parsedSection.section,
+      );
+      if (exactMatch) return exactMatch;
+    }
+
+    const exactMatches = allocations.filter((allocation) => {
+      const sectionLabel =
+        `${allocation.program_code} ${allocation.year_level}-${allocation.section}`
+          .trim()
+          .toUpperCase();
+      const yearSection =
+        `${allocation.year_level}-${allocation.section}`.toUpperCase();
+      return (
+        sectionLabel === requestedSection ||
+        yearSection === requestedSection ||
+        allocation.section.trim().toUpperCase() === requestedSection
+      );
+    });
+    if (exactMatches.length === 1) return exactMatches[0];
+  }
+
+  const meetingDay = item.meetingDay.trim().slice(0, 3).toUpperCase();
+  const dayMatches = allocations.filter((allocation) =>
+    allocation.schedules?.some(
+      (schedule) =>
+        schedule.day_of_week.trim().slice(0, 3).toUpperCase() === meetingDay,
+    ),
+  );
+  const meetingRange = parseTimeRange(item.meetingTime);
+  const meetingStart = getClockMinutes(meetingRange.start);
+  const meetingEnd = getClockMinutes(meetingRange.end);
+  if (meetingStart !== null && meetingEnd !== null) {
+    const timeMatches = dayMatches.filter((allocation) =>
+      allocation.schedules?.some((schedule) => {
+        if (
+          schedule.day_of_week.trim().slice(0, 3).toUpperCase() !== meetingDay
+        ) {
+          return false;
+        }
+        const start = getClockMinutes(schedule.start_time);
+        const end = getClockMinutes(schedule.end_time);
+        return (
+          start !== null &&
+          end !== null &&
+          start < meetingEnd &&
+          end > meetingStart
+        );
+      }),
+    );
+    if (timeMatches.length === 1) return timeMatches[0];
+  }
+  if (dayMatches.length === 1) return dayMatches[0];
+  return allocations.length === 1 ? allocations[0] : undefined;
+}
+
 export type ClassScheduleRow = {
   id: string;
   code: string;
@@ -1257,8 +1339,30 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
       const updated = [...prevCourses];
 
       for (const item of validItems) {
+        const matchingDbCourse = availableCourses.find(
+          (course) =>
+            course.code.trim().toUpperCase() ===
+            item.courseCode.trim().toUpperCase(),
+        );
+        const matchingAllocation = findAllocatedCourseSection(
+          matchingDbCourse,
+          item,
+        );
+        const courseCode = matchingDbCourse?.code || item.courseCode;
+        const courseTitle =
+          matchingDbCourse?.title ||
+          item.courseTitle ||
+          `${courseCode} ONLINE COURSE`;
+        const courseUnits =
+          matchingAllocation?.course_units ||
+          item.units ||
+          matchingDbCourse?.units ||
+          3;
+        const sectionLabel = matchingAllocation
+          ? `${matchingAllocation.program_code} ${matchingAllocation.year_level}-${matchingAllocation.section}`
+          : item.section;
         const itemTopicUpper = (
-          item.topics || `${item.courseCode} ONLINE CLASS LECTURE & DISCUSSION`
+          item.topics || `${courseCode} ONLINE CLASS LECTURE & DISCUSSION`
         )
           .trim()
           .toUpperCase();
@@ -1270,7 +1374,7 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
         const existingIdx = updated.findIndex(
           (c) =>
             c.code.trim().toUpperCase() ===
-            item.courseCode.trim().toUpperCase(),
+            courseCode.trim().toUpperCase(),
         );
 
         if (existingIdx >= 0) {
@@ -1311,11 +1415,12 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
           const isDummyRow =
             rows.length === 1 &&
             !rows[0].section.trim() &&
-            Boolean(item.section.trim());
+            Boolean(sectionLabel.trim());
 
           const rowIdx = rows.findIndex((row) => {
             const sameSection = isDummyRow ||
-              row.section.trim().toUpperCase() === item.section.trim().toUpperCase();
+              row.section.trim().toUpperCase() ===
+                sectionLabel.trim().toUpperCase();
             return sameSection && (!row.days.trim() || row.days.split("|").some(
               (day) => day.trim().toUpperCase().slice(0, 3) === item.meetingDay,
             ));
@@ -1333,9 +1438,12 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
 
             rows[rowIdx] = {
               ...rows[rowIdx],
-              code: item.courseCode,
-              section: item.section || rows[rowIdx].section,
-              units: item.units || rows[rowIdx].units,
+              code: courseCode,
+              section: sectionLabel || rows[rowIdx].section,
+              units:
+                matchingAllocation?.course_units ||
+                item.units ||
+                rows[rowIdx].units,
               days: targetDays,
               time: formattedTime || rows[rowIdx].time,
               campus: rows[rowIdx].campus || item.campus || defaultCampus,
@@ -1343,28 +1451,23 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
           } else {
             rows.push({
               id: `row_meet_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-              code: item.courseCode,
-              section: item.section || "",
-              units: item.units || 3,
+              code: courseCode,
+              section: sectionLabel || "",
+              units: courseUnits,
               days: item.meetingDay || "MON",
               time: item.meetingTime,
               campus: item.campus || defaultCampus,
             });
           }
 
-          const matchingDbCourse = availableCourses.find(
-            (c) =>
-              c.code.trim().toUpperCase() ===
-              item.courseCode.trim().toUpperCase(),
-          );
-          const nextTitle =
-            ex.title && !ex.title.endsWith("ONLINE COURSE")
-              ? ex.title
-              : matchingDbCourse?.title || item.courseTitle || ex.title;
+          const nextTitle = ex.title.endsWith("ONLINE COURSE")
+            ? courseTitle
+            : ex.title || courseTitle;
 
           updated[existingIdx] = {
             ...ex,
             title: nextTitle,
+            units: matchingAllocation?.course_units || ex.units,
             datesHeld: newDates.join(","),
             topics: nextTopics,
             tasks: nextTasks,
@@ -1372,23 +1475,11 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
           };
         } else {
           // ── Create new CourseBlock for this course ──
-          const matchingDbCourse = availableCourses.find(
-            (c) =>
-              c.code.trim().toUpperCase() ===
-              item.courseCode.trim().toUpperCase(),
-          );
-
-          const courseUnits = item.units || matchingDbCourse?.units || 3;
-          const courseTitle =
-            item.courseTitle ||
-            matchingDbCourse?.title ||
-            `${item.courseCode} ONLINE COURSE`;
-
           const rowId = `row_meet_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
           const newRow: ClassScheduleRow = {
             id: rowId,
-            code: item.courseCode,
-            section: item.section || "",
+            code: courseCode,
+            section: sectionLabel || "",
             units: courseUnits,
             days: item.meetingDay || "MON",
             time: item.meetingTime,
@@ -1398,7 +1489,7 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
           const newCourseBlock: CourseBlock = {
             id: `course_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
             courseId: matchingDbCourse?.id,
-            code: item.courseCode,
+            code: courseCode,
             title: courseTitle,
             units: courseUnits,
             datesHeld: item.meetingDate || "",
