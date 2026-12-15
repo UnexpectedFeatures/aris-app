@@ -17,7 +17,10 @@ import { useResource } from "@/hooks/useResource";
 import { isDemoMode, loadResource, saveResource } from "@/services/dataSource";
 import { supabase } from "@/services/supabase";
 import { fetchProgramCodes } from "@/services/programService";
-import { fetchAllocatedProfessorCourses } from "@/services/professorCourses";
+import {
+  fetchAllocatedProfessorCourses,
+  type AllocatedCourseAllocation,
+} from "@/services/professorCourses";
 import {
   getPendingMeetTeachingLoadAutofills,
   clearPendingMeetTeachingLoadAutofills,
@@ -235,6 +238,7 @@ export type DbCourse = {
   units: number;
   department_name?: string;
   description?: string;
+  allocations?: AllocatedCourseAllocation[];
 };
 
 export type ClassScheduleRow = {
@@ -1766,6 +1770,58 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
 
   const handleAddCourseFromDb = (course: DbCourse) => {
     setIsAddCourseModalOpen(false);
+    if (course.allocations?.length) {
+      const rows: ClassScheduleRow[] = course.allocations.map(
+        (allocation, index) => {
+          const schedules = [...(allocation.schedules ?? [])].sort(
+            (a, b) =>
+              (a.sequence_number ?? 0) - (b.sequence_number ?? 0),
+          );
+          const section = [
+            allocation.program_code,
+            `${allocation.year_level}-${allocation.section}`,
+          ]
+            .filter(Boolean)
+            .join(" ");
+
+          return {
+            id: `row_${allocation.id || `${Date.now()}_${index}`}`,
+            code: course.code,
+            section,
+            units: allocation.course_units || course.units,
+            days: schedules
+              .map((schedule) =>
+                schedule.day_of_week.trim().slice(0, 3).toUpperCase(),
+              )
+              .join(" | "),
+            time: schedules
+              .map(
+                (schedule) =>
+                  `${formatMeetingClock(schedule.start_time)} – ${formatMeetingClock(schedule.end_time)}`,
+              )
+              .join(" | "),
+            campus: defaultCampus,
+          };
+        },
+      );
+
+      setCourses((prev) => [
+        ...prev,
+        {
+          id: `course_${Date.now()}`,
+          courseId: course.id,
+          code: course.code,
+          title: course.title,
+          units: rows[0]?.units ?? course.units,
+          datesHeld: "",
+          topics: "",
+          tasks: "",
+          rows,
+        },
+      ]);
+      return;
+    }
+
     openClassRowModal(course.id, undefined, course);
   };
 
@@ -3390,7 +3446,8 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
                 </h3>
                 <p className="text-[12px] text-[#718576] mt-0.5">
                   You can only file records for courses assigned to your
-                  department load.
+                  department load. Adding a course automatically includes its
+                  assigned sections and schedules.
                 </p>
               </div>
               <button

@@ -9,6 +9,27 @@ export type AllocatedCourse = {
   department_name?: string;
   description?: string;
   is_active?: boolean;
+  allocations?: AllocatedCourseAllocation[];
+};
+
+export type AllocatedCourseAllocation = {
+  id: string;
+  program_code: string;
+  program_name?: string;
+  year_level: number;
+  section: string;
+  course_units: number;
+  class_type?: string;
+  room?: string | null;
+  academic_year?: string;
+  semester?: string;
+  schedules: {
+    day_of_week: string;
+    start_time: string;
+    end_time: string;
+    hours?: number;
+    sequence_number?: number;
+  }[];
 };
 
 /**
