@@ -470,25 +470,7 @@ fn connect_inner(app: &AppHandle, port_name: &str) -> Result<ConnectionStatus, B
             &conn,
             BridgeError::new("not_aris_device", "The device does not speak aris-biometric protocol v1", false),
         );
-    };
-    let s = |k: &str| data.get(k).and_then(Value::as_str).map(str::to_string);
-    *lock(&conn.info) = Some(DeviceInfo {
-        device_id,
-        firmware_version: s("firmwareVersion"),
-        model: s("model"),
-        sensor_status: s("sensorStatus"),
-        // If the field is missing, assume a token is required (fail safe).
-        enroll_auth_required: data.get("enrollAuthRequired").and_then(Value::as_bool).unwrap_or(true),
-        protocol_version: PROTOCOL_VERSION,
-    });
-    let weak = Arc::downgrade(&conn);
-    let _ = thread::Builder::new().name("aris-heartbeat".into()).spawn(move || loop {
-        let Some(c) = weak.upgrade() else { break };
-        if c.stop.load(Ordering::SeqCst) { break; }
-        let _ = c.request("ping", None, None, Duration::from_secs(3));
-        drop(c);
-        thread::sleep(Duration::from_secs(2));
-    });
+    }; 
 
     *lock(&app.state::<AuthenticatorState>().conn) = Some(conn);
     let st = status(app);
