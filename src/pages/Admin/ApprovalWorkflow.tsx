@@ -1,3 +1,4 @@
+import type { StaffRole } from "./StaffRoles";
 import { useState, useMemo } from "react";
 import { BRAND } from "@/config/navigation";
 import { useResource } from "@/hooks/useResource";
@@ -47,23 +48,6 @@ export default function ApprovalWorkflow() {
     [],
   );
   const stages = Array.isArray(rawStages) ? rawStages : [];
-  const { data: rawStaffRoles } = useResource<{ name: string; is_active?: boolean }[]>(
-    "/staff/roles",
-    [],
-  );
-  const suggestedRoles = useMemo(() => {
-    const names = new Set<string>();
-    if (Array.isArray(rawStaffRoles)) {
-      for (const r of rawStaffRoles) {
-        if (r?.name && r.is_active !== false) names.add(r.name);
-      }
-    }
-    for (const s of stages) {
-      if (s?.role_name) names.add(s.role_name);
-    }
-    return Array.from(names).sort((a, b) => a.localeCompare(b));
-  }, [rawStaffRoles, stages]);
-
   const [activeTab, setActiveTab] = useState<string>("Accomplishment Reports");
   const [editingStage, setEditingStage] = useState<ApprovalStage | null>(null);
   const [isCreating, setIsCreating] = useState(false);
@@ -84,7 +68,7 @@ export default function ApprovalWorkflow() {
     is_active: boolean;
   }>({
     label: "",
-    role_name: "Checker",
+    role_name: "",
     document_type: "AR",
     stage_order: 1,
     color: "#3a7d4e",
@@ -93,6 +77,11 @@ export default function ApprovalWorkflow() {
     is_active: true,
   });
 
+  const { data: roles } = useResource<StaffRole[]>("/staff/roles", []);
+  const eligibleRoles = roles.filter(role =>
+    (formData.document_type === "DTR" || role.permissions.includes("approve_ar")) &&
+    (formData.document_type === "AR" || role.permissions.includes("approve_dtr")),
+  );
   const docTypeFilter = activeTab === "Accomplishment Reports" ? "AR" : "DTR";
 
   // Filtered and sorted stages for active tab
@@ -115,7 +104,7 @@ export default function ApprovalWorkflow() {
 
     setFormData({
       label: "",
-      role_name: "Checker",
+      role_name: "",
       document_type: docTypeFilter,
       stage_order: nextOrder,
       color: PRESET_COLORS[currentStages.length % PRESET_COLORS.length].value,
@@ -153,6 +142,10 @@ export default function ApprovalWorkflow() {
       return;
     }
 
+    if (!eligibleRoles.some(role => role.name === formData.role_name)) {
+      setFlash({ message: "Select a role with approval permission for this document type.", type: "error" });
+      return;
+    }
     setSaving(true);
     setFlash(null);
 
@@ -718,27 +711,12 @@ export default function ApprovalWorkflow() {
             <label className="block text-[11.5px] font-semibold text-[#111c14] mb-1">
               Required Staff Position / Role *
             </label>
-            <input
-              type="text"
-              value={formData.role_name}
-              onChange={(e) => setFormData((prev) => ({ ...prev, role_name: e.target.value }))}
-              placeholder="e.g. Checker, Secretary, HR, Accounting, Dean"
-              className="w-full h-9 px-3 rounded-xl border text-[13px] outline-none focus:border-[#3a7d4e]"
-              style={{ borderColor: "#e2e8e4" }}
-            />
-            <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
-              <span className="text-[10.5px] text-[#8fa394]">Quick picks:</span>
-              {suggestedRoles.map((r) => (
-                <button
-                  key={r}
-                  type="button"
-                  onClick={() => setFormData((prev) => ({ ...prev, role_name: r, label: prev.label || r }))}
-                  className="text-[10px] px-1.5 py-0.5 rounded-md bg-[#f2f4f3] text-[#405347] hover:bg-[#e2e8e4] transition-colors cursor-pointer"
-                >
-                  {r}
-                </button>
-              ))}
-            </div>
+            <select aria-label="Required staff role" value={formData.role_name}
+              className="w-full h-9 px-3 rounded-xl border text-sm"
+              onChange={e => setFormData(prev => ({ ...prev, role_name: e.target.value }))}>
+              <option value="">Select an eligible role</option>
+              {eligibleRoles.map(role => <option key={role.id} value={role.name}>{role.name}</option>)}
+            </select>
           </div>
 
           {/* Description */}

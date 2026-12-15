@@ -71,6 +71,11 @@ export const adminAuthenticatorNav: NavItem[] = [
 
 export const adminMainNav: NavItem[] = [
   {
+    path: "/admin/roles",
+    label: "Staff roles",
+    icon: icon(<path d="M4 5h16v14H4z M8 10h8 M8 14h5" />),
+  },
+  {
     path: "/admin/approvals/workflow",
     label: "Approval Flow",
     icon: icon(
@@ -225,6 +230,16 @@ export const staffHelpNav: NavItem[] = profHelpNav.map((item) => ({
 }));
 export const profSettingsNav: NavItem[] = [
   {
+    path: "/prof/settings/import",
+    label: "Import",
+    icon: icon(
+      <>
+        <path d="M8 8V4a1 1 0 0 1 1-1h6l5 5v12a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1v-3M15 3v5h5" />
+        <path d="M3 12h10m-3-3 3 3-3 3" />
+      </>,
+    ),
+  },
+  {
     path: "/prof/settings/system",
     label: "Download Manager",
     icon: downloadNavIcon,
@@ -239,6 +254,12 @@ export const profSettingsNav: NavItem[] = [
       </>,
     ),
   },
+];
+
+export const staffPermissionNav = [
+  { permission: "link_biometric_ids", path: "/staff/devices", label: "Link biometric IDs", icon: icon(<path d="M6 12h12m-8-4-4 4 4 4" />) },
+  { permission: "configure_payroll_rates", path: "/staff/payroll/settings", label: "Payroll rates", icon: icon(<path d="M3 5h18v14H3z M6 10h12" />) },
+  { permission: "view_database_health", path: "/staff/database/health", label: "Database health", icon: icon(<path d="M2 12h5l3-7 4 14 3-7h5" />) },
 ];
 
 export const staffMainNav: NavItem[] = [

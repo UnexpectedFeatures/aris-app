@@ -13,6 +13,7 @@ import {
   profSettingsNav,
   settingsNav as adminSettingsNav,
   staffMainNav,
+  staffPermissionNav,
   staffHelpNav,
   staffSettingsNav,
   type NavItem,
@@ -55,16 +56,18 @@ function isSubmitChildActive(pathname: string, path: string, label: string) {
 export default function ProfRoot({
   onSignOut,
   user,
+  permissions = [],
 }: {
   onSignOut: () => void;
   user: UserAccount;
+  permissions?: string[];
 }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
   const isStaff = user.role === "staff";
   const isAdmin = user.role === "administrator";
-  const mainNav = isAdmin ? adminMainNav : isStaff ? staffMainNav : profMainNav;
+  const mainNav: NavItem[] = isAdmin ? adminMainNav : isStaff ? [...staffMainNav, ...staffPermissionNav.filter(item => permissions.includes(item.permission))] : profMainNav;
   const authenticatorNav = isAdmin
     ? adminAuthenticatorNav
     : profAuthenticatorNav;

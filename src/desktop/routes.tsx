@@ -1,6 +1,13 @@
-import { createHashRouter, Navigate } from "react-router";
+import { staffPermissionNav } from "@/config/navigation";
+import { useResource } from "@/hooks/useResource";
+import Devices from "@/pages/Admin/Devices";
+import PayrollSettings from "@/pages/Admin/PayrollSettings";
+import DatabaseHealth from "@/pages/Staff/DatabaseHealth";
+import StaffRoles from "@/pages/Admin/StaffRoles";
+import { createHashRouter, Navigate, useLocation } from "react-router";
 import { useAuth } from "@/app/authContext";
 import ProfRoot from "@/layouts/ProfessorLayout";
+import FacultyLoadImport from "@/pages/Professor/FacultyLoadImport";
 import ProfOverview from "@/pages/Professor/Overview";
 import ProfAnnouncements from "@/pages/Professor/Announcements";
 import ProfSubmit from "@/pages/Professor/Submit";
@@ -21,11 +28,16 @@ import DtrSubmitPage from "@/pages/Professor/DtrSubmitPage";
 
 function StaffRootWithAuth() {
   const { signOut, user } = useAuth();
+  const { pathname } = useLocation();
+  const { data: permissions, loading } = useResource<string[]>("/staff/permissions/me", []);
   if (user.role !== "staff") {
     const redirect = user.role === "administrator" ? "/admin" : "/prof";
     return <Navigate to={redirect} replace />;
   }
-  return <ProfRoot onSignOut={signOut} user={user} />;
+  const required = staffPermissionNav.find(item => item.path === pathname)?.permission;
+  if (required && loading) return <p>Loading permissions?</p>;
+  if (required && !permissions.includes(required)) return <Navigate to="/staff" replace />;
+  return <ProfRoot onSignOut={signOut} user={user} permissions={permissions} />;
 }
 
 function AdministratorRootWithAuth() {
@@ -64,6 +76,7 @@ export const desktopRouter = createHashRouter([
         element: <Navigate to="/admin/biometrics" replace />,
       },
       { path: "biometrics", Component: AuthenticatorPage },
+      { path: "roles", Component: StaffRoles },
       { path: "approvals/workflow", Component: AdminApprovalWorkflow },
       { path: "approvals", Component: StaffApprovals },
       { path: "settings/system", Component: SystemSettings },
@@ -76,6 +89,9 @@ export const desktopRouter = createHashRouter([
     Component: StaffRootWithAuth,
     children: [
       { index: true, Component: StaffOverview },
+      { path: "devices", Component: Devices },
+      { path: "payroll/settings", Component: PayrollSettings },
+      { path: "database/health", Component: DatabaseHealth },
       { path: "approvals", Component: StaffApprovals },
       { path: "approvals/workflow", Component: AdminApprovalWorkflow },
       { path: "announcements", Component: StaffAnnouncements },
@@ -111,6 +127,7 @@ export const desktopRouter = createHashRouter([
         path: "settings/system",
         Component: SystemSettings,
       },
+      { path: "settings/import", Component: FacultyLoadImport },
       { path: "settings/preferences", Component: UserSettings },
       {
         path: "settings/user",
