@@ -1,6 +1,38 @@
 import { apiClient } from "@/services/apiClient";
 // import { isDemoMode } from "@/services/dataSource";
+const MANILA_TZ = "Asia/Manila";
 
+const toDate = (v: string | Date | null | undefined): Date | null => {
+  if (!v) return null;
+  if (v instanceof Date) return v;
+  // If there's no Z/offset, treat as UTC so it never falls back to device time
+  const s = /([zZ]|[+-]\d{2}:?\d{2})$/.test(v) ? v : v.replace(" ", "T") + "Z";
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+
+export const fmtManilaTime = (v: string | Date | null | undefined) => {
+  const d = toDate(v);
+  return d
+    ? d.toLocaleTimeString("en-US", {
+        timeZone: MANILA_TZ,
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : "";
+};
+
+export const fmtManilaDate = (v: string | Date | null | undefined) => {
+  const d = toDate(v);
+  return d
+    ? d.toLocaleDateString("en-US", {
+        timeZone: MANILA_TZ,
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+      })
+    : "";
+};
 export interface SavedMeetingRecord {
   id: string;
   professor_id?: string;
@@ -191,7 +223,9 @@ export async function summarizeMeetingWithAI(
   });
   if (!postRes.ok) {
     const err = await postRes.json().catch(() => ({}));
-    throw new Error((err as { error?: string }).error ?? "Failed to queue question");
+    throw new Error(
+      (err as { error?: string }).error ?? "Failed to queue question",
+    );
   }
   const { id: questionId } = (await postRes.json()) as { id: string };
 

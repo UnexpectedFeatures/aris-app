@@ -69,6 +69,8 @@ export type MeetSession = {
   authOut?: boolean;
 };
 
+const MANILA_TZ = "Asia/Manila";
+
 /* ─── Helpers ──────────────────────────────────────────────────────────────── */
 
 /** Call Google Meet REST API via Tauri backend (bypasses CORS) to create a real meeting space */
@@ -240,6 +242,26 @@ function formatManilaTime(date: Date): string {
   });
 }
 
+function fmtManilaTime(d: Date): string {
+  return d.toLocaleTimeString("en-PH", {
+    timeZone: MANILA_TZ,
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function fmtManilaDate(d: Date): string {
+  return d.toLocaleDateString("en-PH", {
+    timeZone: MANILA_TZ,
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function manilaDateKey(d: Date): string {
+  return d.toLocaleDateString("en-CA", { timeZone: MANILA_TZ }); // YYYY-MM-DD
+}
 function getScheduledMeetingStatus(
   meetingDate: string,
   startTime: string,
@@ -756,7 +778,7 @@ export default function ProfMeet() {
         const endStr = r.ended_at ? new Date(r.ended_at) : null;
         const localStartStr = r.meeting_date
           ? new Date(
-              `${r.meeting_date.split("T")[0]}T${r.start_time || "00:00:00"}`,
+              `${r.meeting_date.split("T")[0]}T${r.start_time || "00:00:00"}+08:00`,
             )
           : null;
         const scheduledStart =
@@ -770,7 +792,7 @@ export default function ProfMeet() {
           endStr &&
           !isNaN(startStr.getTime()) &&
           !isNaN(endStr.getTime())
-            ? `${startStr.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} – ${endStr.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+            ? `${fmtManilaTime(startStr)} – ${fmtManilaTime(endStr)}`
             : `${r.start_time || ""} – ${r.end_time || ""}`;
 
         const durFormatted = r.duration_seconds
@@ -779,29 +801,20 @@ export default function ProfMeet() {
 
         let dateDisplay = "Recent";
         if (r.meeting_date) {
-          const todayStr = new Date().toISOString().split("T")[0];
           const meetStr =
             typeof r.meeting_date === "string"
               ? r.meeting_date.split("T")[0]
               : "";
-          if (meetStr === todayStr) {
+          if (meetStr === manilaDateKey(new Date())) {
             dateDisplay = "Today";
           } else {
-            const d = new Date(r.meeting_date);
+            const d = new Date(`${meetStr}T00:00:00+08:00`);
             dateDisplay = !isNaN(d.getTime())
-              ? d.toLocaleDateString(undefined, {
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric",
-                })
+              ? fmtManilaDate(d)
               : String(r.meeting_date);
           }
         } else if (startStr && !isNaN(startStr.getTime())) {
-          dateDisplay = startStr.toLocaleDateString(undefined, {
-            month: "short",
-            day: "numeric",
-            year: "numeric",
-          });
+          dateDisplay = fmtManilaDate(startStr);
         }
 
         const cancelled =
@@ -1356,8 +1369,7 @@ export default function ProfMeet() {
                     {oauthEmail}
                   </span>
                   ). ARIS connects to your registered authenticator
-                  automatically. Fingerprint verification is required to
-                  launch.
+                  automatically. Fingerprint verification is required to launch.
                 </p>
 
                 <div className="mt-3">
