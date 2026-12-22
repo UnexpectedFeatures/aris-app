@@ -67,6 +67,31 @@ const toTimes = (v: string) =>
 const toMode = (v: string): LoadRow["mode"] =>
   /online/i.test(v) ? "Online" : /f2f|face/i.test(v) ? "F2f" : "";
 
+const flat = (v: unknown) =>
+  String(v ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** Turns a parsed, PDF or database row (arrays, numbers, nulls) into an editable row. */
+function toRow(r: Partial<Record<Field, unknown>>): LoadRow {
+  const list = (v: unknown) => [v ?? ""].flat().join(",");
+  const units = flat(r.units);
+  return emptyRow({
+    subject_code: flat(r.subject_code),
+    description: flat(r.description),
+    units:
+      units && Number.isFinite(Number(units)) ? String(Number(units)) : units,
+    year_section: flat(r.year_section),
+    course: flat(r.course),
+    days: toDays(list(r.days)).join(" / "),
+    times: toTimes(list(r.times)).join(", "),
+    room: flat(r.room),
+    college: flat(r.college),
+    campus: flat(r.campus),
+    mode: toMode(flat(r.mode)),
+  });
+}
+
 const cellText = (cell: Element) => {
   cell.querySelectorAll("br").forEach((br) => br.replaceWith("\n"));
   const blocks = Array.from(cell.querySelectorAll("p, li"));
@@ -101,22 +126,7 @@ async function parseDocx(file: File): Promise<LoadRow[]> {
         if (field) data[field] = cells[i] ?? "";
       });
       if (!data.subject_code) return; // skips blank and TOTAL rows
-      const flat = (v = "") => v.replace(/\s+/g, " ").trim();
-      rows.push(
-        emptyRow({
-          subject_code: flat(data.subject_code),
-          description: flat(data.description),
-          units: flat(data.units),
-          year_section: flat(data.year_section),
-          course: flat(data.course),
-          days: toDays(data.days ?? "").join(" / "),
-          times: toTimes(data.times ?? "").join(", "),
-          room: flat(data.room),
-          college: flat(data.college),
-          campus: flat(data.campus),
-          mode: toMode(data.mode ?? ""),
-        }),
-      );
+      rows.push(toRow(data));
     });
   });
   return rows;
@@ -137,7 +147,7 @@ export async function extractLoad(file: File): Promise<LoadRow[]> {
       body,
       60_000,
     );
-    rows = data.rows.map((r) => emptyRow(r));
+    rows = data.rows.map(toRow);
   } else {
     throw new Error("Choose a DOCX or PDF file.");
   }
@@ -159,6 +169,45 @@ export function rowErrors(r: LoadRow): Field[] {
   if (!days.length) bad.push("days");
   if (!times.length || times.length !== days.length) bad.push("times");
   return bad;
+}
+
+/** Ignores differences in case, spacing and leading zeros. */
+function comparable(field: Field, value: string) {
+  if (field === "days") return toDays(value).join("/");
+  if (field === "times")
+    return toTimes(value)
+      .map((t) => t.replace(/\b\d:/g, "0$&"))
+      .join(",");
+  if (field === "units") return String(Number(value));
+  return value.replace(/\s+/g, "").toUpperCase();
+}
+
+const courseId = (r: LoadRow) =>
+  `${comparable("subject_code", r.subject_code)}|${comparable("year_section", r.year_section)}`;
+
+export interface RowComparison {
+  previous?: LoadRow; // undefined means the course is new
+  changed: Field[];
+}
+
+/** Matches courses by subject code and year/section. */
+export function compareLoads(current: LoadRow[], next: LoadRow[]) {
+  const unmatched = [...current];
+  const matches: RowComparison[] = next.map((row) => {
+    const diff = (old: LoadRow) =>
+      (Object.keys(row) as (keyof LoadRow)[])
+        .filter((f): f is Field => f !== "key")
+        .filter((f) => comparable(f, row[f]) !== comparable(f, old[f]));
+    // The same subject can appear twice, so take the closest one.
+    const [best] = unmatched
+      .filter((old) => courseId(old) === courseId(row))
+      .map((previous) => ({ previous, changed: diff(previous) }))
+      .sort((a, b) => a.changed.length - b.changed.length);
+    if (!best) return { changed: [] };
+    unmatched.splice(unmatched.indexOf(best.previous), 1);
+    return best;
+  });
+  return { matches, removed: unmatched };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -203,13 +252,9 @@ function expectRows(data: unknown): unknown[] {
   );
 }
 
-/** Returns true if unsure, so the user is still asked before anything is replaced. */
-export async function hasActiveLoad(): Promise<boolean> {
-  try {
-    return expectRows(await request("/active")).length > 0;
-  } catch {
-    return true;
-  }
+export async function getActiveLoad(): Promise<LoadRow[]> {
+  const data = expectRows(await request(""));
+  return (data as Partial<Record<Field, unknown>>[]).map(toRow);
 }
 
 export async function saveLoad(

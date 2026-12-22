@@ -799,7 +799,10 @@ export function parseTablesToCourseBlocks(
 }
 
 export default function ProfSubmit() {
-  const { data, loading } = useResource<{ default_campus?: string }>("/users/me/profile", {});
+  const { data, loading } = useResource<{ default_campus?: string }>(
+    "/users/me/profile",
+    {},
+  );
   if (loading) return <p className="p-4 text-sm">Loading professor profile?</p>;
   return <SubmissionForm defaultCampus={data?.default_campus || "CONGRESS"} />;
 }
@@ -1100,14 +1103,15 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
         });
 
         applyMeetAutofill(autofillItems);
-
       } catch (err) {
         console.warn("Auto-fill from Meet failed:", err);
       }
     };
 
     void runAutoFill();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [period, user?.email, monthsLoading, availableCourses.length]);
 
   // Course blocks in report
@@ -1168,7 +1172,11 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
       if (saved?.attachmentFiles?.length) {
         setAttachments(saved.attachmentFiles);
       } else if (saved?.attachment && saved.attachment !== "None") {
-        setAttachments(String(saved.attachment).split(", ").map((name) => ({ name })));
+        setAttachments(
+          String(saved.attachment)
+            .split(", ")
+            .map((name) => ({ name })),
+        );
       }
       const parsed = parseTablesToCourseBlocks(
         reviseSubmission.record?.tables,
@@ -1256,7 +1264,9 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
     for (const file of incoming.slice(0, remainingSlots)) {
       const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
       if (!allowedExts.has(ext)) {
-        errors.push(`${file.name}: unsupported type (PDF, DOCX, XLS, XLSX, JPG, PNG only).`);
+        errors.push(
+          `${file.name}: unsupported type (PDF, DOCX, XLS, XLSX, JPG, PNG only).`,
+        );
         continue;
       }
       if (file.size > maxBytes) {
@@ -1317,9 +1327,7 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
   const [isSyncingMeet, setIsSyncingMeet] = useState(false);
 
   // Core handler to apply autofilled info from Google Meet to Teaching Load courses
-  const applyMeetAutofill = (
-    items: MeetTeachingLoadAutofill[],
-  ) => {
+  const applyMeetAutofill = (items: MeetTeachingLoadAutofill[]) => {
     const selectedPeriod = parsePeriodLabel(period);
 
     // Strictly filter items to only those belonging to the selected period / month
@@ -1373,8 +1381,7 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
 
         const existingIdx = updated.findIndex(
           (c) =>
-            c.code.trim().toUpperCase() ===
-            courseCode.trim().toUpperCase(),
+            c.code.trim().toUpperCase() === courseCode.trim().toUpperCase(),
         );
 
         if (existingIdx >= 0) {
@@ -1418,23 +1425,39 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
             Boolean(sectionLabel.trim());
 
           const rowIdx = rows.findIndex((row) => {
-            const sameSection = isDummyRow ||
+            const sameSection =
+              isDummyRow ||
               row.section.trim().toUpperCase() ===
                 sectionLabel.trim().toUpperCase();
-            return sameSection && (!row.days.trim() || row.days.split("|").some(
-              (day) => day.trim().toUpperCase().slice(0, 3) === item.meetingDay,
-            ));
+            return (
+              sameSection &&
+              (!row.days.trim() ||
+                row.days
+                  .split("|")
+                  .some(
+                    (day) =>
+                      day.trim().toUpperCase().slice(0, 3) === item.meetingDay,
+                  ))
+            );
           });
 
           if (rowIdx >= 0) {
             const targetDays = rows[rowIdx].days || item.meetingDay;
-            const existingTimes = rows[rowIdx].time.split("|").map((time) => time.trim());
-            const formattedTime = targetDays.split("|").map((day, index) => {
-              if (day.trim().toUpperCase().slice(0, 3) === item.meetingDay && item.meetingTime) {
-                return item.meetingTime;
-              }
-              return existingTimes[index] || existingTimes[0];
-            }).join(" | ");
+            const existingTimes = rows[rowIdx].time
+              .split("|")
+              .map((time) => time.trim());
+            const formattedTime = targetDays
+              .split("|")
+              .map((day, index) => {
+                if (
+                  day.trim().toUpperCase().slice(0, 3) === item.meetingDay &&
+                  item.meetingTime
+                ) {
+                  return item.meetingTime;
+                }
+                return existingTimes[index] || existingTimes[0];
+              })
+              .join(" | ");
 
             rows[rowIdx] = {
               ...rows[rowIdx],
@@ -1582,7 +1605,9 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
   useEffect(() => {
     syncGeneration.current++;
     setIsSyncingMeet(false);
-    return () => { syncGeneration.current++; };
+    return () => {
+      syncGeneration.current++;
+    };
   }, [period, user?.email]);
 
   const handleSyncFromGoogleMeet = async () => {
@@ -1722,9 +1747,8 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
 
     async function loadData() {
       setLoadingCourses(true);
-      const fetchedCourses: DbCourse[] = await fetchAllocatedProfessorCourses(
-        user.email,
-      );
+
+      const fetchedCourses: DbCourse[] = await fetchAllocatedProfessorCourses();
 
       if (!isCancelled) {
         setAvailableCourses(fetchedCourses);
@@ -1865,8 +1889,7 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
       const rows: ClassScheduleRow[] = course.allocations.map(
         (allocation, index) => {
           const schedules = [...(allocation.schedules ?? [])].sort(
-            (a, b) =>
-              (a.sequence_number ?? 0) - (b.sequence_number ?? 0),
+            (a, b) => (a.sequence_number ?? 0) - (b.sequence_number ?? 0),
           );
           const section = [
             allocation.program_code,
@@ -2212,7 +2235,8 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
                   return {
                     ...log,
                     result: "Pending",
-                    action: "AR resubmitted · Returned for correction addressed",
+                    action:
+                      "AR resubmitted · Returned for correction addressed",
                     time: now,
                     stage: initialStage.label,
                     stage_role: initialStage.role_name || initialStage.label,
@@ -2252,7 +2276,12 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
         return;
       }
 
-      setSubmitError(errorDetails.message || (reason instanceof Error ? reason.message : "Unable to submit this record."));
+      setSubmitError(
+        errorDetails.message ||
+          (reason instanceof Error
+            ? reason.message
+            : "Unable to submit this record."),
+      );
       setIsSubmitting(false);
     }
   };
@@ -2326,7 +2355,10 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
       "The AR format changed. Review the updated format fields, then try again.",
     );
   };
-  const handleExport = async (kind: "docx" | "pdf", reviewedFields: string[]) => {
+  const handleExport = async (
+    kind: "docx" | "pdf",
+    reviewedFields: string[],
+  ) => {
     setIsExporting(true);
     setSubmitError(null);
     try {
@@ -2480,7 +2512,9 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
         title={isRevision ? "Revise & Resubmit Record" : "Submit Record"}
         subtitle={
           isRevision
-            ? "Make corrections to submission " + revisionRef + " and resubmit for re-evaluation."
+            ? "Make corrections to submission " +
+              revisionRef +
+              " and resubmit for re-evaluation."
             : "File an Accomplishment Report (AR) for the current cycle."
         }
       />
@@ -2795,8 +2829,7 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
                 onClick={() => setIsAddCourseModalOpen(true)}
                 className="px-4 py-2 rounded-xl text-[12.5px] font-bold flex items-center gap-2 transition-all shadow-sm hover:shadow active:scale-98"
                 style={{
-                  background:
-                    "#3a7d4e",
+                  background: "#3a7d4e",
                   color: "#ffffff",
                 }}
               >
@@ -2893,8 +2926,7 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
                   onClick={() => setIsAddCourseModalOpen(true)}
                   className="px-4 py-2 rounded-xl text-[12px] font-bold text-white transition-all shadow-sm"
                   style={{
-                    background:
-                      "#3a7d4e",
+                    background: "#3a7d4e",
                   }}
                 >
                   Add Course ({unaddedCourses.length} available)
@@ -3406,7 +3438,8 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
                   : "Browse or drag proof files here"}
               </p>
               <p className="text-[11px] mt-1 text-[#8fa394]">
-                PDF · DOCX · XLS · XLSX · JPG · PNG (Max 5 MB each · up to 5 files)
+                PDF · DOCX · XLS · XLSX · JPG · PNG (Max 5 MB each · up to 5
+                files)
               </p>
             </div>
             {attachments.length > 0 && (
@@ -3931,7 +3964,11 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
       {/* ── ACTION BAR ── */}
       <StickyActionBar
         tone={isRevision ? "danger" : "brand"}
-        status={isRevision ? "Revision mode: " + revisionRef : "Review your report before submitting"}
+        status={
+          isRevision
+            ? "Revision mode: " + revisionRef
+            : "Review your report before submitting"
+        }
       >
         <button
           type="button"

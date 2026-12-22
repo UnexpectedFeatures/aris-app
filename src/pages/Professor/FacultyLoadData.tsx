@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
+  compareLoads,
   emptyRow,
   extractLoad,
-  hasActiveLoad,
+  getActiveLoad,
   rowErrors,
   saveLoad,
   type Field,
@@ -36,9 +37,44 @@ const primary =
   "rounded-md bg-[#047857] px-4 py-2 text-sm font-semibold text-white hover:bg-[#065F46] active:bg-[#064E3B] disabled:opacity-50";
 const secondary =
   "rounded-md border border-[#D6D6D6] bg-white px-4 py-2 text-sm font-semibold hover:bg-[#EDEDED]";
+const panel = "mt-5 rounded-lg border border-[#D6D6D6] bg-white";
+
+const sumUnits = (rows: LoadRow[]) =>
+  rows.reduce((sum, r) => sum + (Number(r.units) || 0), 0);
+
+function ReadOnlyTable({ rows }: { rows: LoadRow[] }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse text-sm">
+        <thead className="bg-[#EDEDED] text-left">
+          <tr>
+            {COLUMNS.map((c) => (
+              <th key={c.field} className="px-2 py-2 font-semibold">
+                {c.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.key} className="border-t border-[#EDEDED]">
+              {COLUMNS.map((c) => (
+                <td key={c.field} className={`px-2 py-2 ${c.width}`}>
+                  {row[c.field]}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 export default function FacultyLoad() {
   const [rows, setRows] = useState<LoadRow[]>([]);
+  const [current, setCurrent] = useState<LoadRow[] | null>(null); // null until loaded
+  const [loadError, setLoadError] = useState("");
   const [fileName, setFileName] = useState("");
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -49,7 +85,30 @@ export default function FacultyLoad() {
     error: boolean;
   } | null>(null);
 
-  const totalUnits = rows.reduce((sum, r) => sum + (Number(r.units) || 0), 0);
+  const loadCurrent = useCallback(
+    () =>
+      getActiveLoad().then(
+        (data) => {
+          setCurrent(data);
+          setLoadError("");
+        },
+        (e: Error) => {
+          setCurrent(null);
+          setLoadError(e.message);
+        },
+      ),
+    [],
+  );
+
+  useEffect(() => {
+    loadCurrent();
+  }, [loadCurrent]);
+
+  const comparison =
+    current?.length && rows.length ? compareLoads(current, rows) : null;
+  const newCount = comparison?.matches.filter((m) => !m.previous).length ?? 0;
+  const changedCount =
+    comparison?.matches.filter((m) => m.changed.length).length ?? 0;
 
   async function handleFile(file?: File) {
     if (!file || busy) return;
@@ -61,7 +120,8 @@ export default function FacultyLoad() {
       setFileName(file.name);
       setShowErrors(false);
       setDeactivate(false);
-      setAsking(await hasActiveLoad());
+      // Ask if unsure, so nothing is replaced without the user knowing.
+      setAsking(current === null || current.length > 0);
     } catch (e) {
       setMessage({ text: (e as Error).message, error: true });
     } finally {
@@ -91,6 +151,7 @@ export default function FacultyLoad() {
       setRows([]);
       setFileName("");
       setMessage({ text: "Schedule saved.", error: false });
+      await loadCurrent();
     } catch (e) {
       setMessage({ text: (e as Error).message, error: true });
     } finally {
@@ -104,6 +165,30 @@ export default function FacultyLoad() {
       <p className="mt-1 text-sm text-[#64748B]">
         Upload your schedule, check the rows against the document, then save.
       </p>
+
+      <details className="mt-5 overflow-hidden rounded-lg border-2 border-[#047857] bg-white">
+        <summary className="cursor-pointer bg-[#ECFDF5] p-3 font-semibold text-[#065F46] hover:bg-[#D1FAE5]">
+          Current Schedule
+          {current &&
+            ` (${current.length} courses, ${sumUnits(current)} units)`}
+        </summary>
+        {loadError ? (
+          <div className="flex flex-wrap items-center gap-3 p-3 text-sm text-red-700">
+            {loadError}
+            <button className={secondary} onClick={loadCurrent}>
+              Try again
+            </button>
+          </div>
+        ) : current === null ? (
+          <p className="p-3 text-sm text-[#64748B]">Loading…</p>
+        ) : current.length ? (
+          <ReadOnlyTable rows={current} />
+        ) : (
+          <p className="p-3 text-sm text-[#64748B]">
+            No active schedule. Upload one below.
+          </p>
+        )}
+      </details>
 
       <label
         onDragOver={(e) => e.preventDefault()}
@@ -140,11 +225,21 @@ export default function FacultyLoad() {
         </p>
       )}
 
-      <section className="mt-5 rounded-lg border border-[#D6D6D6] bg-white">
+      {comparison && (
+        <p className="mt-5 text-sm font-semibold">
+          Compared with current load: {newCount} new, {changedCount} changed,{" "}
+          {rows.length - newCount - changedCount} unchanged,{" "}
+          {comparison.removed.length} not in this upload. Units:{" "}
+          {sumUnits(current!)} now, {sumUnits(rows)} in this upload.
+        </p>
+      )}
+
+      <section className={panel}>
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-sm">
             <thead className="bg-[#EDEDED] text-left">
               <tr>
+                {comparison && <th className="px-2 py-2">Status</th>}
                 {COLUMNS.map((c) => (
                   <th key={c.field} className="px-2 py-2 font-semibold">
                     {c.label}
@@ -158,17 +253,38 @@ export default function FacultyLoad() {
             <tbody>
               {rows.map((row, i) => {
                 const errors = showErrors ? rowErrors(row) : [];
+                const match = comparison?.matches[i];
                 return (
                   <tr key={row.key} className="border-t border-[#EDEDED]">
+                    {match && (
+                      <td className="px-2 font-semibold">
+                        {!match.previous ? (
+                          <span className="text-[#047857]">New</span>
+                        ) : match.changed.length ? (
+                          <span className="text-amber-700">Changed</span>
+                        ) : (
+                          <span className="text-[#64748B]">Same</span>
+                        )}
+                      </td>
+                    )}
                     {COLUMNS.map((c) => {
+                      const changed = match?.changed.includes(c.field);
+                      const tone = errors.includes(c.field)
+                        ? "border-red-600 bg-red-50"
+                        : changed
+                          ? "border-amber-500 bg-amber-50"
+                          : "border-[#C4C4C4] bg-white hover:border-[#94A3B8]";
                       const props = {
                         "aria-label": `${c.label}, row ${i + 1}`,
                         "aria-invalid": errors.includes(c.field),
                         value: row[c.field],
-                        className: `w-full rounded border bg-transparent px-2 py-1.5 focus:border-[#047857] focus:outline-none focus:ring-1 focus:ring-[#047857] ${errors.includes(c.field) ? "border-red-600 bg-red-50" : "border-transparent hover:border-[#D6D6D6]"}`,
+                        className: `w-full rounded border px-2 py-1.5 focus:border-[#047857] focus:outline-none focus:ring-2 focus:ring-[#047857]/40 ${tone}`,
                       };
                       return (
-                        <td key={c.field} className={`p-1 ${c.width}`}>
+                        <td
+                          key={c.field}
+                          className={`p-1 align-top ${c.width}`}
+                        >
                           {c.field === "mode" ? (
                             <select
                               {...props}
@@ -188,6 +304,11 @@ export default function FacultyLoad() {
                                 update(row.key, c.field, e.target.value)
                               }
                             />
+                          )}
+                          {changed && (
+                            <span className="block px-2 pt-1 text-xs text-amber-800">
+                              Was: {match?.previous?.[c.field] || "blank"}
+                            </span>
                           )}
                         </td>
                       );
@@ -222,7 +343,7 @@ export default function FacultyLoad() {
             Add row
           </button>
           <span className="text-sm font-semibold">
-            Total units: {totalUnits}
+            Total units: {sumUnits(rows)}
           </span>
           <label className="flex items-center gap-2 text-sm">
             <input
@@ -243,6 +364,29 @@ export default function FacultyLoad() {
         </div>
       </section>
 
+      {comparison && comparison.removed.length > 0 && (
+        <section className={panel}>
+          <div className="p-3">
+            <h2 className="font-semibold">Not in this upload</h2>
+            <p className="text-sm text-[#64748B]">
+              {deactivate
+                ? "These will be set to inactive when you save."
+                : "These will stay active when you save."}
+            </p>
+          </div>
+          <ReadOnlyTable rows={comparison.removed} />
+        </section>
+      )}
+
+      {comparison &&
+        !deactivate &&
+        comparison.matches.some((m) => m.previous) && (
+          <p className="mt-3 text-sm text-amber-800">
+            Your previous schedule is staying active, so courses in both will
+            appear twice after saving.
+          </p>
+        )}
+
       {asking && (
         <div className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 p-4">
           <div
@@ -256,7 +400,8 @@ export default function FacultyLoad() {
             </h2>
             <p className="mt-2 text-sm text-[#64748B]">
               If you remove it, its courses are set to inactive when you save
-              this one. Nothing is deleted.
+              this one. Nothing is deleted. You can compare both and change this
+              before saving.
             </p>
             <div className="mt-5 flex justify-end gap-2">
               <button
