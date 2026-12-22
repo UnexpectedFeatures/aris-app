@@ -686,9 +686,7 @@ export default function ProfMeet() {
   useEffect(() => {
     let isCancelled = false;
     async function loadCourses() {
-      const list: MinimalCourseInfo[] = await fetchAllocatedProfessorCourses(
-        user.email,
-      );
+      const list: MinimalCourseInfo[] = await fetchAllocatedProfessorCourses();
       if (!isCancelled) {
         setAvailableCourses(list);
         if (list.length > 0) {
