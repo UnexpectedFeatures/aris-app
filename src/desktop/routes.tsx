@@ -25,18 +25,25 @@ import StaffAnnouncements from "@/pages/Professor/Announcements";
 import AuthenticatorPage from "@/pages/Biometrics/AuthenticatorPage";
 import DtrLogsPage from "@/pages/Biometrics/DtrLogs";
 import DtrSubmitPage from "@/pages/Professor/DtrSubmitPage";
+import FacultyLoad from "@/pages/Professor/FacultyLoadData";
 
 function StaffRootWithAuth() {
   const { signOut, user } = useAuth();
   const { pathname } = useLocation();
-  const { data: permissions, loading } = useResource<string[]>("/staff/permissions/me", []);
+  const { data: permissions, loading } = useResource<string[]>(
+    "/staff/permissions/me",
+    [],
+  );
   if (user.role !== "staff") {
     const redirect = user.role === "administrator" ? "/admin" : "/prof";
     return <Navigate to={redirect} replace />;
   }
-  const required = staffPermissionNav.find(item => item.path === pathname)?.permission;
+  const required = staffPermissionNav.find(
+    (item) => item.path === pathname,
+  )?.permission;
   if (required && loading) return <p>Loading permissions?</p>;
-  if (required && !permissions.includes(required)) return <Navigate to="/staff" replace />;
+  if (required && !permissions.includes(required))
+    return <Navigate to="/staff" replace />;
   return <ProfRoot onSignOut={signOut} user={user} permissions={permissions} />;
 }
 
@@ -129,6 +136,7 @@ export const desktopRouter = createHashRouter([
       },
       { path: "settings/import", Component: FacultyLoadImport },
       { path: "settings/preferences", Component: UserSettings },
+      { path: "settings/faculty_load", Component: FacultyLoad },
       {
         path: "settings/user",
         element: <Navigate to="/prof/settings/preferences" replace />,
