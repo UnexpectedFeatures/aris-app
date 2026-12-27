@@ -1,4 +1,5 @@
-import { getActiveLoad } from "@/services/facultyLoadService";
+import { apiClient } from "@/services/apiClient";
+import type { MyAllocationsResponse } from "@/services/facultyLoadService";
 
 export type AllocatedCourse = {
   id: string;
@@ -31,101 +32,60 @@ export type AllocatedCourseAllocation = {
   }[];
 };
 
-// The load document writes days as M, T, TH, S; the AR form expects MON, TUE, ...
-const DAYS: Record<string, string> = {
-  M: "MON",
-  MON: "MON",
+const SHORT_DAYS: Record<string, string> = {
   MONDAY: "MON",
-  T: "TUE",
-  TU: "TUE",
-  TUE: "TUE",
-  TUES: "TUE",
   TUESDAY: "TUE",
-  W: "WED",
-  WED: "WED",
   WEDNESDAY: "WED",
-  TH: "THU",
-  THU: "THU",
-  THUR: "THU",
-  THURS: "THU",
   THURSDAY: "THU",
-  F: "FRI",
-  FRI: "FRI",
   FRIDAY: "FRI",
-  S: "SAT",
-  SA: "SAT",
-  SAT: "SAT",
   SATURDAY: "SAT",
-  SU: "SUN",
-  SUN: "SUN",
   SUNDAY: "SUN",
 };
 
-// The load has no AM/PM. Hours before 7 are read as PM (01:30 is 13:30).
-function toMinutes(time: string) {
-  const [hour, minute] = time.trim().split(":").map(Number);
-  return (hour < 7 ? hour + 12 : hour) * 60 + minute;
-}
-
-const toClock = (minutes: number) =>
-  `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
-
-function toSchedules(days: string, times: string) {
-  const ranges = times.split(",").filter((range) => range.includes("-"));
-  return days
-    .split("/")
-    .map((day) => day.trim().toUpperCase())
-    .filter(Boolean)
-    .flatMap((day, index) => {
-      const range = ranges[index] ?? ranges[0];
-      if (!range) return [];
-      const [from, to] = range.split("-");
-      const start = toMinutes(from);
-      let end = toMinutes(to);
-      if (end <= start) end += 12 * 60;
-      return {
-        day_of_week: DAYS[day] ?? day,
-        start_time: toClock(start),
-        end_time: toClock(end),
-        sequence_number: index,
-      };
-    });
-}
-
-/** The logged-in professor's courses, built from their active faculty load. */
+/** The logged-in professor's courses, built from professor_allocations. */
 export async function fetchAllocatedProfessorCourses(): Promise<
   AllocatedCourse[]
 > {
   try {
+    const { data } = await apiClient.get<MyAllocationsResponse>(
+      "/professor-allocations/me",
+    );
     const courses = new Map<string, AllocatedCourse>();
 
-    for (const row of await getActiveLoad()) {
-      const code = row.subject_code.toUpperCase();
+    for (const item of data.items ?? []) {
+      const code = item.course_code.toUpperCase();
       const course: AllocatedCourse = courses.get(code) ?? {
-        id: code,
+        id: item.course_id || code,
         code,
-        title: row.description,
-        units: Number(row.units),
-        department_name: row.college,
+        title: item.course_title,
+        units: Number(item.course_units),
         allocations: [],
       };
-      const [, year = "", section = ""] =
-        row.year_section.match(/(\d+)\s*-?\s*([A-Z0-9]*)$/i) ?? [];
 
       course.allocations!.push({
-        id: row.key,
-        program_code: row.course.toUpperCase(),
-        year_level: Number(year),
-        section: (section || row.year_section).toUpperCase(),
-        course_units: Number(row.units),
-        schedules: toSchedules(row.days, row.times),
+        id: item.id,
+        program_code: item.program_code.toUpperCase(),
+        program_name: item.program_name,
+        year_level: Number(item.year_level),
+        section: item.section.toUpperCase(),
+        course_units: Number(item.course_units),
+        class_type: item.class_type,
+        room: item.room,
+        academic_year: item.academic_year,
+        semester: item.semester,
+        schedules: (item.schedules ?? []).map((s) => ({
+          ...s,
+          day_of_week:
+            SHORT_DAYS[s.day_of_week.toUpperCase()] ??
+            s.day_of_week.slice(0, 3).toUpperCase(),
+        })),
       });
       courses.set(code, course);
     }
 
     return [...courses.values()].sort((a, b) => a.code.localeCompare(b.code));
   } catch (err) {
-    console.warn("Could not load faculty load courses:", err);
+    console.warn("Could not load professor allocations:", err);
     return [];
   }
 }

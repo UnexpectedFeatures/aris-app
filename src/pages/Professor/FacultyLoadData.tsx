@@ -1,37 +1,37 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   compareLoads,
+  deleteAllocation,
   emptyRow,
   extractLoad,
-  getActiveLoad,
+  getAllocationOptions,
+  getMyAllocations,
   rowErrors,
-  saveLoad,
+  saveAllocations,
   type Field,
   type LoadRow,
 } from "@/services/facultyLoadService";
 
 const COLUMNS: { field: Field; label: string; width: string }[] = [
   { field: "subject_code", label: "Subject code", width: "min-w-[7rem]" },
-  { field: "description", label: "Description", width: "min-w-[18rem]" },
+  { field: "description", label: "Description", width: "min-w-[16rem]" },
   { field: "units", label: "Units", width: "min-w-[4rem]" },
-  { field: "year_section", label: "Yr / section", width: "min-w-[8rem]" },
-  { field: "course", label: "Course", width: "min-w-[5rem]" },
+  { field: "year_section", label: "Yr / section", width: "min-w-[7rem]" },
+  { field: "course", label: "Program", width: "min-w-[6rem]" },
   { field: "days", label: "Days", width: "min-w-[6rem]" },
-  { field: "times", label: "Time", width: "min-w-[14rem]" },
-  { field: "room", label: "Room", width: "min-w-[4rem]" },
-  { field: "college", label: "College", width: "min-w-[5rem]" },
-  { field: "campus", label: "Campus", width: "min-w-[7rem]" },
+  { field: "times", label: "Time", width: "min-w-[13rem]" },
+  { field: "room", label: "Room", width: "min-w-[5rem]" },
   { field: "mode", label: "Mode", width: "min-w-[6rem]" },
 ];
 
 const MAX: Partial<Record<Field, number>> = {
   subject_code: 30,
-  year_section: 50,
+  year_section: 20,
   course: 50,
   room: 50,
-  college: 100,
-  campus: 100,
 };
+
+const SEMESTERS: ("1st" | "2nd" | "Summer")[] = ["1st", "2nd", "Summer"];
 
 const primary =
   "rounded-md bg-[#047857] px-4 py-2 text-sm font-semibold text-white hover:bg-[#065F46] active:bg-[#064E3B] disabled:opacity-50";
@@ -42,7 +42,15 @@ const panel = "mt-5 rounded-lg border border-[#D6D6D6] bg-white";
 const sumUnits = (rows: LoadRow[]) =>
   rows.reduce((sum, r) => sum + (Number(r.units) || 0), 0);
 
-function ReadOnlyTable({ rows }: { rows: LoadRow[] }) {
+function ReadOnlyTable({
+  rows,
+  onDelete,
+  busy,
+}: {
+  rows: LoadRow[];
+  onDelete?: (id: string) => void;
+  busy?: boolean;
+}) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-sm">
@@ -53,6 +61,11 @@ function ReadOnlyTable({ rows }: { rows: LoadRow[] }) {
                 {c.label}
               </th>
             ))}
+            {onDelete && (
+              <th className="px-2 py-2">
+                <span className="sr-only">Remove</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -63,6 +76,21 @@ function ReadOnlyTable({ rows }: { rows: LoadRow[] }) {
                   {row[c.field]}
                 </td>
               ))}
+              {onDelete && (
+                <td className="px-2 py-2 text-right">
+                  {row.id && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => onDelete(row.id!)}
+                      className="rounded px-2 py-1 text-xs font-medium text-[#64748B] hover:bg-[#EDEDED] hover:text-red-700 disabled:opacity-50"
+                      aria-label={`Delete ${row.subject_code}`}
+                    >
+                      Remove
+                    </button>
+                  )}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
@@ -73,12 +101,12 @@ function ReadOnlyTable({ rows }: { rows: LoadRow[] }) {
 
 export default function FacultyLoad() {
   const [rows, setRows] = useState<LoadRow[]>([]);
-  const [current, setCurrent] = useState<LoadRow[] | null>(null); // null until loaded
+  const [current, setCurrent] = useState<LoadRow[] | null>(null);
+  const [academicYear, setAcademicYear] = useState("");
+  const [semester, setSemester] = useState<"1st" | "2nd" | "Summer">("1st");
   const [loadError, setLoadError] = useState("");
   const [fileName, setFileName] = useState("");
   const [busy, setBusy] = useState(false);
-  const [asking, setAsking] = useState(false);
-  const [deactivate, setDeactivate] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   const [message, setMessage] = useState<{
     text: string;
@@ -86,10 +114,12 @@ export default function FacultyLoad() {
   } | null>(null);
 
   const loadCurrent = useCallback(
-    () =>
-      getActiveLoad().then(
+    (year?: string, sem?: string) =>
+      getMyAllocations(year, sem).then(
         (data) => {
-          setCurrent(data);
+          setCurrent(data.rows);
+          setAcademicYear((prev) => prev || data.academic_year);
+          setSemester((prev) => (year ? (sem as typeof prev) : data.semester));
           setLoadError("");
         },
         (e: Error) => {
@@ -101,7 +131,23 @@ export default function FacultyLoad() {
   );
 
   useEffect(() => {
-    loadCurrent();
+    let active = true;
+    getAllocationOptions()
+      .then((opts) => {
+        if (!active) return;
+        setAcademicYear(opts.current_term.academic_year);
+        setSemester(opts.current_term.semester);
+        return loadCurrent(
+          opts.current_term.academic_year,
+          opts.current_term.semester,
+        );
+      })
+      .catch(() => {
+        if (active) void loadCurrent();
+      });
+    return () => {
+      active = false;
+    };
   }, [loadCurrent]);
 
   const comparison =
@@ -119,9 +165,6 @@ export default function FacultyLoad() {
       setRows(extracted);
       setFileName(file.name);
       setShowErrors(false);
-      setDeactivate(false);
-      // Ask if unsure, so nothing is replaced without the user knowing.
-      setAsking(current === null || current.length > 0);
     } catch (e) {
       setMessage({ text: (e as Error).message, error: true });
     } finally {
@@ -139,7 +182,14 @@ export default function FacultyLoad() {
     if (rows.some((r) => rowErrors(r).length)) {
       setShowErrors(true);
       setMessage({
-        text: "Fix the highlighted cells. Each day needs its own time.",
+        text: "Fix the highlighted cells. Use Yr / section like 1-A, a valid Program, Room for F2F/Hybrid, and one time per day.",
+        error: true,
+      });
+      return;
+    }
+    if (!/^\d{4}-\d{4}$/.test(academicYear.trim())) {
+      setMessage({
+        text: "Enter academic year in YYYY-YYYY format (e.g. 2026-2027).",
         error: true,
       });
       return;
@@ -147,11 +197,28 @@ export default function FacultyLoad() {
     setBusy(true);
     setMessage(null);
     try {
-      await saveLoad(rows, deactivate);
+      const result = await saveAllocations(rows, academicYear.trim(), semester);
       setRows([]);
       setFileName("");
-      setMessage({ text: "Schedule saved.", error: false });
-      await loadCurrent();
+      setMessage({
+        text: `Allocations saved (${result.inserted} added, ${result.updated} updated).`,
+        error: false,
+      });
+      await loadCurrent(academicYear.trim(), semester);
+    } catch (e) {
+      setMessage({ text: (e as Error).message, error: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleDelete(id: string) {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await deleteAllocation(id);
+      setMessage({ text: "Allocation removed.", error: false });
+      await loadCurrent(academicYear.trim(), semester);
     } catch (e) {
       setMessage({ text: (e as Error).message, error: true });
     } finally {
@@ -161,31 +228,80 @@ export default function FacultyLoad() {
 
   return (
     <main className="min-h-screen bg-[#F5F5F5] p-4 text-[#1E293B] sm:p-8">
-      <h1 className="text-2xl font-bold">Faculty load</h1>
-      <p className="mt-1 text-sm text-[#64748B]">
-        Upload your schedule, check the rows against the document, then save.
-      </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold">Faculty Load &amp; Allocations</h1>
+          <p className="mt-1 text-sm text-[#64748B]">
+            Import your DOCX faculty load or review your assigned subject
+            allocations.
+          </p>
+        </div>
 
-      <details className="mt-5 overflow-hidden rounded-lg border-2 border-[#047857] bg-white">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="text-xs font-semibold text-[#475569]">
+            Academic Year
+            <input
+              value={academicYear}
+              onChange={(e) => setAcademicYear(e.target.value)}
+              placeholder="2026-2027"
+              className="ml-2 w-28 rounded border border-[#C4C4C4] bg-white px-2 py-1 text-sm font-normal"
+            />
+          </label>
+          <label className="text-xs font-semibold text-[#475569]">
+            Semester
+            <select
+              value={semester}
+              onChange={(e) => {
+                const nextSem = e.target.value as "1st" | "2nd" | "Summer";
+                setSemester(nextSem);
+                void loadCurrent(academicYear, nextSem);
+              }}
+              className="ml-2 rounded border border-[#C4C4C4] bg-white px-2 py-1 text-sm font-normal"
+            >
+              {SEMESTERS.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            className={secondary}
+            onClick={() => void loadCurrent(academicYear, semester)}
+          >
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      <details
+        open
+        className="mt-5 overflow-hidden rounded-lg border-2 border-[#047857] bg-white"
+      >
         <summary className="cursor-pointer bg-[#ECFDF5] p-3 font-semibold text-[#065F46] hover:bg-[#D1FAE5]">
-          Current Schedule
+          Current Allocations ({academicYear || "—"} · {semester})
           {current &&
-            ` (${current.length} courses, ${sumUnits(current)} units)`}
+            ` — ${current.length} sections, ${sumUnits(current)} units`}
         </summary>
         {loadError ? (
           <div className="flex flex-wrap items-center gap-3 p-3 text-sm text-red-700">
             {loadError}
-            <button className={secondary} onClick={loadCurrent}>
+            <button
+              className={secondary}
+              onClick={() => void loadCurrent(academicYear, semester)}
+            >
               Try again
             </button>
           </div>
         ) : current === null ? (
           <p className="p-3 text-sm text-[#64748B]">Loading…</p>
         ) : current.length ? (
-          <ReadOnlyTable rows={current} />
+          <ReadOnlyTable rows={current} onDelete={handleDelete} busy={busy} />
         ) : (
           <p className="p-3 text-sm text-[#64748B]">
-            No active schedule. Upload one below.
+            No allocations for this term yet. Upload a DOCX schedule below or
+            contact your administrator.
           </p>
         )}
       </details>
@@ -194,23 +310,23 @@ export default function FacultyLoad() {
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault();
-          handleFile(e.dataTransfer.files[0]);
+          void handleFile(e.dataTransfer.files[0]);
         }}
         className="mt-5 flex cursor-pointer flex-col items-center rounded-lg border-2 border-dashed border-[#D6D6D6] bg-white p-8 text-center hover:border-[#047857] focus-within:border-[#047857]"
       >
         <span className="font-semibold text-[#047857]">
           {busy
             ? "Working…"
-            : fileName || "Drop your schedule here or choose a file"}
+            : fileName || "Drop your DOCX faculty load here or choose a file"}
         </span>
-        <span className="mt-1 text-sm text-[#64748B]">DOCX or PDF</span>
+        <span className="mt-1 text-sm text-[#64748B]">DOCX (.docx)</span>
         <input
           type="file"
-          accept=".docx,.pdf"
+          accept=".docx"
           className="sr-only"
           disabled={busy}
           onChange={(e) => {
-            handleFile(e.target.files?.[0]);
+            void handleFile(e.target.files?.[0]);
             e.target.value = "";
           }}
         />
@@ -227,9 +343,8 @@ export default function FacultyLoad() {
 
       {comparison && (
         <p className="mt-5 text-sm font-semibold">
-          Compared with current load: {newCount} new, {changedCount} changed,{" "}
-          {rows.length - newCount - changedCount} unchanged,{" "}
-          {comparison.removed.length} not in this upload. Units:{" "}
+          Compared with current allocations: {newCount} new, {changedCount}{" "}
+          updated, {rows.length - newCount - changedCount} unchanged. Units:{" "}
           {sumUnits(current!)} now, {sumUnits(rows)} in this upload.
         </p>
       )}
@@ -293,7 +408,8 @@ export default function FacultyLoad() {
                               }
                             >
                               <option value="">Select</option>
-                              <option value="F2f">F2f</option>
+                              <option value="F2F">F2F</option>
+                              <option value="Hybrid">Hybrid</option>
                               <option value="Online">Online</option>
                             </select>
                           ) : (
@@ -332,7 +448,8 @@ export default function FacultyLoad() {
         </div>
         {!rows.length && (
           <p className="p-6 text-center text-sm text-[#64748B]">
-            No rows yet. Upload a file or add one yourself.
+            No staged rows yet. Upload a DOCX file or add a row to import into
+            allocations.
           </p>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#D6D6D6] p-3">
@@ -345,88 +462,15 @@ export default function FacultyLoad() {
           <span className="text-sm font-semibold">
             Total units: {sumUnits(rows)}
           </span>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              className="accent-[#047857]"
-              checked={deactivate}
-              onChange={(e) => setDeactivate(e.target.checked)}
-            />
-            Set previous schedule inactive
-          </label>
           <button
             className={primary}
             disabled={busy || !rows.length}
-            onClick={handleSave}
+            onClick={() => void handleSave()}
           >
-            Save schedule
+            Save to Allocations
           </button>
         </div>
       </section>
-
-      {comparison && comparison.removed.length > 0 && (
-        <section className={panel}>
-          <div className="p-3">
-            <h2 className="font-semibold">Not in this upload</h2>
-            <p className="text-sm text-[#64748B]">
-              {deactivate
-                ? "These will be set to inactive when you save."
-                : "These will stay active when you save."}
-            </p>
-          </div>
-          <ReadOnlyTable rows={comparison.removed} />
-        </section>
-      )}
-
-      {comparison &&
-        !deactivate &&
-        comparison.matches.some((m) => m.previous) && (
-          <p className="mt-3 text-sm text-amber-800">
-            Your previous schedule is staying active, so courses in both will
-            appear twice after saving.
-          </p>
-        )}
-
-      {asking && (
-        <div className="fixed inset-0 z-10 flex items-center justify-center bg-black/40 p-4">
-          <div
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="replace-title"
-            className="w-full max-w-md rounded-lg bg-white p-6"
-          >
-            <h2 id="replace-title" className="text-lg font-bold">
-              Remove your previous schedule?
-            </h2>
-            <p className="mt-2 text-sm text-[#64748B]">
-              If you remove it, its courses are set to inactive when you save
-              this one. Nothing is deleted. You can compare both and change this
-              before saving.
-            </p>
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                autoFocus
-                className={secondary}
-                onClick={() => {
-                  setDeactivate(false);
-                  setAsking(false);
-                }}
-              >
-                Keep it
-              </button>
-              <button
-                className={primary}
-                onClick={() => {
-                  setDeactivate(true);
-                  setAsking(false);
-                }}
-              >
-                Remove it
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </main>
   );
 }

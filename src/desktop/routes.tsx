@@ -7,7 +7,6 @@ import StaffRoles from "@/pages/Admin/StaffRoles";
 import { createHashRouter, Navigate, useLocation } from "react-router";
 import { useAuth } from "@/app/authContext";
 import ProfRoot from "@/layouts/ProfessorLayout";
-import FacultyLoadImport from "@/pages/Professor/FacultyLoadImport";
 import ProfOverview from "@/pages/Professor/Overview";
 import ProfAnnouncements from "@/pages/Professor/Announcements";
 import ProfSubmit from "@/pages/Professor/Submit";
@@ -130,11 +129,7 @@ export const desktopRouter = createHashRouter([
       { path: "tickets", Component: Tickets },
       { path: "support", element: <Navigate to="/prof/tickets" replace /> },
       { path: "chat", element: <Navigate to="/prof/tickets" replace /> },
-      {
-        path: "settings/system",
-        Component: SystemSettings,
-      },
-      { path: "settings/import", Component: FacultyLoadImport },
+      { path: "settings/system", Component: SystemSettings },
       { path: "settings/preferences", Component: UserSettings },
       { path: "settings/faculty_load", Component: FacultyLoad },
       {
