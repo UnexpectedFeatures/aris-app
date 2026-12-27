@@ -1,5 +1,9 @@
 import { Outlet, useLocation, useNavigate } from "react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import {
+  LAST_ROUTE_KEY,
+  loadAppPreferences,
+} from "@/services/appPreferences";
 import arisLogo from "@/assets/brand/image.png";
 import {
   BRAND,
@@ -65,6 +69,7 @@ export default function ProfRoot({
   const location = useLocation();
   const navigate = useNavigate();
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const isStaff = user.role === "staff";
   const isAdmin = user.role === "administrator";
   const mainNav: NavItem[] = isAdmin ? adminMainNav : isStaff ? [...staffMainNav, ...staffPermissionNav.filter(item => permissions.includes(item.permission))] : profMainNav;
@@ -79,6 +84,25 @@ export default function ProfRoot({
       ? staffSettingsNav
       : profSettingsNav;
   const homePath = isAdmin ? "/admin" : isStaff ? "/staff" : "/prof";
+  const restoredRouteRef = useRef(false);
+
+  useEffect(() => {
+    const prefs = loadAppPreferences();
+    if (!prefs.rememberLastRoute) return;
+    if (!restoredRouteRef.current) {
+      restoredRouteRef.current = true;
+      const saved = localStorage.getItem(LAST_ROUTE_KEY);
+      if (
+        saved &&
+        saved !== location.pathname &&
+        saved.startsWith(homePath)
+      ) {
+        navigate(saved, { replace: true });
+        return;
+      }
+    }
+    localStorage.setItem(LAST_ROUTE_KEY, location.pathname);
+  }, [homePath, location.pathname, navigate]);
 
   const hour = new Date().getHours();
   const greeting =
@@ -104,13 +128,20 @@ export default function ProfRoot({
         onClick={() => navigate(item.path)}
         aria-expanded={hasSubmenu ? submenuOpen : undefined}
         aria-controls={hasSubmenu ? "submit-navigation-submenu" : undefined}
-        className={`group mb-0.5 flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[13px] font-medium transition-all duration-150 ${
+        title={sidebarCollapsed ? item.label : undefined}
+        aria-label={sidebarCollapsed ? item.label : undefined}
+        className={`group mb-0.5 flex min-h-10 items-center rounded-xl py-2 text-left text-[13px] font-medium transition-all duration-150 ${
+          sidebarCollapsed
+            ? "mx-auto w-9 justify-center px-0"
+            : "w-full gap-3 px-3"
+        } ${
           active
             ? "bg-[#3a7d4e]/30 text-white"
             : "text-[#9fbba8] hover:bg-white/[0.06] hover:text-white"
         }`}
       >
         <span
+          className="flex-shrink-0"
           style={{
             opacity: active ? 1 : 0.8,
             color: active ? SIDEBAR_ICON_ACTIVE : undefined,
@@ -118,47 +149,52 @@ export default function ProfRoot({
         >
           {item.icon}
         </span>
-        <span className="flex-1">{item.label}</span>
-        {hasSubmenu ? (
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            className={`h-3.5 w-3.5 transition-[opacity,transform] duration-200 ${
-              active ? "opacity-100" : "opacity-0"
-            } group-focus:opacity-100 ${submenuOpen ? "rotate-90" : ""}`}
-            aria-hidden="true"
-          >
-            <path d="M9 18l6-6-6-6" />
-          </svg>
-        ) : (
-          active && (
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              className="h-3.5 w-3.5"
-            >
-              <path d="M9 18l6-6-6-6" />
-            </svg>
-          )
+        {!sidebarCollapsed && (
+          <>
+            <span className="flex-1">{item.label}</span>
+            {hasSubmenu ? (
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                className={`h-3.5 w-3.5 transition-[opacity,transform] duration-200 ${
+                  active ? "opacity-100" : "opacity-0"
+                } group-focus:opacity-100 ${submenuOpen ? "rotate-90" : ""}`}
+                aria-hidden="true"
+              >
+                <path d="M9 18l6-6-6-6" />
+              </svg>
+            ) : (
+              active && (
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  className="h-3.5 w-3.5"
+                >
+                  <path d="M9 18l6-6-6-6" />
+                </svg>
+              )
+            )}
+          </>
         )}
       </button>
     );
   };
 
-  const sectionLabel = (text: string, first = false) => (
-    <p
-      className={`px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-widest ${
-        first ? "pt-2" : "pt-4"
-      }`}
-      style={{ color: SIDEBAR_LABEL }}
-    >
-      {text}
-    </p>
-  );
+  const sectionLabel = (text: string, first = false) =>
+    sidebarCollapsed ? null : (
+      <p
+        className={`px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-widest ${
+          first ? "pt-2" : "pt-4"
+        }`}
+        style={{ color: SIDEBAR_LABEL }}
+      >
+        {text}
+      </p>
+    );
 
   return (
     <div
@@ -170,7 +206,9 @@ export default function ProfRoot({
     >
       {/* sidebar */}
       <aside
-        className="hidden select-none overflow-hidden rounded-3xl lg:flex lg:h-full lg:w-60 lg:flex-shrink-0 lg:flex-col"
+        className={`hidden select-none overflow-hidden rounded-3xl transition-[width] duration-200 lg:flex lg:h-full lg:flex-shrink-0 lg:flex-col ${
+          sidebarCollapsed ? "lg:w-[4.5rem]" : "lg:w-60"
+        }`}
         style={{
           backgroundColor: BRAND_DARK,
           backgroundImage:
@@ -178,7 +216,13 @@ export default function ProfRoot({
           boxShadow: "0 1px 2px rgba(16,32,20,0.10)",
         }}
       >
-        <div className="flex items-center gap-3 px-4 pb-4 pt-5">
+        <div
+          className={`flex ${
+            sidebarCollapsed
+              ? "flex-col items-center gap-2 px-2 pb-4 pt-5"
+              : "items-center gap-3 px-4 pb-4 pt-5"
+          }`}
+        >
           <div
             className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl"
             style={{
@@ -188,28 +232,53 @@ export default function ProfRoot({
           >
             <img src={arisLogo} alt="ARIS" className="h-6 w-6 object-contain" />
           </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-[15px] font-semibold leading-none tracking-wide text-white">
-              ARIS
-            </p>
-            <p className="mt-1 text-[11px]" style={{ color: SIDEBAR_MUTED }}>
-              {isAdmin
-                ? "Administrator"
-                : isStaff
-                  ? (user.staffStage ?? "Staff")
-                  : "Professor"}
-            </p>
-          </div>
+          {!sidebarCollapsed && (
+            <div className="min-w-0 flex-1">
+              <p className="text-[15px] font-semibold leading-none tracking-wide text-white">
+                ARIS
+              </p>
+              <p className="mt-1 text-[11px]" style={{ color: SIDEBAR_MUTED }}>
+                {isAdmin
+                  ? "Administrator"
+                  : isStaff
+                    ? (user.staffStage ?? "Staff")
+                    : "Professor"}
+              </p>
+            </div>
+          )}
+          <button
+            type="button"
+            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            onClick={() => setSidebarCollapsed((value) => !value)}
+            className={`${
+              sidebarCollapsed ? "" : "ml-auto"
+            } hidden h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-white/10 text-[#9fbba8] transition-colors hover:bg-white/20 hover:text-white lg:flex`}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              className="h-4 w-4"
+            >
+              <path d={sidebarCollapsed ? "M9 6l6 6-6 6" : "M15 6l-6 6 6 6"} />
+            </svg>
+          </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto px-3">
+        <nav
+          className={`flex-1 overflow-y-auto ${
+            sidebarCollapsed ? "px-0" : "px-3"
+          }`}
+        >
           {mainNav.length > 0 && (
             <>
               {sectionLabel("Main", true)}
               {mainNav.map((item) => (
                 <div key={item.path}>
                   <NavButton item={item} />
-                  {item.children && (
+                  {!sidebarCollapsed && item.children && (
                     <div
                       id="submit-navigation-submenu"
                       aria-hidden={!isSubmitRoute(location.pathname)}
@@ -281,56 +350,62 @@ export default function ProfRoot({
           ))}{" "}
         </nav>
         <div className="p-3">
-          <div
-            className="flex cursor-pointer items-center gap-3 rounded-2xl p-2 transition-colors hover:bg-white/10"
-            style={{
-              background: "rgba(255,255,255,0.06)",
-              border: "1px solid rgba(255,255,255,0.07)",
-            }}
-            onClick={() =>
-              navigate(
-                isAdmin
-                  ? "/admin/settings/user"
-                  : isStaff
-                    ? "/staff/settings"
-                    : "/prof/settings/preferences",
-              )
-            }
-          >
+          {!sidebarCollapsed && (
             <div
-              className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white"
-              style={{ background: BRAND }}
+              className="flex cursor-pointer items-center gap-3 rounded-2xl p-2 transition-colors hover:bg-white/10"
+              style={{
+                background: "rgba(255,255,255,0.06)",
+                border: "1px solid rgba(255,255,255,0.07)",
+              }}
+              onClick={() =>
+                navigate(
+                  isAdmin
+                    ? "/admin/settings/user"
+                    : isStaff
+                      ? "/staff/settings"
+                      : "/prof/settings/preferences",
+                )
+              }
             >
-              {user.name.slice(0, 2).toUpperCase()}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-[12.5px] font-semibold text-white">
-                {user.name}
-              </p>
-              <p
-                className="truncate text-[11px]"
-                style={{ color: SIDEBAR_MUTED }}
+              <div
+                className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white"
+                style={{ background: BRAND }}
               >
-                {user.email}
-              </p>
+                {user.name.slice(0, 2).toUpperCase()}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[12.5px] font-semibold text-white">
+                  {user.name}
+                </p>
+                <p
+                  className="truncate text-[11px]"
+                  style={{ color: SIDEBAR_MUTED }}
+                >
+                  {user.email}
+                </p>
+              </div>
             </div>
-          </div>
+          )}
           <button
             type="button"
+            title={sidebarCollapsed ? "Logout" : undefined}
+            aria-label={sidebarCollapsed ? "Logout" : undefined}
             onClick={() => setShowSignOutConfirm(true)}
-            className="mt-1 flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left text-[13px] font-medium text-[#9fbba8] transition-colors hover:bg-white/[0.06] hover:text-[#f08a7e]"
+            className={`mt-1 flex w-full items-center gap-2 rounded-xl py-2 text-left text-[13px] font-medium text-[#9fbba8] transition-colors hover:bg-white/[0.06] hover:text-[#f08a7e] ${
+              sidebarCollapsed ? "justify-center px-0" : "px-2"
+            }`}
           >
             <svg
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
               strokeWidth="1.8"
-              className="h-5 w-5"
+              className="h-5 w-5 flex-shrink-0"
               aria-hidden="true"
             >
               <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" />
             </svg>
-            Logout
+            {!sidebarCollapsed && "Logout"}
           </button>
         </div>
       </aside>

@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState, useMemo, useEffect, type ReactNode } from "react";
 import { useNavigate } from "react-router";
+import { loadAppPreferences } from "@/services/appPreferences";
 import { useAuth } from "@/app/authContext";
 import { BRAND, BRAND_DARK } from "@/config/navigation";
 import { useResource } from "@/hooks/useResource";
@@ -1356,7 +1357,15 @@ export default function ProfHistory() {
             <div className="relative">
               <GhostButton
                 className="history-action-button active:scale-[0.98]"
-                onClick={() => setExportOpen((o) => !o)}
+                onClick={() => {
+                  const tableFmt =
+                    loadAppPreferences().defaultTableExportFormat;
+                  if (tableFmt === "ask") {
+                    setExportOpen((o) => !o);
+                  } else {
+                    void handleExport(tableFmt);
+                  }
+                }}
               >
                 <svg
                   viewBox="0 0 24 24"

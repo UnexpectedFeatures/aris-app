@@ -8,6 +8,7 @@ import type { TransactionFilters } from "../../stores/biometricsTransactionsStor
 import { fetchBiometricsTransactions } from "../../services/biometricsService";
 import { alertErr, btn, card } from "../../components/theme";
 import { saveFile } from "../../services/arExportServices";
+import { loadAppPreferences } from "@/services/appPreferences";
 import { BRAND_DARK } from "@/config/navigation";
 import {
   CalendarDays,
@@ -316,7 +317,15 @@ export default function DtrLogsPage() {
                 type="button"
                 className={btn}
                 disabled={loading || exporting || !records.length}
-                onClick={() => setExportOpen((o) => !o)}
+                onClick={() => {
+                  const tableFmt =
+                    loadAppPreferences().defaultTableExportFormat;
+                  if (tableFmt === "ask") {
+                    setExportOpen((o) => !o);
+                  } else {
+                    void handleExport(tableFmt);
+                  }
+                }}
               >
                 {exporting ? "Exporting…" : "Export"}
               </button>

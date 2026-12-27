@@ -12,6 +12,8 @@ import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { isTauri } from "@tauri-apps/api/core";
 import { getVersion } from "@tauri-apps/api/app";
+import { loadAppPreferences } from "@/services/appPreferences";
+import { sendWindowsNotification } from "@/services/windowsNotifications";
 
 interface UpdateContextValue {
   supported: boolean;
@@ -86,6 +88,11 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
         setVersion(update.version);
         setCurrentVersion(update.currentVersion);
         setBody(update.body ?? null);
+        void sendWindowsNotification({
+          title: "ARIS Update Available",
+          body: `Version ${update.version} is ready to install.`,
+          category: "updatesExports",
+        });
       } else {
         updateRef.current = null;
         setAvailable(false);
@@ -101,6 +108,13 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
       busyRef.current = false;
     }
   }, [supported]);
+
+  useEffect(() => {
+    if (!supported) return;
+    if (loadAppPreferences().autoCheckUpdates) {
+      void checkForUpdate();
+    }
+  }, [supported, checkForUpdate]);
 
   const downloadAndInstall = useCallback(async (update: Update) => {
     let downloaded = 0;
@@ -168,6 +182,17 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
       busyRef.current = false;
     }
   }, [downloadAndInstall]);
+
+  useEffect(() => {
+    if (
+      available &&
+      !downloading &&
+      !installedPendingRestart &&
+      loadAppPreferences().autoDownloadUpdates
+    ) {
+      void installOnRestart();
+    }
+  }, [available, downloading, installedPendingRestart, installOnRestart]);
 
   const value = useMemo<UpdateContextValue>(
     () => ({

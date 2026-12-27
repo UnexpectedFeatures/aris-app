@@ -32,7 +32,9 @@ import {
 } from "@/services/meetAutofillService";
 import { fetchMeetingsFromDb } from "@/services/meetingService";
 import DocxViewer from "@/components/DocxViewer";
+import ExportFormatModal from "@/components/ExportFormatModal";
 import { fetchMainArFormat } from "@/services/arFormatService";
+import { loadAppPreferences } from "@/services/appPreferences";
 import {
   buildArExport,
   bytesToBase64,
@@ -1363,6 +1365,7 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
   };
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [askExportOpen, setAskExportOpen] = useState(false);
   const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
   const pdfRef = useRef<HTMLDivElement | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
@@ -4269,24 +4272,56 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
               >
                 Close
               </button>
-              {(["docx", "pdf"] as const).map((kind) => (
-                <button
-                  key={kind}
-                  type="button"
-                  disabled={isExporting || previewLoading || !previewBytes}
-                  onClick={() => void exportFromPreview(kind)}
-                  className="rounded-xl border px-4 py-2 text-[12px] font-bold uppercase disabled:opacity-50"
-                  style={{ borderColor: "#3a7d4e", color: "#3a7d4e" }}
-                >
-                  {isExporting
-                    ? "Exporting…"
-                    : `${kind === "pdf" ? "Print or" : ""} Export ${kind}`}
-                </button>
-              ))}
+              {(() => {
+                const defaultFmt = loadAppPreferences().defaultExportFormat;
+                if (defaultFmt === "ask") {
+                  return (
+                    <button
+                      type="button"
+                      disabled={isExporting || previewLoading || !previewBytes}
+                      onClick={() => setAskExportOpen(true)}
+                      className="rounded-xl border px-4 py-2 text-[12px] font-bold uppercase disabled:opacity-50"
+                      style={{
+                        borderColor: "#3a7d4e",
+                        backgroundColor: "#3a7d4e",
+                        color: "#ffffff",
+                      }}
+                    >
+                      {isExporting ? "Exporting…" : "Export…"}
+                    </button>
+                  );
+                }
+                const targetKind: "pdf" | "docx" =
+                  defaultFmt === "docx" ? "docx" : "pdf";
+                return (
+                  <button
+                    type="button"
+                    disabled={isExporting || previewLoading || !previewBytes}
+                    onClick={() => void exportFromPreview(targetKind)}
+                    className="rounded-xl border px-4 py-2 text-[12px] font-bold uppercase disabled:opacity-50"
+                    style={{
+                      borderColor: "#3a7d4e",
+                      backgroundColor: "#3a7d4e",
+                      color: "#ffffff",
+                    }}
+                  >
+                    {isExporting
+                      ? "Exporting…"
+                      : `${targetKind === "pdf" ? "Print or " : ""}Export ${targetKind}`}
+                  </button>
+                );
+              })()}
             </footer>
           </section>
         </div>
       )}
+
+      <ExportFormatModal
+        isOpen={askExportOpen}
+        onClose={() => setAskExportOpen(false)}
+        disabled={isExporting || previewLoading || !previewBytes}
+        onSelect={(format) => void exportFromPreview(format)}
+      />
 
       {/* Off-screen render target used to capture the PDF export */}
       {pdfBytes && (

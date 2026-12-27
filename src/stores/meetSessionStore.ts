@@ -17,6 +17,9 @@ import {
   getDayAbbrev,
   type MinimalCourseInfo,
 } from "@/services/meetAutofillService";
+import { loadAppPreferences } from "@/services/appPreferences";
+import { playNotificationChime } from "@/services/soundCue";
+import { sendWindowsNotification } from "@/services/windowsNotifications";
 
 /* ─── Types ────────────────────────────────────────────────────────────────── */
 
@@ -165,7 +168,21 @@ export function useMeetSession(): MeetState {
 
 let noticeSeq = 0;
 export function notify(text: string) {
+  const prefs = loadAppPreferences();
+  const isMeetActive = Boolean(state.activeCall);
+  if (prefs.quietDuringMeet && isMeetActive) {
+    return;
+  }
+  if (prefs.soundEffects) {
+    playNotificationChime();
+  }
   setState({ notice: { id: ++noticeSeq, text } });
+  void sendWindowsNotification({
+    title: "ARIS Meet",
+    body: text,
+    category: "meetHardware",
+    activeMeet: isMeetActive,
+  });
 }
 
 export function dismissNotice() {
@@ -318,6 +335,7 @@ export function initMeetListeners() {
   }).catch(() => {});
 
   listen<TranscriptChunk>("meet-transcript-chunk", (event) => {
+    if (!loadAppPreferences().autoStartTranscript) return;
     const chunk = event.payload;
     if (!chunk || !chunk.text) return;
     console.log(
@@ -488,29 +506,55 @@ export async function endMeet() {
       "============================================================================================\n",
     );
 
+    const meetPrefs = loadAppPreferences();
+
+    if (meetPrefs.retainLocalTranscripts && finalTranscript.length > 0 && typeof localStorage !== "undefined") {
+      try {
+        const key = "aris-retained-transcripts";
+        const existing = JSON.parse(localStorage.getItem(key) || "[]") as unknown[];
+        const next = [
+          {
+            id: currentCall.id,
+            code: realCode,
+            title: currentCall.title,
+            savedAt: new Date().toISOString(),
+            transcript: finalTranscript,
+          },
+          ...(Array.isArray(existing) ? existing : []),
+        ].slice(0, 20);
+        localStorage.setItem(key, JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
+    } else if (!meetPrefs.retainLocalTranscripts) {
+      setState({ transcript: [] });
+    }
+
     // Auto-queue teaching load autofill for Submit page (scoped to authenticated professor)
-    queueMeetTeachingLoadAutofill(
-      {
-        id: `meet_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-        meetingId: currentCall.id,
-        userEmail: hostEmail,
-        userId: host.user?.id,
-        courseCode: parsedCourse.courseCode,
-        courseTitle: parsedCourse.courseTitle,
-        section: parsedCourse.section,
-        units: parsedCourse.units,
-        meetingDate: meetingDateStr,
-        meetingDay,
-        meetingTime,
-        meetingCode: realCode,
-        durationMinutes,
-        topics: autofillTopic,
-        tasks: autofillTask,
-        campus: "",
-        createdAt: new Date().toISOString(),
-      },
-      hostEmail,
-    );
+    if (meetPrefs.autoFillArFromMeet) {
+      queueMeetTeachingLoadAutofill(
+        {
+          id: `meet_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+          meetingId: currentCall.id,
+          userEmail: hostEmail,
+          userId: host.user?.id,
+          courseCode: parsedCourse.courseCode,
+          courseTitle: parsedCourse.courseTitle,
+          section: parsedCourse.section,
+          units: parsedCourse.units,
+          meetingDate: meetingDateStr,
+          meetingDay,
+          meetingTime,
+          meetingCode: realCode,
+          durationMinutes,
+          topics: autofillTopic,
+          tasks: autofillTask,
+          campus: "",
+          createdAt: new Date().toISOString(),
+        },
+        hostEmail,
+      );
+    }
 
     // Save to backend first (auth_out is attached afterwards) so the record
     // exists even if verification is skipped or the app closes mid-scan.

@@ -32,11 +32,24 @@ export const downloadNavIcon = icon(
   </>,
 );
 
+export const authenticatorNavIcon = icon(
+  <>
+    <path d="M12 11a2 2 0 00-2 2c0 1.5-.2 3-.6 4.5" />
+    <path d="M14 13c0 2.5-.4 4.9-1.2 7" />
+    <path d="M8.5 14.5c-.1 1.5-.4 3-1 4.4" />
+    <path d="M16 14c0 2-.2 4-.7 5.8" />
+    <path d="M12 7a6 6 0 00-6 6" />
+    <path d="M18 13a6 6 0 00-12 0" />
+    <path d="M12 3a10 10 0 00-10 10" />
+    <path d="M22 13a10 10 0 00-2-6" />
+  </>,
+);
+
 export const settingsNav: NavItem[] = [
   {
-    path: "/admin/settings/system",
-    label: "Download Manager",
-    icon: downloadNavIcon,
+    path: "/admin/biometrics",
+    label: "Authenticator",
+    icon: authenticatorNavIcon,
   },
   {
     path: "/admin/settings/user",
@@ -48,26 +61,26 @@ export const settingsNav: NavItem[] = [
       </>,
     ),
   },
-];
-
-export const adminAuthenticatorNav: NavItem[] = [
   {
-    path: "/admin/biometrics",
-    label: "Authenticator",
+    path: "/admin/settings/app",
+    label: "App Settings",
     icon: icon(
       <>
-        <path d="M12 11a2 2 0 00-2 2c0 1.5-.2 3-.6 4.5" />
-        <path d="M14 13c0 2.5-.4 4.9-1.2 7" />
-        <path d="M8.5 14.5c-.1 1.5-.4 3-1 4.4" />
-        <path d="M16 14c0 2-.2 4-.7 5.8" />
-        <path d="M12 7a6 6 0 00-6 6" />
-        <path d="M18 13a6 6 0 00-12 0" />
-        <path d="M12 3a10 10 0 00-10 10" />
-        <path d="M22 13a10 10 0 00-2-6" />
+        <line x1="4" y1="21" x2="4" y2="14" />
+        <line x1="4" y1="10" x2="4" y2="3" />
+        <line x1="12" y1="21" x2="12" y2="12" />
+        <line x1="12" y1="8" x2="12" y2="3" />
+        <line x1="20" y1="21" x2="20" y2="16" />
+        <line x1="20" y1="12" x2="20" y2="3" />
+        <line x1="1" y1="14" x2="7" y2="14" />
+        <line x1="9" y1="8" x2="15" y2="8" />
+        <line x1="17" y1="16" x2="23" y2="16" />
       </>,
     ),
   },
 ];
+
+export const adminAuthenticatorNav: NavItem[] = [];
 
 export const adminMainNav: NavItem[] = [
   {
@@ -147,22 +160,6 @@ export const profMainNav: NavItem[] = [
 ];
 
 export const profAuthenticatorNav: NavItem[] = [
-  {
-    path: "/prof/biometrics",
-    label: "Authenticator",
-    icon: icon(
-      <>
-        <path d="M12 11a2 2 0 00-2 2c0 1.5-.2 3-.6 4.5" />
-        <path d="M14 13c0 2.5-.4 4.9-1.2 7" />
-        <path d="M8.5 14.5c-.1 1.5-.4 3-1 4.4" />
-        <path d="M16 14c0 2-.2 4-.7 5.8" />
-        <path d="M12 7a6 6 0 00-6 6" />
-        <path d="M18 13a6 6 0 00-12 0" />
-        <path d="M12 3a10 10 0 00-10 10" />
-        <path d="M22 13a10 10 0 00-2-6" />
-      </>,
-    ),
-  },
   // {
   //   path: "/prof/dtr",
   //   label: "DTR",
@@ -230,6 +227,11 @@ export const staffHelpNav: NavItem[] = profHelpNav.map((item) => ({
 }));
 export const profSettingsNav: NavItem[] = [
   {
+    path: "/prof/biometrics",
+    label: "Authenticator",
+    icon: authenticatorNavIcon,
+  },
+  {
     path: "/prof/settings/faculty_load",
     label: "Faculty Load",
     icon: icon(
@@ -240,17 +242,29 @@ export const profSettingsNav: NavItem[] = [
     ),
   },
   {
-    path: "/prof/settings/system",
-    label: "Download Manager",
-    icon: downloadNavIcon,
-  },
-  {
     path: "/prof/settings/preferences",
     label: "User Settings",
     icon: icon(
       <>
         <circle cx="12" cy="12" r="3" />
         <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
+      </>,
+    ),
+  },
+  {
+    path: "/prof/settings/app",
+    label: "App Settings",
+    icon: icon(
+      <>
+        <line x1="4" y1="21" x2="4" y2="14" />
+        <line x1="4" y1="10" x2="4" y2="3" />
+        <line x1="12" y1="21" x2="12" y2="12" />
+        <line x1="12" y1="8" x2="12" y2="3" />
+        <line x1="20" y1="21" x2="20" y2="16" />
+        <line x1="20" y1="12" x2="20" y2="3" />
+        <line x1="1" y1="14" x2="7" y2="14" />
+        <line x1="9" y1="8" x2="15" y2="8" />
+        <line x1="17" y1="16" x2="23" y2="16" />
       </>,
     ),
   },
@@ -311,9 +325,9 @@ export const staffMainNav: NavItem[] = [
 
 export const staffSettingsNav: NavItem[] = [
   {
-    path: "/staff/settings/system",
-    label: "Download Manager",
-    icon: downloadNavIcon,
+    path: "/prof/biometrics",
+    label: "Authenticator",
+    icon: authenticatorNavIcon,
   },
   {
     path: "/staff/settings",
@@ -322,6 +336,23 @@ export const staffSettingsNav: NavItem[] = [
       <>
         <circle cx="12" cy="12" r="3" />
         <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
+      </>,
+    ),
+  },
+  {
+    path: "/staff/settings/app",
+    label: "App Settings",
+    icon: icon(
+      <>
+        <line x1="4" y1="21" x2="4" y2="14" />
+        <line x1="4" y1="10" x2="4" y2="3" />
+        <line x1="12" y1="21" x2="12" y2="12" />
+        <line x1="12" y1="8" x2="12" y2="3" />
+        <line x1="20" y1="21" x2="20" y2="16" />
+        <line x1="20" y1="12" x2="20" y2="3" />
+        <line x1="1" y1="14" x2="7" y2="14" />
+        <line x1="9" y1="8" x2="15" y2="8" />
+        <line x1="17" y1="16" x2="23" y2="16" />
       </>,
     ),
   },

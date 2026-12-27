@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { loadAppPreferences } from "@/services/appPreferences";
 import { BRAND, BRAND_DARK } from "@/config/navigation";
 import {
   Card,
@@ -536,7 +537,15 @@ export default function ProfSummaries() {
             <div className="relative">
               <GhostButton
                 className="summaries-action-button"
-                onClick={() => setExportOpen((o) => !o)}
+                onClick={() => {
+                  const tableFmt =
+                    loadAppPreferences().defaultTableExportFormat;
+                  if (tableFmt === "ask") {
+                    setExportOpen((o) => !o);
+                  } else {
+                    void handleExport(tableFmt);
+                  }
+                }}
               >
                 <svg
                   viewBox="0 0 24 24"

@@ -133,7 +133,7 @@ export function UpdateBadge() {
                     </p>
                     <p className="mb-3 text-xs leading-relaxed text-[#5a6b5e]">
                       Version {version} is ready to install. Dismiss this and
-                      you can still install it from Settings → Download Manager.
+                      you can still install it from Settings → App Settings.
                     </p>
 
                     {downloading ? (

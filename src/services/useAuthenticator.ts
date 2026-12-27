@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authenticatorApi as api, EVT, on } from "./rustMiddleware";
 import { enrollFingerprint } from "./biometricsService";
+import { loadAppPreferences } from "./appPreferences";
+import { sendWindowsNotification } from "./windowsNotifications";
 import {
   toBridgeError,
   type BridgeError,
@@ -133,12 +135,26 @@ export function useAuthenticator() {
       });
 
     const subs = [
-      on<ConnectionStatus>(EVT.connected, setStatus),
+      on<ConnectionStatus>(EVT.connected, (connection) => {
+        setStatus(connection);
+        void sendWindowsNotification({
+          title: "Biometric Authenticator Connected",
+          body: connection.portName
+            ? `Connected on ${connection.portName}`
+            : "USB fingerprint scanner is ready.",
+          category: "meetHardware",
+        });
+      }),
       on<unknown>(EVT.disconnected, () => {
         autoConnectAttemptedPortsRef.current.clear();
         setStatus(DISCONNECTED);
         setInfo(null);
         setInfoError(null);
+        void sendWindowsNotification({
+          title: "Biometric Authenticator Disconnected",
+          body: "The USB fingerprint scanner was disconnected.",
+          category: "meetHardware",
+        });
         if (enrollingRef.current)
           setEnroll({
             phase: "failed",
@@ -202,7 +218,8 @@ export function useAuthenticator() {
       !statusReady ||
       status.connected ||
       connecting ||
-      autoConnectDisabled
+      autoConnectDisabled ||
+      !loadAppPreferences().autoConnectAuthenticator
     ) {
       return;
     }

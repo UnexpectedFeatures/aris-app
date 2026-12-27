@@ -16,7 +16,7 @@ import ProfMeet from "@/pages/Professor/Meet";
 import ProfSummaries from "@/pages/Professor/Summaries";
 import Tickets from "@/pages/Professor/Tickets";
 import UserSettings from "@/pages/Admin/UserSettings";
-import SystemSettings from "@/pages/Admin/SystemSettings";
+import AppSettings from "@/pages/Admin/AppSettings";
 import AdminApprovalWorkflow from "@/pages/Admin/ApprovalWorkflow";
 import StaffOverview from "@/pages/Staff/Overview";
 import StaffApprovals from "@/pages/Staff/Approvals";
@@ -85,7 +85,11 @@ export const desktopRouter = createHashRouter([
       { path: "roles", Component: StaffRoles },
       { path: "approvals/workflow", Component: AdminApprovalWorkflow },
       { path: "approvals", Component: StaffApprovals },
-      { path: "settings/system", Component: SystemSettings },
+      {
+        path: "settings/system",
+        element: <Navigate to="/admin/settings/app" replace />,
+      },
+      { path: "settings/app", Component: AppSettings },
       { path: "settings/user", Component: UserSettings },
       { path: "*", element: <Navigate to="/admin/biometrics" replace /> },
     ],
@@ -106,7 +110,11 @@ export const desktopRouter = createHashRouter([
       { path: "support", element: <Navigate to="/staff/tickets" replace /> },
       { path: "chat", element: <Navigate to="/staff/tickets" replace /> },
       { path: "settings", Component: UserSettings },
-      { path: "settings/system", Component: SystemSettings },
+      { path: "settings/app", Component: AppSettings },
+      {
+        path: "settings/system",
+        element: <Navigate to="/staff/settings/app" replace />,
+      },
       { path: "*", Component: StaffOverview },
     ],
   },
@@ -129,7 +137,11 @@ export const desktopRouter = createHashRouter([
       { path: "tickets", Component: Tickets },
       { path: "support", element: <Navigate to="/prof/tickets" replace /> },
       { path: "chat", element: <Navigate to="/prof/tickets" replace /> },
-      { path: "settings/system", Component: SystemSettings },
+      {
+        path: "settings/system",
+        element: <Navigate to="/prof/settings/app" replace />,
+      },
+      { path: "settings/app", Component: AppSettings },
       { path: "settings/preferences", Component: UserSettings },
       { path: "settings/faculty_load", Component: FacultyLoad },
       {

@@ -863,3 +863,81 @@ button {
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
+/* ─── App Preferences: Theme & Density Overrides ───────────────────────────── */
+html[data-aris-theme="dark"] body {
+  background-color: #0b140e;
+  color: #e6efe8;
+}
+
+html[data-aris-theme="dark"] .bg-\[\#eef1ef\],
+html[data-aris-theme="dark"] .bg-\[\#f4f6f5\],
+html[data-aris-theme="dark"] .bg-\[\#f7f9f8\],
+html[data-aris-theme="dark"] .bg-\[\#f8faf9\],
+html[data-aris-theme="dark"] .bg-\[\#fbfcfb\],
+html[data-aris-theme="dark"] .bg-\[\#fafbfa\],
+html[data-aris-theme="dark"] .bg-\[\#f9fbfa\] {
+  background-color: #101b14 !important;
+}
+
+html[data-aris-theme="dark"] .bg-white {
+  background-color: #15231a !important;
+  color: #e6efe8;
+}
+
+html[data-aris-theme="dark"] .text-\[\#111c14\],
+html[data-aris-theme="dark"] .text-\[\#3d4a41\],
+html[data-aris-theme="dark"] .text-\[\#425247\] {
+  color: #e6efe8 !important;
+}
+
+html[data-aris-theme="dark"] .text-\[\#5a6b5e\],
+html[data-aris-theme="dark"] .text-\[\#536258\] {
+  color: #a9bdb0 !important;
+}
+
+html[data-aris-theme="dark"] .border-\[\#eef1ef\],
+html[data-aris-theme="dark"] .border-\[\#e7ece9\],
+html[data-aris-theme="dark"] .border-\[\#e2e8e4\],
+html[data-aris-theme="dark"] .border-\[\#edf1ee\] {
+  border-color: #24382b !important;
+}
+
+html[data-aris-theme="dark"] input,
+html[data-aris-theme="dark"] select,
+html[data-aris-theme="dark"] textarea {
+  background-color: #101b14 !important;
+  color: #e6efe8 !important;
+  border-color: #2b4233 !important;
+}
+
+html[data-aris-theme="colorblind"] {
+  --color-brand: #1d4ed8;
+  --color-brand-light: #2563eb;
+}
+
+html[data-aris-theme="colorblind"] .bg-\[\#2f7043\],
+html[data-aris-theme="colorblind"] .bg-\[\#3a7d4e\] {
+  background-color: #1d4ed8 !important;
+}
+
+html[data-aris-theme="colorblind"] .text-\[\#2f7043\],
+html[data-aris-theme="colorblind"] .text-\[\#3a7d4e\] {
+  color: #1d4ed8 !important;
+}
+
+html[data-aris-compact="true"] table th,
+html[data-aris-compact="true"] table td {
+  padding-top: 0.375rem !important;
+  padding-bottom: 0.375rem !important;
+}
+
+html[data-aris-compact="true"] .user-settings-preference-row {
+  min-height: 44px !important;
+  padding-top: 0.375rem !important;
+  padding-bottom: 0.375rem !important;
+}
+
+html[data-aris-badges="false"] .aris-badge-indicator {
+  display: none !important;
+}

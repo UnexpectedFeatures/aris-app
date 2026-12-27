@@ -6,10 +6,16 @@ import { desktopRouter } from "@/desktop/routes";
 import type { UserAccount } from "@/data/demoAccounts";
 import { signInWithGoogle } from "@/services/authService";
 import { apiClient } from "@/services/apiClient";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { UpdateBadge } from "@/components/UpdateBadge";
 import MeetSessionHost from "@/components/MeetSessionHost";
 import AuthenticatorConnectionHost from "@/components/AuthenticatorConnectionHost";
+import NotificationWatcherHost from "@/components/NotificationWatcherHost";
+import {
+  applyPreferenceDomEffects,
+  loadAppPreferences,
+  useAppPreferences,
+} from "@/services/appPreferences";
 
 type MainOTAFile = {
   name: string;
@@ -142,6 +148,35 @@ export default function DesktopApp() {
     return () => window.removeEventListener("aris-user-updated", onUserUpdated);
   }, []);
 
+  const { preferences: appPrefs } = useAppPreferences();
+  const [isOnline, setIsOnline] = useState(() =>
+    typeof navigator !== "undefined" ? navigator.onLine : true,
+  );
+
+  useEffect(() => {
+    const initialPrefs = loadAppPreferences();
+    applyPreferenceDomEffects(initialPrefs);
+    if (isTauri()) {
+      void invoke("set_minimize_to_tray", {
+        enabled: initialPrefs.minimizeToTray,
+      }).catch(() => {});
+      if (initialPrefs.startMinimizedToTray) {
+        void invoke("hide_main_window").catch(() => {});
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const handleOnline = () => setIsOnline(true);
+    const handleOffline = () => setIsOnline(false);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, []);
+
   useEffect(() => {
     if (user) void installFirstLaunchOTA(setOtaStatus);
   }, [user]);
@@ -175,9 +210,18 @@ export default function DesktopApp() {
 
   return (
     <>
-      <UpdateBadge />
+      {appPrefs.showSidebarBadges && <UpdateBadge />}
       <MeetSessionHost />
       <AuthenticatorConnectionHost />
+      <NotificationWatcherHost userEmail={user.email} />
+      {appPrefs.showConnectionStatus && !isOnline && (
+        <div
+          role="status"
+          className="fixed left-1/2 top-3 z-100 -translate-x-1/2 rounded-full border border-[#f0c78a] bg-[#fdf4e3] px-4 py-1.5 text-[12px] font-semibold text-[#8a5710] shadow-md"
+        >
+          You are offline — changes may not sync until connection returns.
+        </div>
+      )}
       <AuthContext.Provider value={{ signOut, user }}>
         {otaStatus === "checking" && (
           <div className="fixed bottom-4 right-4 z-100 rounded-xl bg-[#18251c] px-4 py-3 text-[12px] text-white shadow-lg">

@@ -3,6 +3,8 @@ import JSZip from "jszip";
 import PizZip from "pizzip";
 import Docxtemplater from "docxtemplater";
 import { fetchMainArFormat } from "./arFormatService";
+import { loadAppPreferences } from "./appPreferences";
+import { sendWindowsNotification } from "./windowsNotifications";
 
 export type ArExportRow = {
   code: string;
@@ -485,25 +487,75 @@ export function safeFileName(value: string) {
  * (Windows Explorer) there and fall back to a normal browser download
  * everywhere else. Resolves without writing if the user cancels.
  */
+function applyExportFilenamePreferences(filename: string): string {
+  const { includeTimestampInFilename } = loadAppPreferences();
+  if (!includeTimestampInFilename) return filename;
+  const dotIdx = filename.lastIndexOf(".");
+  const now = new Date();
+  const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}-${String(now.getHours()).padStart(2, "0")}${String(now.getMinutes()).padStart(2, "0")}`;
+  if (dotIdx <= 0) return `${filename}_${stamp}`;
+  return `${filename.slice(0, dotIdx)}_${stamp}${filename.slice(dotIdx)}`;
+}
+
 export async function saveFile(
   bytes: Uint8Array,
   filename: string,
   filterName: string,
   mime: string,
 ) {
+  const finalFilename = applyExportFilenamePreferences(filename);
+  const {
+    autoOpenAfterExport,
+    alwaysAskSaveLocation,
+    defaultExportFolder,
+  } = loadAppPreferences();
   if ("__TAURI_INTERNALS__" in window) {
-    const { save } = await import("@tauri-apps/plugin-dialog");
-    const { writeFile } = await import("@tauri-apps/plugin-fs");
-    const ext = filename.split(".").pop() as string;
-    const path = await save({
-      defaultPath: filename,
-      filters: [{ name: filterName, extensions: [ext] }],
+    let savedPath: string | null = null;
+
+    if (!alwaysAskSaveLocation && defaultExportFolder) {
+      try {
+        const { invoke } = await import("@tauri-apps/api/core");
+        savedPath = await invoke<string>("write_export_to_folder", {
+          dir: defaultExportFolder,
+          filename: finalFilename,
+          bytes: Array.from(bytes),
+        });
+      } catch {
+        savedPath = null;
+      }
+    }
+
+    if (!savedPath) {
+      const { save } = await import("@tauri-apps/plugin-dialog");
+      const { writeFile } = await import("@tauri-apps/plugin-fs");
+      const ext = finalFilename.split(".").pop() as string;
+      const path = await save({
+        defaultPath: defaultExportFolder
+          ? `${defaultExportFolder}\\${finalFilename}`
+          : finalFilename,
+        filters: [{ name: filterName, extensions: [ext] }],
+      });
+      if (!path) return; // user cancelled
+      await writeFile(path, bytes);
+      savedPath = path;
+    }
+
+    void sendWindowsNotification({
+      title: "Export Complete",
+      body: `Saved ${finalFilename}`,
+      category: "updatesExports",
     });
-    if (!path) return; // user cancelled
-    await writeFile(path, bytes);
+    if (autoOpenAfterExport) {
+      try {
+        const { openPath } = await import("@tauri-apps/plugin-opener");
+        await openPath(savedPath);
+      } catch {
+        // Non-blocking if OS has no associated viewer
+      }
+    }
     return;
   }
-  downloadBlob(new Blob([bytes as BlobPart], { type: mime }), filename);
+  downloadBlob(new Blob([bytes as BlobPart], { type: mime }), finalFilename);
 }
 
 export async function exportDocx(bytes: Uint8Array, baseName: string) {

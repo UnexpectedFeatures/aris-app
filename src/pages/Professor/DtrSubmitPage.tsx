@@ -21,6 +21,8 @@ import { useResource } from "@/hooks/useResource";
 import { isDemoMode, saveResource } from "@/services/dataSource";
 import type { AuditApiResponse, AuditLog } from "@/data/demoAuditLogs";
 import DocxViewer from "@/components/DocxViewer";
+import ExportFormatModal from "@/components/ExportFormatModal";
+import { loadAppPreferences } from "@/services/appPreferences";
 import {
   buildDtrExport,
   bytesToBase64,
@@ -171,11 +173,34 @@ export default function DtrSubmitPage() {
     "Faculty Checker";
   const { user } = useAuth();
   const s = useTransactionsStore();
+  const initialDefaultDtr = useMemo(() => {
+    const mode = loadAppPreferences().defaultDtrPeriod;
+    const now = new Date();
+    const day = now.getDate();
+    if (mode === "previous") {
+      if (day <= 15) {
+        const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+        return {
+          month: `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}`,
+          period: "second-half" as DtrPeriod,
+        };
+      }
+      return {
+        month: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`,
+        period: "first-half" as DtrPeriod,
+      };
+    }
+    return {
+      month: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`,
+      period: (day <= 15 ? "first-half" : "second-half") as DtrPeriod,
+    };
+  }, []);
+
   const [month, setMonth] = useState(
-    () => revisionPeriod?.month ?? currentMonth(),
+    () => revisionPeriod?.month ?? initialDefaultDtr.month,
   );
-  const [period, setPeriod] = useState(
-    () => revisionPeriod?.period ?? "first-half",
+  const [period, setPeriod] = useState<DtrPeriod>(
+    () => revisionPeriod?.period ?? initialDefaultDtr.period,
   );
   const [loaded, setLoaded] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -230,6 +255,7 @@ export default function DtrSubmitPage() {
   // Preview / export state
   const [isPreparing, setIsPreparing] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [askExportOpen, setAskExportOpen] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [previewSource, setPreviewSource] = useState<DtrExportData | null>(
     null,
@@ -982,24 +1008,56 @@ export default function DtrSubmitPage() {
               >
                 Close
               </button>
-              {(["docx", "pdf"] as const).map((kind) => (
-                <button
-                  key={kind}
-                  type="button"
-                  disabled={isExporting || !previewBytes}
-                  onClick={() => void exportFromPreview(kind)}
-                  className="rounded-xl border px-4 py-2 text-[12px] font-bold uppercase disabled:opacity-50"
-                  style={{ borderColor: "#3a7d4e", color: "#3a7d4e" }}
-                >
-                  {isExporting
-                    ? "Exporting…"
-                    : `${kind === "pdf" ? "Print or" : ""} Export ${kind}`}
-                </button>
-              ))}
+              {(() => {
+                const defaultFmt = loadAppPreferences().defaultExportFormat;
+                if (defaultFmt === "ask") {
+                  return (
+                    <button
+                      type="button"
+                      disabled={isExporting || !previewBytes}
+                      onClick={() => setAskExportOpen(true)}
+                      className="rounded-xl border px-4 py-2 text-[12px] font-bold uppercase disabled:opacity-50"
+                      style={{
+                        borderColor: "#3a7d4e",
+                        backgroundColor: "#3a7d4e",
+                        color: "#ffffff",
+                      }}
+                    >
+                      {isExporting ? "Exporting…" : "Export…"}
+                    </button>
+                  );
+                }
+                const targetKind: "pdf" | "docx" =
+                  defaultFmt === "docx" ? "docx" : "pdf";
+                return (
+                  <button
+                    type="button"
+                    disabled={isExporting || !previewBytes}
+                    onClick={() => void exportFromPreview(targetKind)}
+                    className="rounded-xl border px-4 py-2 text-[12px] font-bold uppercase disabled:opacity-50"
+                    style={{
+                      borderColor: "#3a7d4e",
+                      backgroundColor: "#3a7d4e",
+                      color: "#ffffff",
+                    }}
+                  >
+                    {isExporting
+                      ? "Exporting…"
+                      : `${targetKind === "pdf" ? "Print or " : ""}Export ${targetKind}`}
+                  </button>
+                );
+              })()}
             </footer>
           </section>
         </div>
       )}
+
+      <ExportFormatModal
+        isOpen={askExportOpen}
+        onClose={() => setAskExportOpen(false)}
+        disabled={isExporting || !previewBytes}
+        onSelect={(format) => void exportFromPreview(format)}
+      />
     </div>
   );
 }

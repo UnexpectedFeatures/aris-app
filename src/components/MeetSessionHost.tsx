@@ -8,6 +8,7 @@ import {
   runScan,
   useMeetSession,
 } from "@/stores/meetSessionStore";
+import { loadAppPreferences } from "@/services/appPreferences";
 
 /**
  * Mount ONCE in the app layout (outside any routed page) so the Meet
@@ -28,6 +29,7 @@ export default function MeetSessionHost() {
 
   useEffect(() => {
     if (!verify.open || verify.phase !== "failed" || !verify.retryable) return;
+    if (!loadAppPreferences().autoRetryBiometricScan) return;
     const timer = setTimeout(() => void runScan(), 1200);
     return () => clearTimeout(timer);
   }, [verify.open, verify.phase, verify.retryable]);

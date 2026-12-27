@@ -766,11 +766,66 @@ async fn close_in_app_meet(app: tauri::AppHandle) -> Result<(), String> {
   Ok(())
 }
 
+struct WindowBehaviorState(std::sync::Mutex<bool>);
+
+#[tauri::command]
+fn set_minimize_to_tray(
+  state: tauri::State<'_, WindowBehaviorState>,
+  enabled: bool,
+) {
+  if let Ok(mut guard) = state.0.lock() {
+    *guard = enabled;
+  }
+}
+
+#[tauri::command]
+fn hide_main_window(app: tauri::AppHandle) {
+  if let Some(win) = app.get_webview_window("main") {
+    let _ = win.hide();
+  }
+}
+
+#[tauri::command]
+fn write_export_to_folder(
+  dir: String,
+  filename: String,
+  bytes: Vec<u8>,
+) -> Result<String, String> {
+  let clean_name = std::path::Path::new(&filename)
+    .file_name()
+    .and_then(|n| n.to_str())
+    .ok_or_else(|| "Invalid export filename".to_string())?;
+  let dir_path = std::path::PathBuf::from(dir);
+  std::fs::create_dir_all(&dir_path).map_err(|e| e.to_string())?;
+  let full_path = dir_path.join(clean_name);
+  std::fs::write(&full_path, bytes).map_err(|e| e.to_string())?;
+  Ok(full_path.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+fn open_logs_folder(app: tauri::AppHandle) -> Result<String, String> {
+  use tauri_plugin_opener::OpenerExt;
+  let log_dir = app.path().app_log_dir().map_err(|e| e.to_string())?;
+  std::fs::create_dir_all(&log_dir).map_err(|e| e.to_string())?;
+  let path_str = log_dir.to_string_lossy().to_string();
+  app
+    .opener()
+    .open_path(path_str.clone(), None::<String>)
+    .map_err(|e| e.to_string())?;
+  Ok(path_str)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   tauri::Builder::default()
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_fs::init())
+    .plugin(tauri_plugin_notification::init())
+    .plugin(tauri_plugin_autostart::init(
+      tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+      None,
+    ))
+    .manage(WindowBehaviorState(std::sync::Mutex::new(false)))
     .manage(biometrics::AuthenticatorState::default())
     .on_permission_request(|_webview, kind| {
       println!("[ARIS RUST] 🎙️ Webview permission requested: {:?}", kind);
@@ -797,7 +852,63 @@ pub fn run() {
         app.handle()
             .plugin(tauri_plugin_updater::Builder::new().build())?;
 
+        let open_item = tauri::menu::MenuItem::with_id(app, "open", "Open ARIS", true, None::<&str>)?;
+        let quit_item = tauri::menu::MenuItem::with_id(app, "quit", "Quit ARIS", true, None::<&str>)?;
+        let tray_menu = tauri::menu::Menu::with_items(app, &[&open_item, &quit_item])?;
+
+        let mut tray_builder = tauri::tray::TrayIconBuilder::new()
+          .menu(&tray_menu)
+          .tooltip("ARIS Desktop")
+          .on_menu_event(|app, event| {
+            if event.id() == "open" {
+              if let Some(win) = app.get_webview_window("main") {
+                let _ = win.show();
+                let _ = win.unminimize();
+                let _ = win.set_focus();
+              }
+            } else if event.id() == "quit" {
+              app.exit(0);
+            }
+          })
+          .on_tray_icon_event(|tray, event| {
+            if let tauri::tray::TrayIconEvent::Click {
+              button: tauri::tray::MouseButton::Left,
+              button_state: tauri::tray::MouseButtonState::Up,
+              ..
+            } = event
+            {
+              let app = tray.app_handle();
+              if let Some(win) = app.get_webview_window("main") {
+                let _ = win.show();
+                let _ = win.unminimize();
+                let _ = win.set_focus();
+              }
+            }
+          });
+
+        if let Some(icon) = app.default_window_icon().cloned() {
+          tray_builder = tray_builder.icon(icon);
+        }
+        tray_builder.build(app)?;
+
         Ok(())
+    })
+    .on_window_event(|window, event| {
+      if window.label() == "main" {
+        if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+          let minimize_to_tray = window
+            .app_handle()
+            .state::<WindowBehaviorState>()
+            .0
+            .lock()
+            .map(|guard| *guard)
+            .unwrap_or(false);
+          if minimize_to_tray {
+            api.prevent_close();
+            let _ = window.hide();
+          }
+        }
+      }
     })
     .invoke_handler(tauri::generate_handler![
       open_in_app_meet,
@@ -809,6 +920,10 @@ pub fn run() {
       run_ota_script,
       open_oauth_window,
       close_oauth_window,
+      set_minimize_to_tray,
+      hide_main_window,
+      write_export_to_folder,
+      open_logs_folder,
       // ARIS authenticator (ESP32 USB bridge)
       biometrics::commands::get_serial_ports,
       biometrics::commands::connect_authenticator,

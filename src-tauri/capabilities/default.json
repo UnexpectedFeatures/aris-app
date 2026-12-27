@@ -10,6 +10,9 @@
     "oauth:allow-cancel",
     "updater:default",
     "dialog:allow-save",
-    "fs:allow-write-file"
+    "dialog:allow-open",
+    "fs:allow-write-file",
+    "notification:default",
+    "autostart:default"
   ]
 }
