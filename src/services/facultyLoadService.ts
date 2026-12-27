@@ -253,7 +253,9 @@ export async function extractLoad(file: File): Promise<LoadRow[]> {
   return rows;
 }
 
-function parseYearSection(value: string): { year: number; section: string } | null {
+function parseYearSection(
+  value: string,
+): { year: number; section: string } | null {
   const match = value.trim().match(/([1-4])\s*[-– ]?\s*([A-Da-d])\b/);
   if (!match) return null;
   return { year: Number(match[1]), section: match[2].toUpperCase() };
@@ -267,6 +269,116 @@ function to24HourTime(clock: string): string {
   if (!Number.isFinite(h) || !Number.isFinite(m)) return clock.trim();
   if (h < 7) h += 12;
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+function parseMinutes(hhmm: string): number | null {
+  const match = hhmm.trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) return null;
+  return Number(match[1]) * 60 + Number(match[2]);
+}
+
+function rowSlots(r: LoadRow) {
+  const days = toDays(r.days);
+  const times = toTimes(r.times);
+  const units = Number(r.units);
+  return days.flatMap((d, i) => {
+    const day = SHORT_TO_FULL_DAY[d];
+    const range = times[i] ?? times[0];
+    if (!day || !range) return [];
+    const norm = normalize24Range(range);
+    const [s, e] = norm.split("-");
+    const start = parseMinutes(s);
+    let end = parseMinutes(e);
+    if (start === null || end === null) return [];
+    // If single-day or multi-day, use parsed end or start+units if needed
+    if (end <= start && Number.isFinite(units) && units > 0) {
+      end = start + units * 60;
+    }
+    return [{ day, start, end, range: norm }];
+  });
+}
+
+export interface RowIssue {
+  fields: Field[];
+  messages: string[];
+}
+
+export function validateRowsLive(
+  rows: LoadRow[],
+  current: LoadRow[],
+): Record<string, RowIssue> {
+  const result: Record<string, RowIssue> = {};
+  const add = (key: string, fields: Field[], message: string) => {
+    const cur = result[key] ?? { fields: [], messages: [] };
+    for (const f of fields) {
+      if (!cur.fields.includes(f)) cur.fields.push(f);
+    }
+    if (!cur.messages.includes(message)) cur.messages.push(message);
+    result[key] = cur;
+  };
+
+  for (const r of rows) {
+    const bad = rowErrors(r);
+    if (bad.includes("subject_code")) add(r.key, ["subject_code"], "Enter subject code.");
+    if (bad.includes("description")) add(r.key, ["description"], "Enter description.");
+    if (bad.includes("course")) add(r.key, ["course"], "Enter program.");
+    if (bad.includes("mode")) add(r.key, ["mode"], "Select mode.");
+    if (bad.includes("units")) add(r.key, ["units"], "Units must be 1–6.");
+    else if (Number(r.units) > 6) add(r.key, ["units"], "Units must be 1–6.");
+    if (bad.includes("year_section")) add(r.key, ["year_section"], "Use Yr / section like 1-A.");
+    if (bad.includes("room")) add(r.key, ["room"], "Room is required for F2F/Hybrid.");
+    if (bad.includes("days")) add(r.key, ["days"], "Enter valid day(s) (e.g. M, T, W, TH, F, S).");
+    if (bad.includes("times")) add(r.key, ["times"], "Provide one time range per day.");
+  }
+
+  // Check overlaps between staged rows
+  for (let i = 0; i < rows.length; i++) {
+    const a = rows[i];
+    const aSlots = rowSlots(a);
+    for (let j = i + 1; j < rows.length; j++) {
+      const b = rows[j];
+      const bSlots = rowSlots(b);
+      for (const sa of aSlots) {
+        for (const sb of bSlots) {
+          if (sa.day !== sb.day) continue;
+          if (sa.start < sb.end && sa.end > sb.start) {
+            add(
+              a.key,
+              ["days", "times"],
+              `Time overlaps with Row ${j + 1} (${b.subject_code || "row"}, ${sa.day}).`,
+            );
+            add(
+              b.key,
+              ["days", "times"],
+              `Time overlaps with Row ${i + 1} (${a.subject_code || "row"}, ${sa.day}).`,
+            );
+          }
+        }
+      }
+    }
+  }
+
+  // Check overlaps against saved allocations (excluding same course+section that will update)
+  for (const r of rows) {
+    const rId = courseId(r);
+    const rSlots = rowSlots(r);
+    for (const saved of current) {
+      if (courseId(saved) === rId) continue;
+      for (const sr of rSlots) {
+        for (const ss of rowSlots(saved)) {
+          if (sr.day === ss.day && sr.start < ss.end && sr.end > ss.start) {
+            add(
+              r.key,
+              ["days", "times"],
+              `Time overlaps with saved ${saved.subject_code} ${saved.year_section} (${sr.day} ${ss.range}).`,
+            );
+          }
+        }
+      }
+    }
+  }
+
+  return result;
 }
 
 export function rowErrors(r: LoadRow): Field[] {
@@ -286,16 +398,36 @@ export function rowErrors(r: LoadRow): Field[] {
   return bad;
 }
 
-function comparable(field: Field, value: string) {
-  if (field === "days") return toDays(value).join("/");
-  if (field === "times")
-    return toTimes(value)
-      .map((t) => t.replace(/\b\d:/g, "0$&"))
-      .join(",");
+function normalize24Range(range: string): string {
+  const [rawStart = "", rawEnd = ""] = range.split("-");
+  const start = to24HourTime(rawStart);
+  let end = to24HourTime(rawEnd);
+  if (end <= start) {
+    const [hStr, mStr] = end.split(":");
+    const h = Number(hStr);
+    if (Number.isFinite(h)) {
+      end = `${String(h + 12).padStart(2, "0")}:${mStr ?? "00"}`;
+    }
+  }
+  return `${start}-${end}`;
+}
+
+function comparable(field: Field, value: string, mode?: LoadRow["mode"]) {
+  if (field === "days") {
+    return toDays(value)
+      .map((d) => SHORT_TO_FULL_DAY[d] ?? d)
+      .join("/");
+  }
+  if (field === "times") {
+    return toTimes(value).map(normalize24Range).join(",");
+  }
+  if (field === "room" && mode === "Online") return "";
   if (field === "units") return String(Number(value));
   if (field === "year_section") {
     const parsed = parseYearSection(value);
-    return parsed ? `${parsed.year}-${parsed.section}` : value.trim().toUpperCase();
+    return parsed
+      ? `${parsed.year}-${parsed.section}`
+      : value.trim().toUpperCase();
   }
   return value.replace(/\s+/g, "").toUpperCase();
 }
@@ -312,8 +444,22 @@ export function compareLoads(current: LoadRow[], next: LoadRow[]) {
   const unmatched = [...current];
   const matches: RowComparison[] = next.map((row) => {
     const diff = (old: LoadRow) =>
-      (["subject_code", "description", "units", "year_section", "course", "days", "times", "room", "mode"] as Field[])
-        .filter((f) => comparable(f, row[f]) !== comparable(f, old[f]));
+      (
+        [
+          "subject_code",
+          "description",
+          "units",
+          "year_section",
+          "course",
+          "days",
+          "times",
+          "room",
+          "mode",
+        ] as Field[]
+      ).filter(
+        (f) =>
+          comparable(f, row[f], row.mode) !== comparable(f, old[f], old.mode),
+      );
     const [best] = unmatched
       .filter((old) => courseId(old) === courseId(row))
       .map((previous) => ({ previous, changed: diff(previous) }))
@@ -355,6 +501,35 @@ function toAllocationPayload(
   };
 }
 
+function simplifyErrorMessage(msg: string): string {
+  const m = msg.trim();
+  const overlapRow = m.match(
+    /^Professor .+ has an overlapping class (.+?) on (\w+) in submitted row (\d+)\.?$/i,
+  );
+  if (overlapRow) {
+    return `Time overlaps with Row ${overlapRow[3]} (${overlapRow[1]}, ${overlapRow[2]}).`;
+  }
+  const alreadyTeaches = m.match(
+    /^Professor .+ already teaches (.+?) on (\w+) (.+?)\.?$/i,
+  );
+  if (alreadyTeaches) {
+    return `Time overlaps with saved schedule (${alreadyTeaches[1]}, ${alreadyTeaches[2]} ${alreadyTeaches[3]}).`;
+  }
+  const roomDb = m.match(
+    /^Room (.+?) is already booked for (.+?) on (\w+) (.+?)\.?$/i,
+  );
+  if (roomDb) {
+    return `Room ${roomDb[1]} is already used by ${roomDb[2]} (${roomDb[3]} ${roomDb[4]}).`;
+  }
+  const roomRow = m.match(
+    /^Room (.+?) conflicts with (.+?) in submitted row (\d+) on (\w+) (.+?)\.?$/i,
+  );
+  if (roomRow) {
+    return `Room ${roomRow[1]} conflicts with Row ${roomRow[3]} (${roomRow[2]}, ${roomRow[4]} ${roomRow[5]}).`;
+  }
+  return m;
+}
+
 function formatAxiosError(error: unknown): never {
   if (!isAxiosError(error)) throw error;
   const data = error.response?.data as
@@ -370,19 +545,25 @@ function formatAxiosError(error: unknown): never {
     | undefined;
 
   if (Array.isArray(data?.errors) && data.errors.length) {
-    const firstIssues = data.errors
+    const issues = data.errors
       .map((row) => {
         const fieldMsgs = Object.values(row.errors ?? {}).flat();
         const conflictMsgs = [
           ...(row.schedule_conflicts ?? []),
           ...(row.room_conflicts ?? []),
         ].map((c) => c.message);
-        const all = [...fieldMsgs, ...conflictMsgs];
-        return all.length ? `Row ${row.index}: ${all.join("; ")}` : "";
+        const unique = Array.from(
+          new Set(
+            [...fieldMsgs, ...conflictMsgs]
+              .map(simplifyErrorMessage)
+              .filter(Boolean),
+          ),
+        );
+        return unique.length ? `Row ${row.index}: ${unique.join(" ")}` : "";
       })
       .filter(Boolean);
-    if (firstIssues.length) {
-      throw new Error(firstIssues.slice(0, 3).join(" | "));
+    if (issues.length) {
+      throw new Error(issues.join("\n"));
     }
   }
 
@@ -392,7 +573,9 @@ function formatAxiosError(error: unknown): never {
 
 export async function getAllocationOptions(): Promise<AllocationOptionsResponse> {
   try {
-    const { data } = await apiClient.get<AllocationOptionsResponse>(`${API}/options`);
+    const { data } = await apiClient.get<AllocationOptionsResponse>(
+      `${API}/options`,
+    );
     return data;
   } catch (error) {
     formatAxiosError(error);
@@ -402,7 +585,11 @@ export async function getAllocationOptions(): Promise<AllocationOptionsResponse>
 export async function getMyAllocations(
   academicYear?: string,
   semester?: string,
-): Promise<{ academic_year: string; semester: "1st" | "2nd" | "Summer"; rows: LoadRow[] }> {
+): Promise<{
+  academic_year: string;
+  semester: "1st" | "2nd" | "Summer";
+  rows: LoadRow[];
+}> {
   try {
     const { data } = await apiClient.get<MyAllocationsResponse>(API, {
       params: {
@@ -426,13 +613,13 @@ export async function saveAllocations(
   semester: string,
 ): Promise<{ inserted: number; updated: number }> {
   try {
-    const { data } = await apiClient.post<{ inserted: number; updated: number }>(
-      `${API}/import`,
-      {
-        rows: rows.map((r) => toAllocationPayload(r, academicYear, semester)),
-        import_only_valid: false,
-      },
-    );
+    const { data } = await apiClient.post<{
+      inserted: number;
+      updated: number;
+    }>(`${API}/import`, {
+      rows: rows.map((r) => toAllocationPayload(r, academicYear, semester)),
+      import_only_valid: false,
+    });
     return data;
   } catch (error) {
     formatAxiosError(error);

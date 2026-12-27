@@ -1224,6 +1224,72 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
     useState<ClassRowDraft>(emptyClassRow);
   const [editingRowId, setEditingRowId] = useState<string | null>(null);
 
+  const modalCourseAllocations = useMemo(() => {
+    const code = classRowDraft.code.trim().toUpperCase();
+    const matched = availableCourses.find((c) => c.code.toUpperCase() === code);
+    if (matched?.allocations?.length) return matched.allocations;
+    return availableCourses.flatMap((c) => c.allocations ?? []);
+  }, [availableCourses, classRowDraft.code]);
+
+  const modalProgramOptions = useMemo(() => {
+    const fromAlloc = Array.from(
+      new Set(
+        modalCourseAllocations
+          .map((a) => a.program_code.trim().toUpperCase())
+          .filter(Boolean),
+      ),
+    ).sort();
+    const base = fromAlloc.length ? fromAlloc : programCodes;
+    const cur = classRowDraft.program.trim().toUpperCase();
+    return cur && !base.includes(cur) ? [cur, ...base] : base;
+  }, [modalCourseAllocations, programCodes, classRowDraft.program]);
+
+  const modalYearOptions = useMemo(() => {
+    const selectedProg = classRowDraft.program.trim().toUpperCase();
+    const filtered = selectedProg
+      ? modalCourseAllocations.filter(
+          (a) => a.program_code.trim().toUpperCase() === selectedProg,
+        )
+      : modalCourseAllocations;
+    const fromAlloc = Array.from(
+      new Set(
+        filtered
+          .map((a) => String(a.year_level))
+          .filter((y) => y && y !== "0"),
+      ),
+    ).sort((a, b) => Number(a) - Number(b));
+    const base = fromAlloc.length ? fromAlloc : yearOptions;
+    const cur = classRowDraft.year.trim();
+    return cur && !base.includes(cur) ? [cur, ...base] : base;
+  }, [modalCourseAllocations, yearOptions, classRowDraft.program, classRowDraft.year]);
+
+  const modalSectionOptions = useMemo(() => {
+    const selectedProg = classRowDraft.program.trim().toUpperCase();
+    const selectedYear = classRowDraft.year.trim();
+    const filtered = modalCourseAllocations.filter((a) => {
+      if (selectedProg && a.program_code.trim().toUpperCase() !== selectedProg)
+        return false;
+      if (selectedYear && String(a.year_level) !== selectedYear) return false;
+      return true;
+    });
+    const fromAlloc = Array.from(
+      new Set(
+        filtered
+          .map((a) => a.section.trim().toUpperCase())
+          .filter(Boolean),
+      ),
+    ).sort();
+    const base = fromAlloc.length ? fromAlloc : sectionOptions;
+    const cur = classRowDraft.section.trim().toUpperCase();
+    return cur && !base.includes(cur) ? [cur, ...base] : base;
+  }, [
+    modalCourseAllocations,
+    sectionOptions,
+    classRowDraft.program,
+    classRowDraft.year,
+    classRowDraft.section,
+  ]);
+
   // File & notes
   const [notes, setNotes] = useState("");
   const [attachments, setAttachments] = useState<
@@ -3746,16 +3812,46 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
                     required
                     autoFocus
                     value={classRowDraft.program}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const nextProgram = e.target.value;
+                      const matching = modalCourseAllocations.filter(
+                        (a) =>
+                          a.program_code.trim().toUpperCase() ===
+                          nextProgram.trim().toUpperCase(),
+                      );
+                      const validYears = new Set(
+                        matching.map((a) => String(a.year_level)),
+                      );
+                      const nextYear = validYears.has(classRowDraft.year)
+                        ? classRowDraft.year
+                        : validYears.size === 1
+                          ? [...validYears][0]
+                          : "";
+                      const validSections = new Set(
+                        matching
+                          .filter(
+                            (a) => !nextYear || String(a.year_level) === nextYear,
+                          )
+                          .map((a) => a.section.trim().toUpperCase()),
+                      );
+                      const nextSection = validSections.has(
+                        classRowDraft.section,
+                      )
+                        ? classRowDraft.section
+                        : validSections.size === 1
+                          ? [...validSections][0]
+                          : "";
                       setClassRowDraft({
                         ...classRowDraft,
-                        program: e.target.value,
-                      })
-                    }
+                        program: nextProgram,
+                        year: nextYear,
+                        section: nextSection,
+                      });
+                    }}
                     className="mt-1 block h-9 w-full rounded-xl border px-2 text-[12px] font-medium uppercase border-[#e2e8e4] text-[#111c14] outline-none focus:border-[#3a7d4e] bg-white"
                   >
                     <option value="">Select</option>
-                    {programCodes.map((code) => (
+                    {modalProgramOptions.map((code) => (
                       <option key={code} value={code}>
                         {code}
                       </option>
@@ -3768,16 +3864,39 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
                   <select
                     required
                     value={classRowDraft.year}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const nextYear = e.target.value;
+                      const selectedProg = classRowDraft.program
+                        .trim()
+                        .toUpperCase();
+                      const validSections = new Set(
+                        modalCourseAllocations
+                          .filter(
+                            (a) =>
+                              (!selectedProg ||
+                                a.program_code.trim().toUpperCase() ===
+                                  selectedProg) &&
+                              (!nextYear || String(a.year_level) === nextYear),
+                          )
+                          .map((a) => a.section.trim().toUpperCase()),
+                      );
+                      const nextSection = validSections.has(
+                        classRowDraft.section,
+                      )
+                        ? classRowDraft.section
+                        : validSections.size === 1
+                          ? [...validSections][0]
+                          : "";
                       setClassRowDraft({
                         ...classRowDraft,
-                        year: e.target.value,
-                      })
-                    }
+                        year: nextYear,
+                        section: nextSection,
+                      });
+                    }}
                     className="mt-1 block h-9 w-full rounded-xl border px-2 text-[12px] font-medium border-[#e2e8e4] text-[#111c14] outline-none focus:border-[#3a7d4e] bg-white"
                   >
                     <option value="">Select</option>
-                    {yearOptions.map((year) => (
+                    {modalYearOptions.map((year) => (
                       <option key={year} value={year}>
                         {year}
                       </option>
@@ -3799,7 +3918,7 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
                     className="mt-1 block h-9 w-full rounded-xl border px-2 text-[12px] font-medium border-[#e2e8e4] text-[#111c14] outline-none focus:border-[#3a7d4e] bg-white"
                   >
                     <option value="">Select</option>
-                    {sectionOptions.map((section) => (
+                    {modalSectionOptions.map((section) => (
                       <option key={section} value={section}>
                         {section}
                       </option>

@@ -230,11 +230,6 @@ export const staffHelpNav: NavItem[] = profHelpNav.map((item) => ({
 }));
 export const profSettingsNav: NavItem[] = [
   {
-    path: "/prof/settings/system",
-    label: "Download Manager",
-    icon: downloadNavIcon,
-  },
-  {
     path: "/prof/settings/faculty_load",
     label: "Faculty Load",
     icon: icon(
@@ -243,6 +238,11 @@ export const profSettingsNav: NavItem[] = [
         <path d="M16 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M10 11a4 4 0 100-8 4 4 0 000 8zM20 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" />{" "}
       </>,
     ),
+  },
+  {
+    path: "/prof/settings/system",
+    label: "Download Manager",
+    icon: downloadNavIcon,
   },
   {
     path: "/prof/settings/preferences",

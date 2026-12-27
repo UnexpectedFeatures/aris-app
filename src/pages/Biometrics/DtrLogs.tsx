@@ -261,10 +261,15 @@ export default function DtrLogsPage() {
     if (!records.length || exporting) return;
     setExporting(true);
     try {
-      await exportTransactions(format, records, {
-        emp_code: "",
-        ...range,
-      }, { page: 1, totalPages: 1 });
+      await exportTransactions(
+        format,
+        records,
+        {
+          emp_code: "",
+          ...range,
+        },
+        { page: 1, totalPages: 1 },
+      );
     } catch (err) {
       console.error(`Export (${format}) failed`, err);
       window.alert(
@@ -276,7 +281,7 @@ export default function DtrLogsPage() {
   };
 
   return (
-    <div className="flex flex-col gap-4 pb-4">
+    <div className="flex min-h-full w-full flex-col gap-4">
       <section
         className="relative rounded-3xl p-5 sm:p-6"
         style={{
@@ -371,7 +376,7 @@ export default function DtrLogsPage() {
         </div>
       </section>
 
-      <section className={card}>
+      <section className={`${card} flex flex-1 flex-col`}>
         {error && <div className={alertErr}>{error}</div>}
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -454,50 +459,54 @@ export default function DtrLogsPage() {
         </div>
 
         {viewMode === "calendar" ? (
-          <>
-            <div className="mt-3 grid grid-cols-7 gap-0.5 sm:gap-1">
-              {WEEKDAYS.map((day) => (
-                <div
-                  key={day}
-                  className="py-1 text-center text-[9px] font-semibold uppercase tracking-wide text-[#8fa394] sm:text-[10px]"
-                >
-                  {day}
-                </div>
-              ))}
-              {monthDays.map((day, index) => {
-                if (!day) {
-                  return <div key={`empty-${index}`} aria-hidden="true" />;
-                }
-
-                const count = recordsByDay.get(day)?.length ?? 0;
-                const selected = day === selectedDay;
-                return (
-                  <button
+          <div className="mt-3 grid flex-1 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] lg:items-stretch">
+            <div className="min-w-0 grid grid-rows-[auto_1fr] gap-1">
+              <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
+                {WEEKDAYS.map((day) => (
+                  <div
                     key={day}
-                    type="button"
-                    aria-label={`${day}, ${count} transaction${count === 1 ? "" : "s"}`}
-                    aria-pressed={selected}
-                    onClick={() => setSelectedDay(day)}
-                    className={`min-h-[52px] rounded-lg border p-1 text-left transition-colors sm:min-h-[68px] sm:p-1.5 ${
-                      selected
-                        ? "border-[#2f7043] bg-[#f0f7f2]"
-                        : "border-[#eef1ef] bg-white hover:bg-[#fafbfa]"
-                    }`}
+                    className="py-1 text-center text-[9px] font-semibold uppercase tracking-wide text-[#8fa394] sm:text-[10px]"
                   >
-                    <span className="text-[11px] font-semibold text-[#243129] sm:text-[12px]">
-                      {Number(day.slice(-2))}
-                    </span>
-                    {count > 0 && (
-                      <span className="mt-1 block rounded-md bg-[#e8f3eb] px-0.5 py-0.5 text-center text-[8px] font-semibold text-[#2f7043] sm:text-[9px]">
-                        {count} log{count === 1 ? "" : "s"}
+                    {day}
+                  </div>
+                ))}
+              </div>
+              <div className="grid auto-rows-fr grid-cols-7 gap-0.5 sm:gap-1">
+                {monthDays.map((day, index) => {
+                  if (!day) {
+                    return <div key={`empty-${index}`} aria-hidden="true" />;
+                  }
+
+                  const count = recordsByDay.get(day)?.length ?? 0;
+                  const selected = day === selectedDay;
+                  return (
+                    <button
+                      key={day}
+                      type="button"
+                      aria-label={`${day}, ${count} transaction${count === 1 ? "" : "s"}`}
+                      aria-pressed={selected}
+                      onClick={() => setSelectedDay(day)}
+                      className={`flex min-h-[64px] flex-col justify-between rounded-lg border p-1.5 text-left transition-colors sm:min-h-[82px] sm:p-2 ${
+                        selected
+                          ? "border-[#2f7043] bg-[#f0f7f2]"
+                          : "border-[#eef1ef] bg-white hover:bg-[#fafbfa]"
+                      }`}
+                    >
+                      <span className="text-[11px] font-semibold text-[#243129] sm:text-[12px]">
+                        {Number(day.slice(-2))}
                       </span>
-                    )}
-                  </button>
-                );
-              })}
+                      {count > 0 && (
+                        <span className="mt-1 block rounded-md bg-[#e8f3eb] px-0.5 py-0.5 text-center text-[8px] font-semibold text-[#2f7043] sm:text-[9px]">
+                          {count} log{count === 1 ? "" : "s"}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <div className="mt-4 border-t border-[#eef1ef] pt-4">
+            <div className="min-w-0 flex h-full flex-col border-t border-[#eef1ef] pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5">
               <h3 className="mb-3 text-[14px] font-semibold text-[#243129]">
                 {selectedDayTitle}
               </h3>
@@ -510,10 +519,10 @@ export default function DtrLogsPage() {
                   No transactions for this day.
                 </p>
               ) : (
-                <TransactionTable records={selectedDayRecords} />
+                <CalendarDayTransactions records={selectedDayRecords} />
               )}
             </div>
-          </>
+          </div>
         ) : loading ? (
           <p className="py-8 text-center text-[13px] text-[#8fa394]">
             Loading transactions…
@@ -530,6 +539,72 @@ export default function DtrLogsPage() {
   );
 }
 
+function formatVerifyDisplay(value?: string | null) {
+  if (!value) return "";
+  return value.trim().toLowerCase() === "manual copy" ? "Verified" : value;
+}
+
+function CalendarDayTransactions({
+  records,
+}: {
+  records: TransactionRecord[];
+}) {
+  return (
+    <div className="flex flex-1 flex-col gap-2.5 overflow-y-auto pr-1">
+      {records.map((record) => {
+        const { time } = formatPunch(record.punch_time);
+        const verifyLabel = formatVerifyDisplay(record.verify_type_display);
+        return (
+          <article
+            key={record.id}
+            className="rounded-xl border border-[#eef1ef] bg-[#FAFBFA] p-3 text-[12px] transition-colors hover:border-[#d5e3d8] hover:bg-white"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[13px] font-bold text-[#111C14]">
+                {time}
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {record.punch_state_display && (
+                  <span className="rounded-full bg-[#e8f3eb] px-2 py-0.5 text-[10.5px] font-semibold text-[#2f7043]">
+                    {record.punch_state_display}
+                  </span>
+                )}
+                {verifyLabel && (
+                  <span className="rounded-full bg-[#F0F2F0] px-2 py-0.5 text-[10.5px] font-medium text-[#5A6B5E]">
+                    {verifyLabel}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <p className="mt-1.5 font-semibold text-[#243129]">
+              {fullName(record)}
+              <span className="ml-1.5 text-[11px] font-normal text-[#8FA394]">
+                #{record.emp_code}
+              </span>
+            </p>
+
+            <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 border-t border-[#eef1ef] pt-2 text-[11px]">
+              <div>
+                <dt className="text-[#8FA394]">Area</dt>
+                <dd className="truncate font-medium text-[#5A6B5E]">
+                  {record.area_alias ?? "—"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[#8FA394]">Terminal</dt>
+                <dd className="truncate font-medium text-[#5A6B5E]">
+                  {record.terminal_sn || "—"}
+                </dd>
+              </div>
+            </dl>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
 function TransactionTable({
   records,
   showDate = false,
@@ -542,9 +617,7 @@ function TransactionTable({
       <table className="w-full min-w-190 text-left text-[13px]">
         <thead className="bg-[#FAFBFA] text-[11px] uppercase tracking-wide text-[#B6C3BA]">
           <tr>
-            {showDate && (
-              <th className="px-5 py-2.5 font-semibold">Date</th>
-            )}
+            {showDate && <th className="px-5 py-2.5 font-semibold">Date</th>}
             <th className="px-5 py-2.5 font-semibold">Time</th>
             <th className="px-5 py-2.5 font-semibold">Employee</th>
             <th className="px-5 py-2.5 font-semibold">Verify</th>
