@@ -454,99 +454,294 @@ function getHistoryStageBadgeBg(stageName?: string, stages?: any[]): string {
   return `${color}18`;
 }
 
-function StageNode({ s }: { s: RoutingStage }) {
-  const accent =
-    s.state === "done"
-      ? BRAND
-      : s.state === "current"
-        ? AMBER
-        : s.state === "rejected"
-          ? RED
-          : "#c8d2cb";
+function toSubmissionView(r: HistoryRecord): LatestSubmission {
+  return {
+    type: r.type,
+    period: formatArPeriodRange(r.period, r.submitted),
+    units: r.units,
+    reference: r.record?.reference || r.id || "AR-001",
+    filed: formatManilaTimestamp(r.submitted),
+    status: r.status,
+    currentStage: r.currentStage || r.stage || "Checker",
+    currentSince: formatManilaTimestamp(r.submitted),
+    remark: r.record?.remark,
+    reviewer: r.record?.reviewer,
+    rawRecord: r,
+  };
+}
+
+function SubmissionFlowGraph({
+  stages,
+  className = "mt-4",
+}: {
+  stages: RoutingStage[];
+  className?: string;
+}) {
+  const doneCount = stages.filter((s) => s.state === "done").length;
+  const rejectedStage = stages.find((s) => s.state === "rejected");
+  const currentStage = stages.find((s) => s.state === "current");
+  const progressPct =
+    stages.length > 0 ? Math.round((doneCount / stages.length) * 100) : 0;
 
   return (
-    <div className="flex flex-col items-center text-center px-2">
-      <span
-        className="relative z-10 w-9 h-9 rounded-full flex items-center justify-center transition-all"
-        style={{
-          background:
-            s.state === "done" ? BRAND : s.state === "rejected" ? RED : "#fff",
-          border: `2px solid ${accent}`,
-          color: s.state === "done" || s.state === "rejected" ? "#fff" : accent,
-          boxShadow:
-            s.state === "current"
-              ? `0 0 0 4px ${AMBER}22`
-              : s.state === "rejected"
-                ? `0 0 0 4px ${RED}22`
-                : "none",
-        }}
-      >
-        {s.state === "done" ? (
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="w-4 h-4"
+    <div
+      className={`${className} rounded-2xl border p-4`}
+      style={{ background: "#fafbfa", borderColor: "#e8eeea" }}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div className="flex items-center gap-2">
+          <span
+            className="text-[11px] font-bold uppercase tracking-wider"
+            style={{ color: "#5a6b5e" }}
           >
-            <path d="M5 13l4 4L19 7" />
-          </svg>
-        ) : s.state === "rejected" ? (
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="w-4 h-4"
+            Approval Flow Graph
+          </span>
+          <span
+            className="text-[11px] font-semibold px-2 py-0.5 rounded-full tabular-nums"
+            style={{
+              background: rejectedStage
+                ? "#fbecec"
+                : doneCount === stages.length
+                  ? "#eaf4ee"
+                  : "#fbf1de",
+              color: rejectedStage
+                ? RED
+                : doneCount === stages.length
+                  ? BRAND
+                  : "#996515",
+            }}
           >
-            <line x1="18" y1="6" x2="6" y2="18" />
-            <line x1="6" y1="6" x2="18" y2="18" />
-          </svg>
-        ) : (
-          s.icon
-        )}
-      </span>
-      <p
-        className="text-[12.5px] font-semibold mt-2.5"
-        style={{
-          color:
-            s.state === "current"
-              ? "#996515"
-              : s.state === "rejected"
-                ? "#c0392b"
-                : s.state === "done"
-                  ? "#111c14"
-                  : "#b6c3ba",
-        }}
-      >
-        {s.label}
-      </p>
-      <p className="text-[11px] mt-0.5" style={{ color: "#8fa394" }}>
-        {s.owner}
-      </p>
-      <p
-        className="text-[10.5px] mt-1 leading-snug"
-        style={{
-          color:
-            s.state === "pending"
-              ? "#c8d2cb"
-              : s.state === "rejected"
-                ? "#c0392b"
-                : "#5a6b5e",
-        }}
-      >
-        {s.note}
-      </p>
-      <p
-        className="text-[10.5px] mt-1 tabular-nums"
-        style={{ color: s.state === "pending" ? "#c8d2cb" : "#8fa394" }}
-      >
-        {s.when ?? "—"}
-      </p>
+            {rejectedStage
+              ? `Stopped at ${rejectedStage.label}`
+              : doneCount === stages.length
+                ? `All ${stages.length} stages complete`
+                : `${doneCount} of ${stages.length} complete`}
+          </span>
+        </div>
+        <div className="flex items-center gap-2">
+          <div
+            className="w-24 h-1.5 rounded-full overflow-hidden"
+            style={{ background: "#e2e8e4" }}
+          >
+            <div
+              className="h-full rounded-full transition-all duration-300"
+              style={{
+                width: `${progressPct}%`,
+                background: rejectedStage ? RED : BRAND,
+              }}
+            />
+          </div>
+          <span
+            className="text-[11px] font-semibold tabular-nums"
+            style={{ color: "#5a6b5e" }}
+          >
+            {progressPct}%
+          </span>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto pb-1">
+        <div
+          className="grid min-w-[640px] gap-2"
+          style={{
+            gridTemplateColumns: `repeat(${stages.length}, minmax(0, 1fr))`,
+          }}
+        >
+          {stages.map((s, idx) => {
+            const accent =
+              s.state === "done"
+                ? BRAND
+                : s.state === "current"
+                  ? AMBER
+                  : s.state === "rejected"
+                    ? RED
+                    : "#c8d2cb";
+            const cardBg =
+              s.state === "current"
+                ? "#fffdf8"
+                : s.state === "rejected"
+                  ? "#fff8f8"
+                  : "#ffffff";
+            const cardBorder =
+              s.state === "done"
+                ? "#cfe6d8"
+                : s.state === "current"
+                  ? "#ecd4a0"
+                  : s.state === "rejected"
+                    ? "#f0cfcb"
+                    : "#e8eeea";
+            const stateLabel =
+              s.state === "done"
+                ? "Done"
+                : s.state === "current"
+                  ? "Active"
+                  : s.state === "rejected"
+                    ? "Returned"
+                    : "Queued";
+
+            return (
+              <div key={`${s.label}-${idx}`} className="relative flex items-stretch">
+                {idx > 0 && (
+                  <div
+                    className="hidden sm:flex items-center -ml-2.5 mr-0.5 z-10 shrink-0"
+                    aria-hidden="true"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      className="w-3.5 h-3.5"
+                    >
+                      <path
+                        d="M6 3.5L10.5 8L6 12.5"
+                        stroke={
+                          s.state === "rejected"
+                            ? RED
+                            : stages[idx - 1].state === "done" &&
+                                s.state !== "pending"
+                              ? BRAND
+                              : "#cfd8d2"
+                        }
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </div>
+                )}
+                <div
+                  className="flex-1 rounded-xl border p-2.5 flex flex-col justify-between transition-colors"
+                  style={{ background: cardBg, borderColor: cardBorder }}
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span
+                      className="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
+                      style={{
+                        background:
+                          s.state === "done"
+                            ? BRAND
+                            : s.state === "rejected"
+                              ? RED
+                              : "#fff",
+                        border: `2px solid ${accent}`,
+                        color:
+                          s.state === "done" || s.state === "rejected"
+                            ? "#fff"
+                            : accent,
+                        boxShadow:
+                          s.state === "current"
+                            ? `0 0 0 3px ${AMBER}24`
+                            : s.state === "rejected"
+                              ? `0 0 0 3px ${RED}24`
+                              : "none",
+                      }}
+                    >
+                      {s.state === "done" ? (
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.6"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="w-3.5 h-3.5"
+                        >
+                          <path d="M5 13l4 4L19 7" />
+                        </svg>
+                      ) : s.state === "rejected" ? (
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.6"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="w-3.5 h-3.5"
+                        >
+                          <line x1="18" y1="6" x2="6" y2="18" />
+                          <line x1="6" y1="6" x2="18" y2="18" />
+                        </svg>
+                      ) : (
+                        s.icon
+                      )}
+                    </span>
+                    <span
+                      className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md"
+                      style={{
+                        background:
+                          s.state === "done"
+                            ? "#eaf4ee"
+                            : s.state === "current"
+                              ? "#fbf1de"
+                              : s.state === "rejected"
+                                ? "#fbecec"
+                                : "#f3f5f4",
+                        color:
+                          s.state === "done"
+                            ? BRAND
+                            : s.state === "current"
+                              ? "#996515"
+                              : s.state === "rejected"
+                                ? RED
+                                : "#8fa394",
+                      }}
+                    >
+                      {stateLabel}
+                    </span>
+                  </div>
+
+                  <div className="mt-2">
+                    <p
+                      className="text-[12px] font-semibold leading-tight truncate"
+                      style={{
+                        color:
+                          s.state === "pending" ? "#8fa394" : "#111c14",
+                      }}
+                    >
+                      {s.label}
+                    </p>
+                    <p
+                      className="text-[10.5px] truncate mt-0.5"
+                      style={{ color: "#8fa394" }}
+                    >
+                      {s.owner}
+                    </p>
+                  </div>
+
+                  <div className="mt-1.5 pt-1.5 border-t" style={{ borderColor: "#f1f4f2" }}>
+                    <p
+                      className="text-[10.5px] leading-snug truncate"
+                      style={{
+                        color:
+                          s.state === "rejected"
+                            ? RED
+                            : s.state === "pending"
+                              ? "#b6c3ba"
+                              : "#5a6b5e",
+                      }}
+                    >
+                      {s.note}
+                    </p>
+                    <p
+                      className="text-[10px] tabular-nums truncate mt-0.5"
+                      style={{
+                        color: s.state === "pending" ? "#c8d2cb" : "#8fa394",
+                      }}
+                    >
+                      {s.when ?? "Pending"}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {currentStage && !rejectedStage && (
+        <p className="text-[11px] mt-2.5" style={{ color: "#8fa394" }}>
+          Active node: <span className="font-semibold text-[#5a6b5e]">{currentStage.label}</span> · {currentStage.note}
+        </p>
+      )}
     </div>
   );
 }
@@ -743,48 +938,7 @@ function LatestSubmissionCard({
         </div>
       )}
 
-      <div className="mt-5 overflow-x-auto">
-        <div className="relative min-w-[720px]">
-          {/* connector rail: from the centre of each stage to the next */}
-          <div className="absolute top-[17px] left-0 right-0 h-[2px]">
-            {Array.from({ length: Math.max(0, routingStages.length - 1) }).map((_, i) => {
-              const fromDone = routingStages[i].state === "done";
-              const toReached = routingStages[i + 1].state !== "pending";
-              const toRejected = routingStages[i + 1].state === "rejected";
-              const color = toRejected
-                ? RED
-                : fromDone && toReached
-                  ? BRAND
-                  : "#e2e8e4";
-
-              const segmentWidth = 100 / routingStages.length;
-              const segmentLeft = segmentWidth / 2 + i * segmentWidth;
-
-              return (
-                <span
-                  key={i}
-                  className="absolute h-[2px] rounded-full transition-colors"
-                  style={{
-                    left: `${segmentLeft}%`,
-                    width: `${segmentWidth}%`,
-                    background: color,
-                  }}
-                />
-              );
-            })}
-          </div>
-          <div
-            className="relative grid"
-            style={{
-              gridTemplateColumns: `repeat(${routingStages.length}, minmax(0, 1fr))`,
-            }}
-          >
-            {routingStages.map((s) => (
-              <StageNode key={s.label} s={s} />
-            ))}
-          </div>
-        </div>
-      </div>
+      <SubmissionFlowGraph stages={routingStages} />
 
       <p className="text-[11.5px] mt-3" style={{ color: "#b6c3ba" }}>
         The record moves automatically to the next stage upon verification.
@@ -975,19 +1129,7 @@ export default function ProfHistory() {
       return 0;
     });
     const latest = sorted[0] || records[0];
-    return {
-      type: latest.type,
-      period: formatArPeriodRange(latest.period, latest.submitted),
-      units: latest.units,
-      reference: latest.record?.reference || latest.id || "AR-001",
-      filed: formatManilaTimestamp(latest.submitted),
-      status: latest.status,
-      currentStage: latest.currentStage || latest.stage || "Checker",
-      currentSince: formatManilaTimestamp(latest.submitted),
-      remark: latest.record?.remark,
-      reviewer: latest.record?.reviewer,
-      rawRecord: latest,
-    };
+    return toSubmissionView(latest);
   }, [records]);
   const [tab, setTab] = useState("All");
   const [viewMode, setViewMode] = useState<"separated" | "unified">("separated");
@@ -1398,7 +1540,12 @@ export default function ProfHistory() {
                       </p>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 mt-3 pt-2.5 border-t" style={{ borderColor: "#f4f6f5" }}>
+                    <SubmissionFlowGraph
+                      stages={getRoutingStages(toSubmissionView(item))}
+                      className="mt-3"
+                    />
+
+                    <div className="flex items-center justify-between gap-2 mt-2.5 pt-2 border-t" style={{ borderColor: "#f4f6f5" }}>
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span
                           className="w-1.5 h-1.5 rounded-full flex-shrink-0"
@@ -1499,13 +1646,18 @@ export default function ProfHistory() {
             ))}
           </StatGrid>
 
-          <Card className="history-info-card p-0 overflow-x-auto">
-            <div
-              className="flex items-center justify-between p-4 border-b"
-              style={{ borderColor: "#eef1ef" }}
-            >
-              <div className="history-filter-tabs">
-                <Tabs tabs={tabs} value={tab} onChange={setTab} />
+          <Card className="history-info-card p-3.5 mb-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3 flex-wrap">
+                <div className="history-filter-tabs">
+                  <Tabs tabs={tabs} value={tab} onChange={setTab} />
+                </div>
+                <span
+                  className="text-[11.5px] font-medium px-2.5 py-1 rounded-full"
+                  style={{ background: "#f4f6f5", color: "#5a6b5e" }}
+                >
+                  {rows.length} submission{rows.length === 1 ? "" : "s"}
+                </span>
               </div>
               <SearchInput
                 value={searchQuery}
@@ -1513,108 +1665,170 @@ export default function ProfHistory() {
                 placeholder="Search records by period, reference..."
               />
             </div>
-            <div
-              className="grid min-w-[760px] grid-cols-[0.7fr_1.2fr_1.1fr_1.1fr_1.4fr_1fr] px-5 py-2.5 text-[11px] uppercase tracking-wide font-semibold"
-              style={{ color: "#b6c3ba", background: "#fafbfa" }}
-            >
-              <span>Type</span>
-              <span>Period</span>
-              <span>Units</span>
-              <span>Stage</span>
-              <span>Submitted</span>
-              <span className="text-right">Status</span>
-            </div>
-            {rows.length === 0 ? (
-              <div className="py-14 text-center text-[#8fa394] text-[13px]">
-                {loading
-                  ? "Loading submissions..."
-                  : "No submission records found."}
-              </div>
-            ) : (
-              rows.map((r, i) => (
-                <div
-                  key={r.id || i}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => openDetail(r, i)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      openDetail(r, i);
-                    }
-                  }}
-                  title="View submission detail"
-                  className="grid min-w-[760px] w-full text-left grid-cols-[0.7fr_1.2fr_1.1fr_1.1fr_1.4fr_1fr] items-center px-5 py-3 border-t transition-colors hover:bg-[#fafbfa] cursor-pointer select-none"
-                  style={{ borderColor: "#f2f4f2" }}
-                >
-                  <span
-                    className="text-[12px] font-semibold"
-                    style={{ color: r.type === "DTR" ? BRAND : "#3f8ecc" }}
+          </Card>
+
+          {rows.length === 0 ? (
+            <Card className="history-info-card py-14 text-center text-[#8fa394] text-[13px]">
+              {loading
+                ? "Loading submissions..."
+                : "No submission records found."}
+            </Card>
+          ) : (
+            <div className="space-y-3">
+              {rows.map((r, i) => {
+                const isRejected =
+                  r.status === "Rejected" || r.status === "Disapproved";
+                const refLabel = r.record?.reference || r.id || "—";
+                const isLatest =
+                  latestSubmission?.rawRecord?.id &&
+                  (r.id === latestSubmission.rawRecord.id ||
+                    r.record?.reference === latestSubmission.reference);
+                const stages = getRoutingStages(toSubmissionView(r));
+
+                return (
+                  <div
+                    key={r.id || i}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => openDetail(r, i)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        openDetail(r, i);
+                      }
+                    }}
+                    title="View submission detail"
+                    className="cursor-pointer select-none rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2f7043]/40"
                   >
-                    {r.type}
-                  </span>
-                  <span className="text-[13px]" style={{ color: "#3d4a41" }}>
-                    {formatArPeriodRange(r.period, r.submitted)}
-                  </span>
-                  <span
-                    className="text-[13px] tabular-nums"
-                    style={{ color: "#8fa394" }}
-                  >
-                    {r.units}
-                  </span>
-                  <span className="text-[12px]">
-                    <span
-                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md font-medium text-[11.5px]"
+                    <Card
+                      className="history-record-card p-4 border"
                       style={{
-                        background: getHistoryStageBadgeBg(r.stage, r.stages),
-                        color: getHistoryStageColor(r.stage, r.stages),
+                        borderColor:
+                          r.status === "Approved"
+                            ? "#cfe6d8"
+                            : isRejected
+                              ? "#f0cfcb"
+                              : "#e8eeea",
                       }}
                     >
-                      <span
-                        className="w-1.5 h-1.5 rounded-full"
-                        style={{
-                          background: getHistoryStageColor(r.stage, r.stages),
-                        }}
-                      />
-                      {r.stage || "Checker"}
-                    </span>
-                  </span>
-                  <span className="text-[13px]" style={{ color: "#8fa394" }}>
-                    {formatManilaTimestamp(r.submitted)}
-                  </span>
-                  <span className="flex items-center justify-end gap-2">
-                    <Badge tone={statusTone[r.status]} dot>
-                      {r.status}
-                    </Badge>
-                    {(r.status === "Rejected" || r.status === "Disapproved") && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleRevise(r);
-                        }}
-                        className="px-2 py-0.5 rounded-md text-[11px] font-bold text-white shadow-2xs transition-all hover:brightness-110 hover:shadow-sm active:scale-[0.98] flex items-center gap-1 cursor-pointer"
-                        style={{ background: "#c0392b" }}
-                        title="Edit and resubmit changes"
-                      >
-                        <svg
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          className="w-3 h-3"
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-2 min-w-0">
+                        <Badge tone={r.type === "DTR" ? "green" : "blue"}>
+                          {r.type}
+                        </Badge>
+                        <span
+                          className="text-[13.5px] font-semibold"
+                          style={{ color: "#111c14" }}
                         >
-                          <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                          <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-                        </svg>
-                        Edit
-                      </button>
+                          {formatArPeriodRange(r.period, r.submitted)}
+                        </span>
+                        <span
+                          className="text-[12px] tabular-nums"
+                          style={{ color: "#5a6b5e" }}
+                        >
+                          · {r.units}
+                        </span>
+                        <span
+                          className="text-[11px] px-2 py-0.5 rounded-full font-semibold"
+                          style={{ background: "#f0f2f0", color: "#5a6b5e" }}
+                        >
+                          Ref {refLabel}
+                        </span>
+                        {isLatest && (
+                          <span
+                            className="text-[10.5px] px-2 py-0.5 rounded-full font-semibold"
+                            style={{ background: "#eaf4ee", color: BRAND }}
+                          >
+                            Latest
+                          </span>
+                        )}
+                        {r.isPastFlow && (
+                          <span
+                            className="text-[10.5px] px-2 py-0.5 rounded-full font-semibold"
+                            style={{ background: "#fbf1de", color: "#996515" }}
+                          >
+                            Past Flow
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <span
+                          className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md font-medium text-[11.5px]"
+                          style={{
+                            background: getHistoryStageBadgeBg(
+                              r.stage,
+                              r.stages,
+                            ),
+                            color: getHistoryStageColor(r.stage, r.stages),
+                          }}
+                        >
+                          <span
+                            className="w-1.5 h-1.5 rounded-full"
+                            style={{
+                              background: getHistoryStageColor(
+                                r.stage,
+                                r.stages,
+                              ),
+                            }}
+                          />
+                          {r.stage || "Checker"}
+                        </span>
+                        <Badge tone={statusTone[r.status]} dot>
+                          {r.status}
+                        </Badge>
+                        <span
+                          className="text-[11.5px] tabular-nums"
+                          style={{ color: "#8fa394" }}
+                        >
+                          {formatManilaTimestamp(r.submitted)}
+                        </span>
+                        {isRejected && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleRevise(r);
+                            }}
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-bold text-white shadow-2xs transition-all hover:brightness-110 hover:shadow-sm active:scale-[0.98] flex items-center gap-1 cursor-pointer"
+                            style={{ background: "#c0392b" }}
+                            title="Edit and resubmit changes"
+                          >
+                            <svg
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              className="w-3 h-3"
+                            >
+                              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                            </svg>
+                            Edit
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <SubmissionFlowGraph stages={stages} className="mt-3" />
+
+                    {isRejected && r.record?.remark && (
+                      <div
+                        className="mt-2.5 px-3 py-2 rounded-lg text-[11.5px] flex items-center gap-2"
+                        style={{ background: "#fff5f5", color: "#9b1c1c" }}
+                      >
+                        <span className="font-bold uppercase tracking-wider text-[10px] shrink-0">
+                          Remark:
+                        </span>
+                        <span className="truncate">{r.record.remark}</span>
+                      </div>
                     )}
-                  </span>
-                </div>
-              ))
-            )}
-          </Card>
+                    </Card>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </>
       )}
     </div>
