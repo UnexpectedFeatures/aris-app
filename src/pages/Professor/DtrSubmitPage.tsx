@@ -21,8 +21,10 @@ import { useResource } from "@/hooks/useResource";
 import { isDemoMode, saveResource } from "@/services/dataSource";
 import type { AuditApiResponse, AuditLog } from "@/data/demoAuditLogs";
 import DocxViewer from "@/components/DocxViewer";
+import PdfViewer from "@/components/PdfViewer";
 import ExportFormatModal from "@/components/ExportFormatModal";
 import { loadAppPreferences } from "@/services/appPreferences";
+import { convertDocxPreview } from "@/services/documentPreviewService";
 import {
   buildDtrExport,
   bytesToBase64,
@@ -261,6 +263,11 @@ export default function DtrSubmitPage() {
     null,
   );
   const [previewBytes, setPreviewBytes] = useState<Uint8Array | null>(null);
+  const [previewPdfBytes, setPreviewPdfBytes] = useState<Uint8Array | null>(
+    null,
+  );
+  const [previewPdfLoading, setPreviewPdfLoading] = useState(false);
+  const [previewPdfError, setPreviewPdfError] = useState<string | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
 
 
@@ -598,6 +605,41 @@ export default function DtrSubmitPage() {
     }
   };
 
+  useEffect(() => {
+    if (!isPreviewOpen || !previewBytes) {
+      setPreviewPdfBytes(null);
+      setPreviewPdfError(null);
+      setPreviewPdfLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setPreviewPdfBytes(null);
+    setPreviewPdfError(null);
+    setPreviewPdfLoading(true);
+
+    convertDocxPreview("dtr", previewBytes)
+      .then((bytes) => {
+        if (!cancelled) setPreviewPdfBytes(bytes);
+      })
+      .catch((reason: unknown) => {
+        if (!cancelled) {
+          setPreviewPdfError(
+            reason instanceof Error
+              ? reason.message
+              : "Unable to convert the DTR preview to PDF.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setPreviewPdfLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isPreviewOpen, previewBytes]);
+
   // Prints the preview pages through the browser's own renderer.
   const printPreview = (fileName: string) => {
     const src = previewRef.current;
@@ -663,6 +705,8 @@ export default function DtrSubmitPage() {
     setIsPreviewOpen(false);
     setPreviewBytes(null);
     setPreviewSource(null);
+    setPreviewPdfBytes(null);
+    setPreviewPdfError(null);
   };
 
   return (
@@ -994,11 +1038,20 @@ export default function DtrSubmitPage() {
               </button>
             </header>
             <div className="flex-1 overflow-auto bg-[#f0f2f0] p-4">
-              <DocxViewer
-                bytes={previewBytes}
-                containerRef={previewRef}
-                onError={(e) => setSubmitError(e.message)}
-              />
+              {previewPdfLoading ? (
+                <p className="py-10 text-center text-[12.5px] text-gray-500">
+                  Converting preview with LibreOffice…
+                </p>
+              ) : previewPdfError ? (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12.5px] text-red-700"
+                >
+                  {previewPdfError}
+                </p>
+              ) : (
+                <PdfViewer bytes={previewPdfBytes} />
+              )}
             </div>
             <footer className="flex justify-end gap-2 border-t border-[#eef2ef] px-5 py-3">
               <button
@@ -1049,6 +1102,26 @@ export default function DtrSubmitPage() {
               })()}
             </footer>
           </section>
+        </div>
+      )}
+
+      {isPreviewOpen && previewBytes && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: "fixed",
+            left: -10000,
+            top: 0,
+            zIndex: -1,
+            pointerEvents: "none",
+            width: 960,
+          }}
+        >
+          <DocxViewer
+            bytes={previewBytes}
+            containerRef={previewRef}
+            onError={(e) => setSubmitError(e.message)}
+          />
         </div>
       )}
 

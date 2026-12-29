@@ -32,8 +32,10 @@ import {
 } from "@/services/meetAutofillService";
 import { fetchMeetingsFromDb } from "@/services/meetingService";
 import DocxViewer from "@/components/DocxViewer";
+import PdfViewer from "@/components/PdfViewer";
 import ExportFormatModal from "@/components/ExportFormatModal";
 import { fetchMainArFormat } from "@/services/arFormatService";
+import { convertDocxPreview } from "@/services/documentPreviewService";
 import { loadAppPreferences } from "@/services/appPreferences";
 import {
   buildArExport,
@@ -1371,6 +1373,11 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [previewBytes, setPreviewBytes] = useState<Uint8Array | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewPdfBytes, setPreviewPdfBytes] = useState<Uint8Array | null>(
+    null,
+  );
+  const [previewPdfLoading, setPreviewPdfLoading] = useState(false);
+  const [previewPdfError, setPreviewPdfError] = useState<string | null>(null);
   const templateRef = useRef<Uint8Array | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
   const [showDuplicateModal, setShowDuplicateModal] = useState(false);
@@ -2482,7 +2489,44 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
     return () => {
       cancelled = true;
     };
-  }, [isPreviewOpen, exportData, fieldOverrides]); // Prints the preview pages through the browser's own renderer.
+  }, [isPreviewOpen, exportData, fieldOverrides]);
+
+  useEffect(() => {
+    if (!isPreviewOpen || !previewBytes) {
+      setPreviewPdfBytes(null);
+      setPreviewPdfError(null);
+      setPreviewPdfLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setPreviewPdfBytes(null);
+    setPreviewPdfError(null);
+    setPreviewPdfLoading(true);
+
+    convertDocxPreview("ar", previewBytes)
+      .then((bytes) => {
+        if (!cancelled) setPreviewPdfBytes(bytes);
+      })
+      .catch((reason: unknown) => {
+        if (!cancelled) {
+          setPreviewPdfError(
+            reason instanceof Error
+              ? reason.message
+              : "Unable to convert the AR preview to PDF.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setPreviewPdfLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isPreviewOpen, previewBytes]);
+
+  // Prints the preview pages through the browser's own renderer.
   const printPreview = (fileName: string) => {
     const src = previewRef.current;
     const firstPage = src?.querySelector<HTMLElement>("section.docx");
@@ -2543,6 +2587,8 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
   const closePreview = () => {
     setIsPreviewOpen(false);
     setPreviewBytes(null);
+    setPreviewPdfBytes(null);
+    setPreviewPdfError(null);
   };
 
   /* ── Fill-in dialog shown before preview / export / submit ── */
@@ -4258,11 +4304,20 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
                   Building preview…
                 </p>
               )}
-              <DocxViewer
-                bytes={previewBytes}
-                containerRef={previewRef}
-                onError={(e) => setSubmitError(e.message)}
-              />
+              {previewPdfLoading ? (
+                <p className="py-10 text-center text-[12.5px] text-gray-500">
+                  Converting preview with LibreOffice…
+                </p>
+              ) : previewPdfError ? (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-[12.5px] text-red-700"
+                >
+                  {previewPdfError}
+                </p>
+              ) : (
+                <PdfViewer bytes={previewPdfBytes} />
+              )}
             </div>
             <footer className="flex justify-end gap-2 border-t border-[#eef2ef] px-5 py-3">
               <button
@@ -4313,6 +4368,26 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
               })()}
             </footer>
           </section>
+        </div>
+      )}
+
+      {isPreviewOpen && previewBytes && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: "fixed",
+            left: -10000,
+            top: 0,
+            zIndex: -1,
+            pointerEvents: "none",
+            width: 960,
+          }}
+        >
+          <DocxViewer
+            bytes={previewBytes}
+            containerRef={previewRef}
+            onError={(e) => setSubmitError(e.message)}
+          />
         </div>
       )}
 

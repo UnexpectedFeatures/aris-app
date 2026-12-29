@@ -283,7 +283,7 @@ export default function HistoryDetail() {
         <Card className="min-w-0 p-4 sm:p-5 xl:sticky xl:top-4 xl:col-span-7">
           <CardHeader
             title="Document Preview"
-            description={row.type === "DTR" ? "Submitted Daily Time Record (.docx)." : "Rendered Word (.docx) Accomplishment Report."}
+            description={row.type === "DTR" ? "PDF preview rendered from the submitted DTR .docx." : "PDF preview rendered from the AR .docx document."}
           />
           <div className="mt-3">
             <DocumentPreviewPanel type={row.type} record={row.record} />

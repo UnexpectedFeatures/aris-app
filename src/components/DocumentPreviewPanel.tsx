@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import DocxViewer from "@/components/DocxViewer";
+import { useEffect, useMemo, useState } from "react";
+import PdfViewer from "@/components/PdfViewer";
 import { GhostButton, type RecordPayload } from "@/components/ui";
 import {
   buildArDocx,
@@ -10,6 +10,7 @@ import {
   type ArExportData,
 } from "@/services/arExportServices";
 import { base64ToBytes, fetchMainArFormat } from "@/services/arFormatService";
+import { convertDocxPreview } from "@/services/documentPreviewService";
 
 type ExportFileShape = {
   name?: string;
@@ -56,11 +57,12 @@ export default function DocumentPreviewPanel({
   type: "AR" | "DTR";
   heightClassName?: string;
 }) {
-  const viewerRef = useRef<HTMLDivElement | null>(null);
-  const [renderError, setRenderError] = useState<string | null>(null);
   const [generatedBytes, setGeneratedBytes] = useState<Uint8Array | null>(null);
   const [generating, setGenerating] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
+  const [previewBytes, setPreviewBytes] = useState<Uint8Array | null>(null);
+  const [converting, setConverting] = useState(false);
+  const [previewError, setPreviewError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
 
   const attachedContent = record.exportFile?.content;
@@ -84,7 +86,6 @@ export default function DocumentPreviewPanel({
   }, [attachedContent]);
 
   useEffect(() => {
-    setRenderError(null);
     if (attachedContent || type === "DTR") {
       setGeneratedBytes(null);
       setGenError(null);
@@ -125,7 +126,43 @@ export default function DocumentPreviewPanel({
   }, [attachedContent, record, type]);
 
   const activeBytes = attachedBytes ?? generatedBytes;
-  const errorMessage = decodeError || genError || renderError;
+
+  useEffect(() => {
+    if (!activeBytes) {
+      setPreviewBytes(null);
+      setPreviewError(null);
+      setConverting(false);
+      return;
+    }
+
+    let cancelled = false;
+    setConverting(true);
+    setPreviewBytes(null);
+    setPreviewError(null);
+
+    convertDocxPreview(type === "AR" ? "ar" : "dtr", activeBytes)
+      .then((pdf) => {
+        if (!cancelled) setPreviewBytes(pdf);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setPreviewError(
+            err instanceof Error
+              ? err.message
+              : "Unable to convert the document preview.",
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setConverting(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeBytes, type]);
+
+  const errorMessage = decodeError || genError || previewError;
 
   const handleDownload = async () => {
     if (!activeBytes) return;
@@ -170,6 +207,13 @@ export default function DocumentPreviewPanel({
         >
           Generating document preview...
         </div>
+      ) : converting ? (
+        <div
+          className="rounded-xl border border-[#e2e8e4] bg-[#fafbfa] py-14 text-center text-[13px]"
+          style={{ color: "#5a6b5e" }}
+        >
+          Converting document preview...
+        </div>
       ) : errorMessage ? (
         <div
           className="rounded-xl border px-3.5 py-2.5 text-[12.5px]"
@@ -182,12 +226,7 @@ export default function DocumentPreviewPanel({
           {errorMessage}
         </div>
       ) : (
-        <DocxViewer
-          bytes={activeBytes}
-          containerRef={viewerRef}
-          heightClassName={heightClassName}
-          onError={(err) => setRenderError(err.message)}
-        />
+        <PdfViewer bytes={previewBytes} heightClassName={heightClassName} />
       )}
     </div>
   );
