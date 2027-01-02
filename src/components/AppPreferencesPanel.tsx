@@ -790,6 +790,21 @@ export default function AppPreferencesPanel() {
                 </SettingRow>
 
                 <SettingRow
+                  title="Show update notification banner"
+                  desc="Display an in-app notification when a new ARIS Desktop update is available, including on the sign-in screen."
+                >
+                  <Toggle
+                    on={preferences.showUpdateNotification}
+                    onChange={() =>
+                      updatePreferences({
+                        showUpdateNotification:
+                          !preferences.showUpdateNotification,
+                      })
+                    }
+                  />
+                </SettingRow>
+
+                <SettingRow
                   title="Remember last opened section"
                   desc="Return to your previous page after signing back in."
                 >

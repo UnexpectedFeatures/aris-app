@@ -21,6 +21,7 @@ export interface AppPreferences {
   // Updates & Startup
   autoCheckUpdates: boolean;
   autoDownloadUpdates: boolean;
+  showUpdateNotification: boolean;
   rememberLastRoute: boolean;
   launchOnStartup: boolean;
   minimizeToTray: boolean;
@@ -81,6 +82,7 @@ export const DEFAULT_APP_PREFERENCES: AppPreferences = {
   showSidebarBadges: true,
   autoCheckUpdates: true,
   autoDownloadUpdates: false,
+  showUpdateNotification: true,
   rememberLastRoute: true,
   launchOnStartup: false,
   minimizeToTray: false,
@@ -186,6 +188,10 @@ function sanitizePreferences(raw: unknown): AppPreferences {
     autoDownloadUpdates: bool(
       "autoDownloadUpdates",
       DEFAULT_APP_PREFERENCES.autoDownloadUpdates,
+    ),
+    showUpdateNotification: bool(
+      "showUpdateNotification",
+      DEFAULT_APP_PREFERENCES.showUpdateNotification,
     ),
     rememberLastRoute: bool(
       "rememberLastRoute",

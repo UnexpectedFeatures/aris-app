@@ -206,11 +206,18 @@ export default function DesktopApp() {
     setUser(null);
   };
 
-  if (!user) return <Login audience="desktop" onGoogleSignIn={signIn} />;
+  if (!user) {
+    return (
+      <>
+        {appPrefs.showUpdateNotification && <UpdateBadge />}
+        <Login audience="desktop" onGoogleSignIn={signIn} />
+      </>
+    );
+  }
 
   return (
     <>
-      {appPrefs.showSidebarBadges && <UpdateBadge />}
+      {appPrefs.showUpdateNotification && <UpdateBadge />}
       <MeetSessionHost />
       <AuthenticatorConnectionHost />
       <NotificationWatcherHost userEmail={user.email} />
