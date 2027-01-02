@@ -8,6 +8,9 @@ import {
 export type ExportFormat = "ask" | "pdf" | "docx";
 export type TableExportFormat = "ask" | "csv" | "xlsx" | "pdf";
 export type DefaultDtrPeriod = "current" | "previous";
+export type AiReviewTone = "formal" | "concise" | "detailed";
+export type AiSummaryLength = "brief" | "standard" | "detailed";
+export type AiSummaryLanguage = "english" | "bilingual";
 
 export interface AppPreferences {
   // Appearance & Display
@@ -51,6 +54,21 @@ export interface AppPreferences {
   retainLocalTranscripts: boolean;
   autoConnectAuthenticator: boolean;
   autoRetryBiometricScan: boolean;
+
+  // AI & Assistant
+  aiEnabled: boolean;
+  aiAutoReview: boolean;
+  aiReviewIncludeFacultyPlan: boolean;
+  aiCheckTypos: boolean;
+  aiCheckGrammar: boolean;
+  aiCheckConsistency: boolean;
+  aiReviewTone: AiReviewTone;
+  aiIgnoredWords: string[];
+  aiSummaryLength: AiSummaryLength;
+  aiSummaryLanguage: AiSummaryLanguage;
+  aiSummaryIncludeActionItems: boolean;
+  aiSummaryIncludeDecisions: boolean;
+  aiSummaryIncludeSpeakers: boolean;
 }
 
 export const APP_PREFERENCES_KEY = "aris-app-preferences";
@@ -88,6 +106,19 @@ export const DEFAULT_APP_PREFERENCES: AppPreferences = {
   retainLocalTranscripts: false,
   autoConnectAuthenticator: true,
   autoRetryBiometricScan: true,
+  aiEnabled: true,
+  aiAutoReview: true,
+  aiReviewIncludeFacultyPlan: true,
+  aiCheckTypos: true,
+  aiCheckGrammar: true,
+  aiCheckConsistency: true,
+  aiReviewTone: "formal",
+  aiIgnoredWords: [],
+  aiSummaryLength: "standard",
+  aiSummaryLanguage: "english",
+  aiSummaryIncludeActionItems: true,
+  aiSummaryIncludeDecisions: true,
+  aiSummaryIncludeSpeakers: true,
 };
 
 function isAppearance(value: unknown): value is Appearance {
@@ -114,6 +145,18 @@ function isTableExportFormat(value: unknown): value is TableExportFormat {
 
 function isDefaultDtrPeriod(value: unknown): value is DefaultDtrPeriod {
   return value === "current" || value === "previous";
+}
+
+function isAiReviewTone(value: unknown): value is AiReviewTone {
+  return value === "formal" || value === "concise" || value === "detailed";
+}
+
+function isAiSummaryLength(value: unknown): value is AiSummaryLength {
+  return value === "brief" || value === "standard" || value === "detailed";
+}
+
+function isAiSummaryLanguage(value: unknown): value is AiSummaryLanguage {
+  return value === "english" || value === "bilingual";
 }
 
 function sanitizePreferences(raw: unknown): AppPreferences {
@@ -237,6 +280,48 @@ function sanitizePreferences(raw: unknown): AppPreferences {
     autoRetryBiometricScan: bool(
       "autoRetryBiometricScan",
       DEFAULT_APP_PREFERENCES.autoRetryBiometricScan,
+    ),
+    aiEnabled: bool("aiEnabled", DEFAULT_APP_PREFERENCES.aiEnabled),
+    aiAutoReview: bool("aiAutoReview", DEFAULT_APP_PREFERENCES.aiAutoReview),
+    aiReviewIncludeFacultyPlan: bool(
+      "aiReviewIncludeFacultyPlan",
+      DEFAULT_APP_PREFERENCES.aiReviewIncludeFacultyPlan,
+    ),
+    aiCheckTypos: bool("aiCheckTypos", DEFAULT_APP_PREFERENCES.aiCheckTypos),
+    aiCheckGrammar: bool(
+      "aiCheckGrammar",
+      DEFAULT_APP_PREFERENCES.aiCheckGrammar,
+    ),
+    aiCheckConsistency: bool(
+      "aiCheckConsistency",
+      DEFAULT_APP_PREFERENCES.aiCheckConsistency,
+    ),
+    aiReviewTone: isAiReviewTone(record.aiReviewTone)
+      ? record.aiReviewTone
+      : DEFAULT_APP_PREFERENCES.aiReviewTone,
+    aiIgnoredWords: Array.isArray(record.aiIgnoredWords)
+      ? record.aiIgnoredWords
+          .map((w) => (typeof w === "string" ? w.trim() : ""))
+          .filter(Boolean)
+          .slice(0, 50)
+      : DEFAULT_APP_PREFERENCES.aiIgnoredWords,
+    aiSummaryLength: isAiSummaryLength(record.aiSummaryLength)
+      ? record.aiSummaryLength
+      : DEFAULT_APP_PREFERENCES.aiSummaryLength,
+    aiSummaryLanguage: isAiSummaryLanguage(record.aiSummaryLanguage)
+      ? record.aiSummaryLanguage
+      : DEFAULT_APP_PREFERENCES.aiSummaryLanguage,
+    aiSummaryIncludeActionItems: bool(
+      "aiSummaryIncludeActionItems",
+      DEFAULT_APP_PREFERENCES.aiSummaryIncludeActionItems,
+    ),
+    aiSummaryIncludeDecisions: bool(
+      "aiSummaryIncludeDecisions",
+      DEFAULT_APP_PREFERENCES.aiSummaryIncludeDecisions,
+    ),
+    aiSummaryIncludeSpeakers: bool(
+      "aiSummaryIncludeSpeakers",
+      DEFAULT_APP_PREFERENCES.aiSummaryIncludeSpeakers,
     ),
   };
 }

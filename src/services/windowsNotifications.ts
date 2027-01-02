@@ -12,6 +12,53 @@ export type NotificationCategory =
   | "meetHardware"
   | "updatesExports";
 
+export const SYSTEM_NOTIF_LOG_STORAGE_KEY = "aris_app_system_notifications_log";
+export const SYSTEM_NOTIF_LOG_EVENT = "aris:system-notification-logged";
+const MAX_SYSTEM_NOTIF_LOGS = 100;
+
+export interface SystemNotificationLogEntry {
+  id: string;
+  title: string;
+  body: string;
+  category?: NotificationCategory;
+  created_at: string;
+}
+
+export function loadSystemNotificationLogs(): SystemNotificationLogEntry[] {
+  try {
+    const raw = localStorage.getItem(SYSTEM_NOTIF_LOG_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function appendSystemNotificationLog(entry: {
+  title: string;
+  body: string;
+  category?: NotificationCategory;
+}): void {
+  try {
+    const existing = loadSystemNotificationLogs();
+    const record: SystemNotificationLogEntry = {
+      id: `sys:${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      title: entry.title,
+      body: entry.body,
+      category: entry.category,
+      created_at: new Date().toISOString(),
+    };
+    const next = [record, ...existing].slice(0, MAX_SYSTEM_NOTIF_LOGS);
+    localStorage.setItem(SYSTEM_NOTIF_LOG_STORAGE_KEY, JSON.stringify(next));
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent(SYSTEM_NOTIF_LOG_EVENT));
+    }
+  } catch {
+    // Ignore storage quota / private mode errors
+  }
+}
+
 export interface WindowsNotificationOptions {
   title: string;
   body: string;
@@ -20,6 +67,8 @@ export interface WindowsNotificationOptions {
   force?: boolean;
   /** Pass true when an active Meet session is running. */
   activeMeet?: boolean;
+  /** Skip logging to the local System Notifications feed (e.g. when mirrored from /notifications). */
+  skipLog?: boolean;
 }
 
 function isCategoryEnabled(
@@ -70,10 +119,15 @@ export async function sendWindowsNotification({
   category,
   force = false,
   activeMeet = false,
+  skipLog = false,
 }: WindowsNotificationOptions): Promise<boolean> {
+  const prefs = loadAppPreferences();
+  if (!skipLog && (force || isCategoryEnabled(category, prefs))) {
+    appendSystemNotificationLog({ title, body, category });
+  }
+
   if (!isTauri()) return false;
 
-  const prefs = loadAppPreferences();
   if (!force) {
     if (!prefs.windowsNotifications) return false;
     if (!isCategoryEnabled(category, prefs)) return false;

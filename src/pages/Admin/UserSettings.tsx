@@ -9,7 +9,7 @@ import PhotoCropModal from "@/components/PhotoCropModal";
 import ProfileDetailsModal, {
   ProfileModalData,
 } from "@/components/ProfileDetailsModal";
-import { Card, Toggle, Badge } from "@/components/ui";
+import { Card, Badge } from "@/components/ui";
 
 /* Design tokens (all from the existing ARIS palette) */
 const INK = "#111c14";
@@ -27,33 +27,6 @@ function formatPhilippinePhoneNumber(phone: string) {
 
   if (mobileNumber.length !== 10) return `+63 ${mobileNumber}`;
   return `+63 ${mobileNumber.slice(0, 3)} ${mobileNumber.slice(3, 6)} ${mobileNumber.slice(6)}`;
-}
-
-function Row({
-  title,
-  desc,
-  children,
-}: {
-  title: string;
-  desc: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div
-      className="user-settings-preference-row flex min-h-[56px] flex-1 items-center justify-between gap-4 border-t first:border-t-0"
-      style={{ borderColor: "#f2f4f2" }}
-    >
-      <div className="min-w-0 pr-2">
-        <p className="text-[13.5px] font-medium" style={{ color: INK }}>
-          {title}
-        </p>
-        <p className="mt-0.5 text-[12.5px]" style={{ color: MUTED }}>
-          {desc}
-        </p>
-      </div>
-      {children}
-    </div>
-  );
 }
 
 function Field({
@@ -85,8 +58,6 @@ function Field({
     </div>
   );
 }
-
-const defaultPreferences = { desktop: true, weekly: true, mentions: false };
 
 type UserProfileData = {
   id?: string;
@@ -153,10 +124,6 @@ export default function UserSettings() {
     "/curriculum/departments?active=true",
     [],
   );
-  const { data: prefs, setData: setPrefs } = useResource(
-    "/users/me/preferences",
-    defaultPreferences,
-  );
 
   const profile = useMemo(() => {
     const p =
@@ -199,7 +166,6 @@ export default function UserSettings() {
   const [selectedPhotoFile, setSelectedPhotoFile] = useState<File | null>(null);
   const [showCropModal, setShowCropModal] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [prefsError, setPrefsError] = useState<string | null>(null);
 
   // Success banner fades out on its own
   useEffect(() => {
@@ -207,19 +173,6 @@ export default function UserSettings() {
     const timer = window.setTimeout(() => setNotice(null), 4000);
     return () => window.clearTimeout(timer);
   }, [notice]);
-
-  const setPref = async (k: keyof typeof prefs) => {
-    const previous = prefs;
-    const updated = { ...prefs, [k]: !prefs[k] };
-    setPrefs(updated);
-    setPrefsError(null);
-    try {
-      await saveResource("/users/me/preferences", updated, "PATCH");
-    } catch {
-      setPrefs(previous);
-      setPrefsError("Couldn't save that change. Please try again.");
-    }
-  };
 
   const departmentOptions = useMemo(() => {
     const loaded =
@@ -785,48 +738,6 @@ export default function UserSettings() {
               <KeyRound className="h-4 w-4" />
               Change password
             </button>
-          </Card>
-
-          <Card className="user-settings-content-card flex flex-1 flex-col lg:min-h-0">
-            <p className="text-[15px] font-semibold" style={{ color: INK }}>
-              Notifications
-            </p>
-            <div className="mt-2 flex flex-1 flex-col">
-              <Row title="Desktop notifications" desc="Show alerts in the app.">
-                <Toggle
-                  on={prefs.desktop}
-                  onChange={() => void setPref("desktop")}
-                />
-              </Row>
-              <Row
-                title="Weekly digest"
-                desc="A Monday summary of campus activity."
-              >
-                <Toggle on={prefs.weekly} onChange={() => void setPref("weekly")} />
-              </Row>
-              <Row
-                title="Mentions only"
-                desc="Only notify when directly mentioned."
-              >
-                <Toggle
-                  on={prefs.mentions}
-                  onChange={() => void setPref("mentions")}
-                />
-              </Row>
-            </div>
-            {prefsError && (
-              <p
-                role="alert"
-                className="user-settings-status-panel mt-3 rounded-xl border px-3 py-2 text-[12.5px]"
-                style={{
-                  background: "#fbecec",
-                  borderColor: "#f2caca",
-                  color: "#c0392b",
-                }}
-              >
-                {prefsError}
-              </p>
-            )}
           </Card>
         </div>
       </div>

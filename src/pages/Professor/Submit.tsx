@@ -8,6 +8,7 @@ import {
   type AiIssueField,
   type AiReviewIssue,
 } from "@/services/aiReviewService";
+import { useAppPreferences } from "@/services/appPreferences";
 import {
   FieldLabel,
   SectionCard,
@@ -1379,14 +1380,7 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
   const [aiReviewIssues, setAiReviewIssues] = useState<AiReviewIssue[]>([]);
   const aiAbortRef = useRef<AbortController | null>(null);
   const lastAiPayloadKeyRef = useRef<string>("");
-
-  const courseLabels = useMemo(
-    () =>
-      Object.fromEntries(
-        courses.map((c) => [c.id, [c.code, c.title].filter(Boolean).join(" — ")]),
-      ),
-    [courses],
-  );
+  const { preferences: appPrefs } = useAppPreferences();
 
   const aiReviewPayload = useMemo(
     () => ({
@@ -1408,24 +1402,45 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
           campus: row.campus,
         })),
       })),
-      facultyPlan: availableCourses.map((plan) => ({
-        code: plan.code,
-        title: plan.title,
-        units: plan.units,
-        allocations: (plan.allocations ?? []).map((alloc) => ({
-          section: `${alloc.program_code} ${alloc.year_level}-${alloc.section}`.trim(),
-          units: alloc.course_units,
-          classType: alloc.class_type,
-          room: alloc.room,
-          schedules: alloc.schedules.map((s) => ({
-            day: s.day_of_week,
-            startTime: s.start_time,
-            endTime: s.end_time,
-          })),
-        })),
-      })),
+      facultyPlan: appPrefs.aiReviewIncludeFacultyPlan
+        ? availableCourses.map((plan) => ({
+            code: plan.code,
+            title: plan.title,
+            units: plan.units,
+            allocations: (plan.allocations ?? []).map((alloc) => ({
+              section: `${alloc.program_code} ${alloc.year_level}-${alloc.section}`.trim(),
+              units: alloc.course_units,
+              classType: alloc.class_type,
+              room: alloc.room,
+              schedules: alloc.schedules.map((s) => ({
+                day: s.day_of_week,
+                startTime: s.start_time,
+                endTime: s.end_time,
+              })),
+            })),
+          }))
+        : [],
+      options: {
+        checkTypos: appPrefs.aiCheckTypos,
+        checkGrammar: appPrefs.aiCheckGrammar,
+        checkConsistency: appPrefs.aiCheckConsistency,
+        tone: appPrefs.aiReviewTone,
+        ignoredWords: appPrefs.aiIgnoredWords,
+      },
     }),
-    [period, college, notes, courses, availableCourses],
+    [
+      period,
+      college,
+      notes,
+      courses,
+      availableCourses,
+      appPrefs.aiReviewIncludeFacultyPlan,
+      appPrefs.aiCheckTypos,
+      appPrefs.aiCheckGrammar,
+      appPrefs.aiCheckConsistency,
+      appPrefs.aiReviewTone,
+      appPrefs.aiIgnoredWords,
+    ],
   );
 
   const hasReviewableContent = useMemo(
@@ -1441,6 +1456,12 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
   );
 
   const runAiReview = async (force = false) => {
+    if (!appPrefs.aiEnabled) {
+      if (force) {
+        setAiReviewError("AI Assistant is disabled in App Preferences.");
+      }
+      return;
+    }
     const payloadKey = JSON.stringify(aiReviewPayload);
     if (!force && payloadKey === lastAiPayloadKeyRef.current) return;
 
@@ -1479,13 +1500,19 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
   };
 
   useEffect(() => {
-    if (!hasReviewableContent) return;
+    if (!hasReviewableContent || !appPrefs.aiEnabled || !appPrefs.aiAutoReview) {
+      return;
+    }
     const timer = window.setTimeout(() => {
       void runAiReview(false);
     }, 1500);
     return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aiReviewPayload, hasReviewableContent]);
+  }, [
+    aiReviewPayload,
+    hasReviewableContent,
+    appPrefs.aiEnabled,
+    appPrefs.aiAutoReview,
+  ]);
 
   const applyAiFix = (issue: AiReviewIssue, index: number) => {
     if (!issue.suggestion) return;

@@ -1,4 +1,5 @@
 import { apiClient } from "@/services/apiClient";
+import { loadAppPreferences } from "@/services/appPreferences";
 // import { isDemoMode } from "@/services/dataSource";
 const MANILA_TZ = "Asia/Manila";
 
@@ -197,6 +198,10 @@ export async function summarizeMeetingWithAI(
   meeting: MeetingSummaryItem,
   timeoutMs = 30_000,
 ): Promise<AiSummaryResult> {
+  const prefs = loadAppPreferences();
+  if (!prefs.aiEnabled) {
+    throw new Error("AI Assistant is disabled in App Preferences.");
+  }
   try {
     const { data } = await apiClient.post<AiSummaryResult>(
       "/meetings/ai-summary",
@@ -204,6 +209,13 @@ export async function summarizeMeetingWithAI(
         course: meeting.course,
         date: meeting.date,
         transcript: meeting.transcript,
+        options: {
+          length: prefs.aiSummaryLength,
+          language: prefs.aiSummaryLanguage,
+          includeActionItems: prefs.aiSummaryIncludeActionItems,
+          includeDecisions: prefs.aiSummaryIncludeDecisions,
+          includeSpeakers: prefs.aiSummaryIncludeSpeakers,
+        },
       },
       { timeout: timeoutMs },
     );
@@ -217,7 +229,7 @@ export async function summarizeMeetingWithAI(
     const msg = Array.isArray(serverMsg)
       ? serverMsg.join(" ")
       : serverMsg || anyErr?.message || "Failed to summarize meeting with AI.";
-    throw new Error(msg);
+    throw Object.assign(new Error(msg), { cause: err });
   }
 }
 

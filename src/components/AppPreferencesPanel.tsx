@@ -14,6 +14,7 @@ import {
   RotateCcw,
   Search,
   Send,
+  Sparkles,
   Trash2,
   Upload,
   Video,
@@ -32,6 +33,9 @@ import {
   exportAppPreferencesJson,
   importAppPreferencesJson,
   useAppPreferences,
+  type AiReviewTone,
+  type AiSummaryLanguage,
+  type AiSummaryLength,
   type DefaultDtrPeriod,
   type ExportFormat,
   type TableExportFormat,
@@ -52,6 +56,7 @@ type CategoryId =
   | "updates"
   | "exports"
   | "meet_hardware"
+  | "ai"
   | "diagnostics";
 
 const CATEGORIES: {
@@ -89,6 +94,12 @@ const CATEGORIES: {
     label: "Meet & Hardware",
     subtitle: "Transcripts & biometrics",
     icon: Cpu,
+  },
+  {
+    id: "ai",
+    label: "AI & Assistant",
+    subtitle: "AR review & summaries",
+    icon: Sparkles,
   },
   {
     id: "diagnostics",
@@ -1115,6 +1126,284 @@ export default function AppPreferencesPanel() {
               </div>
 
               <HardwareDriverSection />
+            </div>
+          )}
+
+          {activeCategory === "ai" && (
+            <div className="mt-4 flex flex-col gap-4">
+              <div className="rounded-2xl border border-[#eef1ef] bg-[#fbfcfb] px-4">
+                <SettingRow
+                  title="Enable AI Assistant"
+                  desc="Allow ARIS to use Groq AI for Accomplishment Report proofreading and meeting summaries."
+                >
+                  <Toggle
+                    on={preferences.aiEnabled}
+                    onChange={() =>
+                      updatePreferences({ aiEnabled: !preferences.aiEnabled })
+                    }
+                  />
+                </SettingRow>
+
+                <SettingRow
+                  title="Include Faculty Plan in AR review"
+                  desc="Send your official allocated schedule so AI can flag section, day, or time mismatches."
+                >
+                  <Toggle
+                    on={preferences.aiReviewIncludeFacultyPlan}
+                    onChange={() =>
+                      updatePreferences({
+                        aiReviewIncludeFacultyPlan:
+                          !preferences.aiReviewIncludeFacultyPlan,
+                      })
+                    }
+                  />
+                </SettingRow>
+              </div>
+
+              <div>
+                <p className="text-[13px] font-semibold" style={{ color: INK }}>
+                  Accomplishment Report Review
+                </p>
+                <div className="mt-2 rounded-2xl border border-[#eef1ef] bg-[#fbfcfb] px-4">
+                  <SettingRow
+                    title="Auto-review while typing"
+                    desc="Automatically run AI proofreading after you pause editing your AR."
+                  >
+                    <Toggle
+                      on={preferences.aiAutoReview}
+                      onChange={() =>
+                        updatePreferences({
+                          aiAutoReview: !preferences.aiAutoReview,
+                        })
+                      }
+                    />
+                  </SettingRow>
+
+                  <SettingRow
+                    title="Check spelling & typos"
+                    desc="Flag obvious typographical and spelling errors in topics, tasks, and notes."
+                  >
+                    <Toggle
+                      on={preferences.aiCheckTypos}
+                      onChange={() =>
+                        updatePreferences({
+                          aiCheckTypos: !preferences.aiCheckTypos,
+                        })
+                      }
+                    />
+                  </SettingRow>
+
+                  <SettingRow
+                    title="Check grammar & past tense"
+                    desc="Flag phrasing issues and future tense in completed AR entries."
+                  >
+                    <Toggle
+                      on={preferences.aiCheckGrammar}
+                      onChange={() =>
+                        updatePreferences({
+                          aiCheckGrammar: !preferences.aiCheckGrammar,
+                        })
+                      }
+                    />
+                  </SettingRow>
+
+                  <SettingRow
+                    title="Check schedule & date consistency"
+                    desc="Verify dates match the selected period and your allocated teaching load."
+                  >
+                    <Toggle
+                      on={preferences.aiCheckConsistency}
+                      onChange={() =>
+                        updatePreferences({
+                          aiCheckConsistency: !preferences.aiCheckConsistency,
+                        })
+                      }
+                    />
+                  </SettingRow>
+
+                  <SettingRow
+                    title="Suggestion style"
+                    desc="Tone used when AI suggests rewrites and explanations."
+                  >
+                    <div className="inline-flex rounded-xl border border-[#e2e8e4] bg-white p-0.5">
+                      {(
+                        [
+                          { value: "formal", label: "Formal" },
+                          { value: "concise", label: "Concise" },
+                          { value: "detailed", label: "Detailed" },
+                        ] as { value: AiReviewTone; label: string }[]
+                      ).map((opt) => {
+                        const selected = preferences.aiReviewTone === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() =>
+                              updatePreferences({ aiReviewTone: opt.value })
+                            }
+                            className="cursor-pointer rounded-lg px-2.5 py-1 text-[12px] font-semibold transition-colors"
+                            style={{
+                              background: selected ? "#2f7043" : "transparent",
+                              color: selected ? "#ffffff" : "#5a6b5e",
+                            }}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </SettingRow>
+
+                  <div className="py-3.5 border-t border-[#f2f4f2]">
+                    <p
+                      className="text-[13.5px] font-medium"
+                      style={{ color: INK }}
+                    >
+                      Custom ignored words &amp; acronyms
+                    </p>
+                    <p
+                      className="mt-0.5 text-[12px]"
+                      style={{ color: MUTED }}
+                    >
+                      Comma-separated terms (e.g. lab codes, local terms) that
+                      AI should never flag as typos.
+                    </p>
+                    <input
+                      type="text"
+                      value={preferences.aiIgnoredWords.join(", ")}
+                      onChange={(e) => {
+                        const words = e.target.value
+                          .split(",")
+                          .map((w) => w.trim())
+                          .filter(Boolean)
+                          .slice(0, 50);
+                        updatePreferences({ aiIgnoredWords: words });
+                      }}
+                      placeholder="e.g. OJT, Capstone, Cisco, LabView"
+                      className="mt-2 h-9 w-full rounded-xl border border-[#e2e8e4] bg-white px-3 text-[12.5px] text-[#111c14] placeholder-[#8fa394] outline-none focus:border-[#2f7043]"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <p className="text-[13px] font-semibold" style={{ color: INK }}>
+                  Meeting Summaries
+                </p>
+                <div className="mt-2 rounded-2xl border border-[#eef1ef] bg-[#fbfcfb] px-4">
+                  <SettingRow
+                    title="Summary length"
+                    desc="Choose how detailed AI-generated class and meeting summaries should be."
+                  >
+                    <div className="inline-flex rounded-xl border border-[#e2e8e4] bg-white p-0.5">
+                      {(
+                        [
+                          { value: "brief", label: "Brief" },
+                          { value: "standard", label: "Standard" },
+                          { value: "detailed", label: "Detailed" },
+                        ] as { value: AiSummaryLength; label: string }[]
+                      ).map((opt) => {
+                        const selected =
+                          preferences.aiSummaryLength === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() =>
+                              updatePreferences({ aiSummaryLength: opt.value })
+                            }
+                            className="cursor-pointer rounded-lg px-2.5 py-1 text-[12px] font-semibold transition-colors"
+                            style={{
+                              background: selected ? "#2f7043" : "transparent",
+                              color: selected ? "#ffffff" : "#5a6b5e",
+                            }}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </SettingRow>
+
+                  <SettingRow
+                    title="Summary language"
+                    desc="Write summaries strictly in English or preserve natural English/Taglish."
+                  >
+                    <div className="inline-flex rounded-xl border border-[#e2e8e4] bg-white p-0.5">
+                      {(
+                        [
+                          { value: "english", label: "English" },
+                          { value: "bilingual", label: "Bilingual" },
+                        ] as { value: AiSummaryLanguage; label: string }[]
+                      ).map((opt) => {
+                        const selected =
+                          preferences.aiSummaryLanguage === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() =>
+                              updatePreferences({ aiSummaryLanguage: opt.value })
+                            }
+                            className="cursor-pointer rounded-lg px-2.5 py-1 text-[12px] font-semibold transition-colors"
+                            style={{
+                              background: selected ? "#2f7043" : "transparent",
+                              color: selected ? "#ffffff" : "#5a6b5e",
+                            }}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </SettingRow>
+
+                  <SettingRow
+                    title="Include decisions made"
+                    desc="Add a dedicated section listing key decisions from the transcript."
+                  >
+                    <Toggle
+                      on={preferences.aiSummaryIncludeDecisions}
+                      onChange={() =>
+                        updatePreferences({
+                          aiSummaryIncludeDecisions:
+                            !preferences.aiSummaryIncludeDecisions,
+                        })
+                      }
+                    />
+                  </SettingRow>
+
+                  <SettingRow
+                    title="Include action items"
+                    desc="Extract follow-up tasks, owners, and due dates when mentioned."
+                  >
+                    <Toggle
+                      on={preferences.aiSummaryIncludeActionItems}
+                      onChange={() =>
+                        updatePreferences({
+                          aiSummaryIncludeActionItems:
+                            !preferences.aiSummaryIncludeActionItems,
+                        })
+                      }
+                    />
+                  </SettingRow>
+
+                  <SettingRow
+                    title="Include speaker attribution"
+                    desc="Reference speaker names in the summary instead of keeping it anonymous."
+                  >
+                    <Toggle
+                      on={preferences.aiSummaryIncludeSpeakers}
+                      onChange={() =>
+                        updatePreferences({
+                          aiSummaryIncludeSpeakers:
+                            !preferences.aiSummaryIncludeSpeakers,
+                        })
+                      }
+                    />
+                  </SettingRow>
+                </div>
+              </div>
             </div>
           )}
 

@@ -322,7 +322,7 @@ export default function ProfRoot({
           )}
           {authenticatorNav.length > 0 && (
             <>
-              {sectionLabel("Security")}
+              {sectionLabel("Attendance")}
               {authenticatorNav.map((item) => (
                 <NavButton key={item.path} item={item} />
               ))}

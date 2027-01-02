@@ -1,4 +1,5 @@
 import { apiClient } from "@/services/apiClient";
+import type { AiReviewTone } from "@/services/appPreferences";
 
 export type AiIssueType = "typo" | "grammar" | "inconsistency";
 export type AiIssueSeverity = "error" | "warning";
@@ -47,12 +48,21 @@ export interface AiReviewFacultyPlanCourse {
   allocations?: AiReviewFacultyPlanAllocation[];
 }
 
+export interface AiReviewOptions {
+  checkTypos?: boolean;
+  checkGrammar?: boolean;
+  checkConsistency?: boolean;
+  tone?: AiReviewTone;
+  ignoredWords?: string[];
+}
+
 export interface AiReviewRequest {
   period?: string;
   college?: string;
   notes?: string;
   courses?: AiReviewCourseInput[];
   facultyPlan?: AiReviewFacultyPlanCourse[];
+  options?: AiReviewOptions;
 }
 
 export interface AiReviewIssue {

@@ -148,6 +148,7 @@ export default function NotificationWatcherHost({
               "You have a new update in ARIS.",
             category: "submissions",
             activeMeet: activeMeetRef.current,
+            skipLog: true,
           });
         }
 
