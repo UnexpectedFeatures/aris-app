@@ -248,16 +248,7 @@ export default function Login({
 
       <div className="relative z-10 flex min-h-svh flex-col">
         {/* Top bar */}
-        <header className="flex h-[72px] flex-shrink-0 items-center justify-between px-6 sm:px-10">
-          <div className="flex items-center gap-2.5">
-            <div
-              className="flex h-9 w-9 items-center justify-center rounded-lg"
-              style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.10)" }}
-            >
-              <img src={arisLogo} alt="" className="h-6 w-6 object-contain" />
-            </div>
-            <span className="text-[16px] font-semibold tracking-wide text-white">ARIS</span>
-          </div>
+        <header className="flex h-[72px] flex-shrink-0 items-center justify-end px-6 sm:px-10">
           <div className="flex justify-end">
             <button
               type="button"

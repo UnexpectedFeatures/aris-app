@@ -5,9 +5,10 @@ import { AuthContext } from "@/app/authContext";
 import { desktopRouter } from "@/desktop/routes";
 import type { UserAccount } from "@/data/demoAccounts";
 import { signInWithGoogle } from "@/services/authService";
-import { apiClient } from "@/services/apiClient";
+import { apiClient, clearDesktopSessionStorage } from "@/services/apiClient";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { UpdateBadge } from "@/components/UpdateBadge";
+import CustomTitleBar from "@/components/CustomTitleBar";
 import MeetSessionHost from "@/components/MeetSessionHost";
 import AuthenticatorConnectionHost from "@/components/AuthenticatorConnectionHost";
 import NotificationWatcherHost from "@/components/NotificationWatcherHost";
@@ -113,11 +114,36 @@ async function installFirstLaunchOTA(setStatus: (status: OTAStatus) => void) {
   }
 }
 
+function isTokenExpired(token: string | null): boolean {
+  if (!token) return false;
+  const parts = token.split(".");
+  if (parts.length !== 3) return false;
+  try {
+    const payload = JSON.parse(
+      atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")),
+    ) as { exp?: number };
+    if (typeof payload.exp === "number") {
+      return payload.exp * 1000 <= Date.now();
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 function getStoredUser(): UserAccount | null {
   try {
-    const user = JSON.parse(
-      sessionStorage.getItem("aris-desktop-user") ?? "null",
-    ) as UserAccount | null;
+    const token =
+      localStorage.getItem("aris-desktop-token") ??
+      sessionStorage.getItem("aris-desktop-token");
+    if (isTokenExpired(token)) {
+      clearDesktopSessionStorage();
+      return null;
+    }
+    const rawUser =
+      localStorage.getItem("aris-desktop-user") ??
+      sessionStorage.getItem("aris-desktop-user");
+    const user = JSON.parse(rawUser ?? "null") as UserAccount | null;
     return user?.id &&
       user?.email &&
       user?.name &&
@@ -127,7 +153,7 @@ function getStoredUser(): UserAccount | null {
       ? user
       : null;
   } catch {
-    sessionStorage.removeItem("aris-desktop-user");
+    clearDesktopSessionStorage();
     return null;
   }
 }
@@ -157,6 +183,7 @@ export default function DesktopApp() {
     const initialPrefs = loadAppPreferences();
     applyPreferenceDomEffects(initialPrefs);
     if (isTauri()) {
+      document.documentElement.dataset.arisTitlebar = "true";
       void invoke("set_minimize_to_tray", {
         enabled: initialPrefs.minimizeToTray,
       }).catch(() => {});
@@ -183,10 +210,16 @@ export default function DesktopApp() {
 
   const signIn = async (idToken: string) => {
     const session = await signInWithGoogle(idToken);
-    sessionStorage.setItem("aris-desktop-user", JSON.stringify(session.user));
-    if (session.token)
+    const serializedUser = JSON.stringify(session.user);
+    localStorage.setItem("aris-desktop-user", serializedUser);
+    sessionStorage.setItem("aris-desktop-user", serializedUser);
+    if (session.token) {
+      localStorage.setItem("aris-desktop-token", session.token);
       sessionStorage.setItem("aris-desktop-token", session.token);
+    }
+    localStorage.setItem("aris-google-id-token", idToken);
     sessionStorage.setItem("aris-google-id-token", idToken);
+    localStorage.setItem("aris-google-email", session.user.email);
     sessionStorage.setItem("aris-google-email", session.user.email);
     localStorage.setItem("aris-last-oauth-email", session.user.email);
     const destination =
@@ -196,53 +229,53 @@ export default function DesktopApp() {
   };
 
   const signOut = () => {
-    sessionStorage.removeItem("aris-desktop-user");
-    sessionStorage.removeItem("aris-desktop-token");
-    sessionStorage.removeItem("aris-google-id-token");
-    sessionStorage.removeItem("aris-google-email");
-    sessionStorage.removeItem("aris-google-access-token");
-    localStorage.removeItem("aris-google-access-token");
-    localStorage.removeItem("aris-last-oauth-email");
+    clearDesktopSessionStorage();
     setUser(null);
   };
 
   if (!user) {
     return (
-      <>
+      <div className="flex h-screen flex-col overflow-hidden">
+        <CustomTitleBar />
         {appPrefs.showUpdateNotification && <UpdateBadge />}
-        <Login audience="desktop" onGoogleSignIn={signIn} />
-      </>
+        <div className="min-h-0 flex-1 overflow-hidden">
+          <Login audience="desktop" onGoogleSignIn={signIn} />
+        </div>
+      </div>
     );
   }
 
   return (
-    <>
-      {appPrefs.showUpdateNotification && <UpdateBadge />}
-      <MeetSessionHost />
-      <AuthenticatorConnectionHost />
-      <NotificationWatcherHost userEmail={user.email} />
-      {appPrefs.showConnectionStatus && !isOnline && (
-        <div
-          role="status"
-          className="fixed left-1/2 top-3 z-100 -translate-x-1/2 rounded-full border border-[#f0c78a] bg-[#fdf4e3] px-4 py-1.5 text-[12px] font-semibold text-[#8a5710] shadow-md"
-        >
-          You are offline — changes may not sync until connection returns.
-        </div>
-      )}
-      <AuthContext.Provider value={{ signOut, user }}>
-        {otaStatus === "checking" && (
-          <div className="fixed bottom-4 right-4 z-100 rounded-xl bg-[#18251c] px-4 py-3 text-[12px] text-white shadow-lg">
-            Installing ARIS updates...
+    <div className="flex h-screen flex-col overflow-hidden">
+      <CustomTitleBar />
+      <div className="relative min-h-0 flex-1">
+        {appPrefs.showUpdateNotification && <UpdateBadge />}
+        <MeetSessionHost />
+        <AuthenticatorConnectionHost />
+        <NotificationWatcherHost userEmail={user.email} />
+        {appPrefs.showConnectionStatus && !isOnline && (
+          <div
+            role="status"
+            className="fixed left-1/2 top-12 z-100 -translate-x-1/2 rounded-full border border-[#f0c78a] bg-[#fdf4e3] px-4 py-1.5 text-[12px] font-semibold text-[#8a5710] shadow-md"
+          >
+            You are offline — changes may not sync until connection returns.
           </div>
         )}
-        {otaStatus === "failed" && (
-          <div className="fixed bottom-4 right-4 z-100 max-w-sm rounded-xl bg-[#c0392b] px-4 py-3 text-[12px] text-white shadow-lg">
-            ARIS update installation failed. Check DevTools and retry after
-            fixing the OTA file.
-          </div>
-        )}
-        <RouterProvider router={desktopRouter} />
-      </AuthContext.Provider>
-    </>
+        <AuthContext.Provider value={{ signOut, user }}>
+          {otaStatus === "checking" && (
+            <div className="fixed bottom-4 right-4 z-100 rounded-xl bg-[#18251c] px-4 py-3 text-[12px] text-white shadow-lg">
+              Installing ARIS updates...
+            </div>
+          )}
+          {otaStatus === "failed" && (
+            <div className="fixed bottom-4 right-4 z-100 max-w-sm rounded-xl bg-[#c0392b] px-4 py-3 text-[12px] text-white shadow-lg">
+              ARIS update installation failed. Check DevTools and retry after
+              fixing the OTA file.
+            </div>
+          )}
+          <RouterProvider router={desktopRouter} />
+        </AuthContext.Provider>
+      </div>
+    </div>
   );
 }

@@ -941,3 +941,18 @@ html[data-aris-compact="true"] .user-settings-preference-row {
 html[data-aris-badges="false"] .aris-badge-indicator {
   display: none !important;
 }
+
+/* Custom Tauri title bar height adjustment so inner viewport-sized layouts fit cleanly */
+html[data-aris-titlebar="true"] .min-h-0 .h-screen,
+html[data-aris-titlebar="true"] .min-h-0 .h-svh,
+html[data-aris-titlebar="true"] .min-h-0 .h-dvh {
+  height: 100%;
+}
+html[data-aris-titlebar="true"] .min-h-0 .min-h-screen,
+html[data-aris-titlebar="true"] .min-h-0 .min-h-svh,
+html[data-aris-titlebar="true"] .min-h-0 .min-h-dvh {
+  min-height: 100%;
+}
+html[data-aris-titlebar="true"] .min-h-0 .w-screen {
+  width: 100%;
+}

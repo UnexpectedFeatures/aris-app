@@ -92,7 +92,7 @@ export function UpdateBadge() {
   };
 
   return (
-    <div className="pointer-events-none fixed inset-x-4 top-4 z-[1000] flex justify-end">
+    <div className="pointer-events-none fixed inset-x-4 top-12 z-[1000] flex justify-end">
       <AnimatePresence>
         {shouldShow && (
           <motion.div
