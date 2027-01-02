@@ -45,12 +45,16 @@ export interface MyAllocationItem {
   semester: "1st" | "2nd" | "Summer";
   class_type: "F2F" | "Hybrid" | "Online";
   room?: string | null;
+  term_start_date?: string | null;
+  term_end_date?: string | null;
   schedules: AllocationScheduleDto[];
 }
 
 export interface MyAllocationsResponse {
   academic_year: string;
   semester: "1st" | "2nd" | "Summer";
+  term_start_date?: string | null;
+  term_end_date?: string | null;
   items: MyAllocationItem[];
 }
 

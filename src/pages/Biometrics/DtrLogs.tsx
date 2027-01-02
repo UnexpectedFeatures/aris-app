@@ -67,7 +67,15 @@ type ScheduledClass = {
   endTime: string;
   startMin: number;
   endMin: number;
+  termStartDate?: string | null;
+  termEndDate?: string | null;
 };
+
+function isClassActiveOnDay(cls: ScheduledClass, dayKey: string): boolean {
+  if (cls.termStartDate && dayKey < cls.termStartDate) return false;
+  if (cls.termEndDate && dayKey > cls.termEndDate) return false;
+  return true;
+}
 
 type ScheduleStatus = "attended" | "absent" | "upcoming";
 type AttendedVia = "online" | "f2f" | "both" | "none";
@@ -493,6 +501,8 @@ export default function DtrLogsPage() {
             endTime: sched.end_time,
             startMin: parseTimeToMinutes(sched.start_time),
             endMin: parseTimeToMinutes(sched.end_time),
+            termStartDate: alloc.term_start_date ?? null,
+            termEndDate: alloc.term_end_date ?? null,
           });
           byDay.set(dayKey, list);
         }
@@ -538,7 +548,9 @@ export default function DtrLogsPage() {
   const selectedDayWeekday =
     WEEKDAY_KEYS[new Date(`${selectedDay}T00:00:00`).getDay()];
   const selectedDaySchedule = useMemo<EvaluatedClass[]>(() => {
-    const list = scheduleByWeekday.get(selectedDayWeekday) ?? [];
+    const list = (scheduleByWeekday.get(selectedDayWeekday) ?? []).filter(
+      (cls) => isClassActiveOnDay(cls, selectedDay),
+    );
     return list.map((cls) =>
       evaluateScheduledClass(
         cls,
@@ -829,7 +841,9 @@ export default function DtrLogsPage() {
                   );
                   const weekdayKey =
                     WEEKDAY_KEYS[new Date(`${day}T00:00:00`).getDay()];
-                  const daySched = scheduleByWeekday.get(weekdayKey) ?? [];
+                  const daySched = (scheduleByWeekday.get(weekdayKey) ?? []).filter(
+                    (cls) => isClassActiveOnDay(cls, day),
+                  );
                   const evaluated = daySched.map((cls) =>
                     evaluateScheduledClass(
                       cls,

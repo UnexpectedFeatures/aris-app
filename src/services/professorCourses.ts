@@ -23,6 +23,8 @@ export type AllocatedCourseAllocation = {
   room?: string | null;
   academic_year?: string;
   semester?: string;
+  term_start_date?: string | null;
+  term_end_date?: string | null;
   schedules: {
     day_of_week: string;
     start_time: string;
@@ -49,6 +51,7 @@ export async function fetchAllocatedProfessorCourses(): Promise<
   try {
     const { data } = await apiClient.get<MyAllocationsResponse>(
       "/professor-allocations/me",
+      { params: { all: "true" } },
     );
     const courses = new Map<string, AllocatedCourse>();
 
@@ -73,6 +76,8 @@ export async function fetchAllocatedProfessorCourses(): Promise<
         room: item.room,
         academic_year: item.academic_year,
         semester: item.semester,
+        term_start_date: item.term_start_date ?? data.term_start_date ?? null,
+        term_end_date: item.term_end_date ?? data.term_end_date ?? null,
         schedules: (item.schedules ?? []).map((s) => ({
           ...s,
           day_of_week:
