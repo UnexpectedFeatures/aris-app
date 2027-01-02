@@ -19,7 +19,15 @@ import {
   type AiSummaryResult,
 } from "@/services/meetingService";
 import { saveFile } from "@/services/arExportServices";
-import { RefreshCw, Video, Sparkles, Loader2 } from "lucide-react";
+import {
+  CheckCircle2,
+  ListChecks,
+  Loader2,
+  MessageSquareText,
+  RefreshCw,
+  Sparkles,
+  Video,
+} from "lucide-react";
 
 /* ─── Helpers ──────────────────────────────────────────────────────────────── */
 
@@ -270,6 +278,186 @@ function SummaryView({ m }: { m: MeetingSummary }) {
 
 /* ─── AI Summary view ──────────────────────────────────────────────────────── */
 
+function renderInlineFormatting(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-[#111c14]">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <span key={idx}>{part.replace(/\*\*/g, "")}</span>;
+  });
+}
+
+function FormattedAiSummary({ content }: { content: string }) {
+  const lines = content.split(/\r?\n/);
+  const sections: Array<{ title: string | null; lines: string[] }> = [];
+  let current: { title: string | null; lines: string[] } = {
+    title: null,
+    lines: [],
+  };
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) {
+      if (current.lines.length > 0) current.lines.push("");
+      continue;
+    }
+
+    const headingMatch =
+      trimmed.match(/^#{1,4}\s+(.+)$/) ||
+      trimmed.match(/^\d+\.\s+\*\*([^*]+)\*\*:?\s*(.*)$/) ||
+      trimmed.match(/^\*\*([^*]+)\*\*:?\s*$/);
+
+    if (headingMatch) {
+      if (current.title !== null || current.lines.length > 0) {
+        sections.push(current);
+      }
+      const cleanTitle = headingMatch[1].replace(/\*\*/g, "").replace(/:$/, "").trim();
+      const trailing = headingMatch[2]?.trim();
+      current = {
+        title: cleanTitle,
+        lines: trailing ? [trailing] : [],
+      };
+    } else {
+      current.lines.push(trimmed);
+    }
+  }
+  if (current.title !== null || current.lines.length > 0) {
+    sections.push(current);
+  }
+
+  return (
+    <div className="space-y-5">
+      {sections.map((section, sIdx) => {
+        const nonEmpty = section.lines.filter((l) => l !== "");
+        const titleLower = (section.title ?? "").toLowerCase();
+        const isOverview =
+          titleLower.includes("overview") ||
+          (sIdx === 0 && !section.title);
+        const isDecisions = titleLower.includes("decision");
+        const isActions = titleLower.includes("action");
+        const isDiscussion =
+          titleLower.includes("discussion") || titleLower.includes("key point");
+
+        const cleanItem = (line: string) =>
+          line.replace(/^[-*•]\s+/, "").replace(/^\d+\.\s+/, "");
+
+        if (isOverview) {
+          return (
+            <div
+              key={sIdx}
+              className="rounded-xl border-l-4 px-4 py-3.5 space-y-1.5"
+              style={{
+                borderLeftColor: BRAND,
+                background: "#f4f9f5",
+              }}
+            >
+              {section.title && (
+                <p
+                  className="text-[11px] font-bold uppercase tracking-wider"
+                  style={{ color: BRAND }}
+                >
+                  {section.title}
+                </p>
+              )}
+              <div className="space-y-1.5 text-[13.5px] leading-relaxed text-[#1e2d23]">
+                {nonEmpty.map((line, lIdx) => (
+                  <p key={lIdx}>{renderInlineFormatting(cleanItem(line))}</p>
+                ))}
+              </div>
+            </div>
+          );
+        }
+
+        if (isDecisions) {
+          return (
+            <div key={sIdx} className="space-y-2">
+              <div className="flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-wider text-[#2f7043]">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                <span>{section.title}</span>
+              </div>
+              <div className="grid gap-1.5">
+                {nonEmpty.map((line, lIdx) => (
+                  <div
+                    key={lIdx}
+                    className="flex items-start gap-2.5 rounded-lg bg-[#f8fbf9] border border-[#e3efe7] px-3 py-2 text-[12.5px] text-[#28382d]"
+                  >
+                    <CheckCircle2
+                      className="mt-0.5 h-3.5 w-3.5 flex-shrink-0"
+                      style={{ color: BRAND }}
+                    />
+                    <span>{renderInlineFormatting(cleanItem(line))}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        }
+
+        if (isActions) {
+          return (
+            <div key={sIdx} className="space-y-2">
+              <div className="flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-wider text-[#111c14]">
+                <ListChecks className="h-3.5 w-3.5" style={{ color: BRAND }} />
+                <span>{section.title}</span>
+              </div>
+              <div className="divide-y divide-[#eef2ef] rounded-xl border border-[#e6ece8] bg-white">
+                {nonEmpty.map((line, lIdx) => (
+                  <div
+                    key={lIdx}
+                    className="flex items-start gap-3 px-3.5 py-2.5 text-[12.5px] text-[#3d4a41]"
+                  >
+                    <span
+                      className="mt-0.5 flex h-4 w-4 items-center justify-center rounded text-[10px] font-bold text-white flex-shrink-0"
+                      style={{ background: BRAND }}
+                    >
+                      {lIdx + 1}
+                    </span>
+                    <span className="leading-relaxed">
+                      {renderInlineFormatting(cleanItem(line))}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        }
+
+        return (
+          <div key={sIdx} className="space-y-2">
+            {section.title && (
+              <div className="flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-wider text-[#5a6d60]">
+                {isDiscussion && (
+                  <MessageSquareText
+                    className="h-3.5 w-3.5"
+                    style={{ color: BRAND }}
+                  />
+                )}
+                <span>{section.title}</span>
+              </div>
+            )}
+            <ul className="space-y-1.5 pl-1 text-[13px] leading-relaxed text-[#3d4a41]">
+              {nonEmpty.map((line, lIdx) => (
+                <li key={lIdx} className="flex items-start gap-2.5">
+                  <span
+                    className="mt-2 h-1.5 w-1.5 rounded-full flex-shrink-0"
+                    style={{ background: BRAND }}
+                  />
+                  <span>{renderInlineFormatting(cleanItem(line))}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function AiSummaryView({
   m,
   aiResult,
@@ -291,7 +479,7 @@ function AiSummaryView({
           Summarizing with AI…
         </p>
         <p className="text-[12px]" style={{ color: "#8fa394" }}>
-          Sending transcript to aris-llm · waiting for response
+          Sending transcript to Groq AI · waiting for response
         </p>
       </div>
     );
@@ -327,7 +515,7 @@ function AiSummaryView({
             AI hasn't summarized this meeting yet
           </p>
           <p className="text-[12px] mt-1" style={{ color: "#8fa394" }}>
-            Click the button to send the transcript to aris-llm for processing.
+            Click the button to summarize the transcript with Groq AI.
           </p>
         </div>
         <button
@@ -355,16 +543,11 @@ function AiSummaryView({
           style={{ background: "#f0f7f2", color: "#2f7043" }}
         >
           <Sparkles className="w-4 h-4 flex-shrink-0" />
-          Generated by {aiResult.model} via aris-llm
+          Generated by {aiResult.model} via Groq AI
         </div>
       )}
 
-      <div
-        className="summaries-info-panel rounded-2xl border p-4 whitespace-pre-wrap text-[13px] leading-relaxed"
-        style={{ borderColor: "#eef1ef", color: "#3d4a41" }}
-      >
-        {aiResult.response}
-      </div>
+      <FormattedAiSummary content={aiResult.response} />
 
       <button
         onClick={onRequest}
@@ -388,27 +571,33 @@ function TranscriptView({ m }: { m: MeetingSummary }) {
         <Video className="w-4 h-4 flex-shrink-0" />
         Recorded via Google Meet · {m.duration} · {m.words}
       </div>
-      {m.transcript.map((l, i) => (
-        <div key={i} className="summaries-info-row flex gap-3 rounded-xl px-2 py-2">
-          <span
-            className="text-[11px] tabular-nums pt-0.5 w-14 flex-shrink-0"
-            style={{ color: "#b6c3ba" }}
-          >
-            {l.t}
-          </span>
-          <div className="min-w-0">
-            <p className="text-[12px] font-semibold" style={{ color: BRAND }}>
-              {l.who}
-            </p>
-            <p
-              className="text-[12.5px] leading-relaxed mt-0.5"
-              style={{ color: "#3d4a41" }}
+      {m.transcript.length === 0 ? (
+        <p className="text-[12.5px] italic py-4 text-center" style={{ color: "#718576" }}>
+          No transcript was captured for this session. Make sure Closed Captions (CC) are enabled in Google Meet.
+        </p>
+      ) : (
+        m.transcript.map((l, i) => (
+          <div key={i} className="summaries-info-row flex gap-3 rounded-xl px-2 py-2">
+            <span
+              className="text-[11px] tabular-nums pt-0.5 w-14 flex-shrink-0"
+              style={{ color: "#b6c3ba" }}
             >
-              {l.text}
-            </p>
+              {l.t}
+            </span>
+            <div className="min-w-0">
+              <p className="text-[12px] font-semibold" style={{ color: BRAND }}>
+                {l.who}
+              </p>
+              <p
+                className="text-[12.5px] leading-relaxed mt-0.5"
+                style={{ color: "#3d4a41" }}
+              >
+                {l.text}
+              </p>
+            </div>
           </div>
-        </div>
-      ))}
+        ))
+      )}
     </div>
   );
 }

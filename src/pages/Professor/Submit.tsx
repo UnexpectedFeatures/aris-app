@@ -1,7 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate, useLocation } from "react-router";
-import { Loader2, Pencil, Send } from "lucide-react";
+import { Loader2, Pencil, Send, Sparkles } from "lucide-react";
+import { InlineFieldAiHints } from "@/components/AiReviewPanel";
+import {
+  reviewAccomplishmentReport,
+  type AiIssueField,
+  type AiReviewIssue,
+} from "@/services/aiReviewService";
 import {
   FieldLabel,
   SectionCard,
@@ -1367,6 +1373,165 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
   };
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [aiReviewLoading, setAiReviewLoading] = useState(false);
+  const [aiReviewError, setAiReviewError] = useState<string | null>(null);
+  const [aiReviewSummary, setAiReviewSummary] = useState<string | null>(null);
+  const [aiReviewIssues, setAiReviewIssues] = useState<AiReviewIssue[]>([]);
+  const aiAbortRef = useRef<AbortController | null>(null);
+  const lastAiPayloadKeyRef = useRef<string>("");
+
+  const courseLabels = useMemo(
+    () =>
+      Object.fromEntries(
+        courses.map((c) => [c.id, [c.code, c.title].filter(Boolean).join(" — ")]),
+      ),
+    [courses],
+  );
+
+  const aiReviewPayload = useMemo(
+    () => ({
+      period,
+      college,
+      notes,
+      courses: courses.map((course) => ({
+        id: course.id,
+        code: course.code,
+        title: course.title,
+        units: course.units,
+        datesHeld: course.datesHeld,
+        topics: course.topics,
+        tasks: course.tasks,
+        rows: course.rows.map((row) => ({
+          section: row.section,
+          days: row.days,
+          time: row.time,
+          campus: row.campus,
+        })),
+      })),
+      facultyPlan: availableCourses.map((plan) => ({
+        code: plan.code,
+        title: plan.title,
+        units: plan.units,
+        allocations: (plan.allocations ?? []).map((alloc) => ({
+          section: `${alloc.program_code} ${alloc.year_level}-${alloc.section}`.trim(),
+          units: alloc.course_units,
+          classType: alloc.class_type,
+          room: alloc.room,
+          schedules: alloc.schedules.map((s) => ({
+            day: s.day_of_week,
+            startTime: s.start_time,
+            endTime: s.end_time,
+          })),
+        })),
+      })),
+    }),
+    [period, college, notes, courses, availableCourses],
+  );
+
+  const hasReviewableContent = useMemo(
+    () =>
+      notes.trim().length > 0 ||
+      courses.some(
+        (c) =>
+          c.topics.trim().length > 0 ||
+          c.tasks.trim().length > 0 ||
+          c.datesHeld.trim().length > 0,
+      ),
+    [notes, courses],
+  );
+
+  const runAiReview = async (force = false) => {
+    const payloadKey = JSON.stringify(aiReviewPayload);
+    if (!force && payloadKey === lastAiPayloadKeyRef.current) return;
+
+    aiAbortRef.current?.abort();
+    const controller = new AbortController();
+    aiAbortRef.current = controller;
+
+    setAiReviewLoading(true);
+    setAiReviewError(null);
+    try {
+      const result = await reviewAccomplishmentReport(
+        aiReviewPayload,
+        controller.signal,
+      );
+      lastAiPayloadKeyRef.current = payloadKey;
+      setAiReviewSummary(result.summary);
+      setAiReviewIssues(result.issues);
+    } catch (error: any) {
+      if (
+        error?.name === "CanceledError" ||
+        error?.name === "AbortError" ||
+        error?.code === "ERR_CANCELED"
+      ) {
+        return;
+      }
+      const msg =
+        error?.response?.data?.message ||
+        error?.message ||
+        "AI review is currently unavailable.";
+      setAiReviewError(Array.isArray(msg) ? msg.join(" ") : String(msg));
+    } finally {
+      if (aiAbortRef.current === controller) {
+        setAiReviewLoading(false);
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (!hasReviewableContent) return;
+    const timer = window.setTimeout(() => {
+      void runAiReview(false);
+    }, 1500);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aiReviewPayload, hasReviewableContent]);
+
+  const applyAiFix = (issue: AiReviewIssue, index: number) => {
+    if (!issue.suggestion) return;
+    if (issue.field === "notes") {
+      setNotes((prev) =>
+        issue.original && prev.includes(issue.original)
+          ? prev.replace(issue.original, issue.suggestion)
+          : issue.suggestion,
+      );
+    } else if (
+      issue.courseId &&
+      (issue.field === "topics" ||
+        issue.field === "tasks" ||
+        issue.field === "datesHeld")
+    ) {
+      const targetField = issue.field;
+      setCourses((prev) =>
+        prev.map((course) => {
+          if (course.id !== issue.courseId) return course;
+          const current = course[targetField] ?? "";
+          const updated =
+            issue.original && current.includes(issue.original)
+              ? current.replace(issue.original, issue.suggestion)
+              : issue.suggestion;
+          return { ...course, [targetField]: updated };
+        }),
+      );
+    }
+    setAiReviewIssues((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const dismissAiIssue = (index: number) => {
+    setAiReviewIssues((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const getFieldAiIssues = (
+    courseId: string | null,
+    fields: AiIssueField[],
+  ) =>
+    aiReviewIssues
+      .map((issue, index) => ({ issue, index }))
+      .filter(({ issue }) => {
+        if (courseId !== null && issue.courseId !== courseId) return false;
+        if (courseId === null && issue.courseId !== null) return false;
+        return fields.includes(issue.field);
+      });
   const [askExportOpen, setAskExportOpen] = useState(false);
   const [pdfBytes, setPdfBytes] = useState<Uint8Array | null>(null);
   const pdfRef = useRef<HTMLDivElement | null>(null);
@@ -3390,6 +3555,14 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
                               ))}
                             </div>
                           </div>
+                          <InlineFieldAiHints
+                            issues={getFieldAiIssues(course.id, [
+                              "datesHeld",
+                              "rows",
+                            ])}
+                            onApplyFix={applyAiFix}
+                            onDismissIssue={dismissAiIssue}
+                          />
                         </td>
                       </tr>
                     </tbody>
@@ -3429,7 +3602,18 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
                               )
                             }
                             className={`${inputCls} uppercase tracking-wide placeholder:normal-case placeholder:font-normal placeholder:text-gray-400`}
-                            style={inputStyle}
+                            style={{
+                              ...inputStyle,
+                              ...(getFieldAiIssues(course.id, ["topics"])
+                                .length > 0
+                                ? { borderColor: "#d97706" }
+                                : {}),
+                            }}
+                          />
+                          <InlineFieldAiHints
+                            issues={getFieldAiIssues(course.id, ["topics"])}
+                            onApplyFix={applyAiFix}
+                            onDismissIssue={dismissAiIssue}
                           />
                         </td>
                       </tr>
@@ -3456,7 +3640,18 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
                               )
                             }
                             className={`${inputCls} placeholder:text-gray-400`}
-                            style={inputStyle}
+                            style={{
+                              ...inputStyle,
+                              ...(getFieldAiIssues(course.id, ["tasks"])
+                                .length > 0
+                                ? { borderColor: "#d97706" }
+                                : {}),
+                            }}
+                          />
+                          <InlineFieldAiHints
+                            issues={getFieldAiIssues(course.id, ["tasks"])}
+                            onApplyFix={applyAiFix}
+                            onDismissIssue={dismissAiIssue}
                           />
                         </td>
                       </tr>
@@ -3611,62 +3806,28 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
               placeholder="Provide any additional clarifications, make-up classes, or notes..."
               className="w-full p-4 rounded-xl border text-[13px] leading-relaxed outline-none transition-colors resize-none placeholder:text-gray-300"
               style={{
-                borderColor: "#e2e8e4",
+                borderColor:
+                  getFieldAiIssues(null, ["notes", "general"]).length > 0
+                    ? "#d97706"
+                    : "#e2e8e4",
                 color: "#3d4a41",
                 background: "#fafbfa",
               }}
               onFocus={(e) => (e.target.style.borderColor = "#3a7d4e")}
-              onBlur={(e) => (e.target.style.borderColor = "#e2e8e4")}
+              onBlur={(e) =>
+                (e.target.style.borderColor =
+                  getFieldAiIssues(null, ["notes", "general"]).length > 0
+                    ? "#d97706"
+                    : "#e2e8e4")
+              }
+            />
+            <InlineFieldAiHints
+              issues={getFieldAiIssues(null, ["notes", "general"])}
+              onApplyFix={applyAiFix}
+              onDismissIssue={dismissAiIssue}
             />
           </SectionCard>{" "}
         </div>
-        {/* ── AR Format Fields (scanned from the uploaded template) ── */}
-        <SectionCard>
-          <SectionHeader
-            num="{ }"
-            title="AR Format Fields"
-            subtitle="Scanned from the {placeholders} in the uploaded AR format. Filled in on preview, export and submit."
-            actions={
-              <button
-                type="button"
-                onClick={() => void rescanTemplate()}
-                disabled={fieldsLoading}
-                className="px-3 py-1.5 rounded-lg text-[12px] font-bold border border-[#3a7d4e] text-[#3a7d4e] hover:bg-[#eaf4ee] transition-colors disabled:opacity-50"
-              >
-                {fieldsLoading ? "Scanning…" : "Rescan format"}
-              </button>
-            }
-          />
-          {templateFields.length === 0 ? (
-            <p className="text-[12.5px] text-[#718576]">
-              {fieldsLoading
-                ? "Scanning AR format…"
-                : "No {placeholders} found in the AR format."}
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {templateFields.map((field) => (
-                <div key={field}>
-                  <FieldLabel>
-                    {field.replace(/([a-z])([A-Z])/g, "$1 $2")}
-                  </FieldLabel>
-                  <input
-                    type="text"
-                    value={fieldValues[field] ?? ""}
-                    onChange={(e) =>
-                      setFieldOverrides((prev) => ({
-                        ...prev,
-                        [field]: e.target.value,
-                      }))
-                    }
-                    className={inputCls}
-                    style={inputStyle}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-        </SectionCard>
       </form>
 
       {/* ── MODAL 1: Add Course from DB ("you can't add a course if you're not in it") ── */}
@@ -4133,11 +4294,39 @@ function SubmissionForm({ defaultCampus }: { defaultCampus: string }) {
       <StickyActionBar
         tone={isRevision ? "danger" : "brand"}
         status={
-          isRevision
-            ? "Revision mode: " + revisionRef
-            : "Review your report before submitting"
+          aiReviewLoading
+            ? "AI checking fields…"
+            : aiReviewError
+              ? aiReviewError
+              : aiReviewIssues.length > 0
+                ? `${aiReviewIssues.length} AI suggestion${aiReviewIssues.length > 1 ? "s" : ""} on fields`
+                : aiReviewSummary
+                  ? "AI check: no issues found"
+                  : isRevision
+                    ? "Revision mode: " + revisionRef
+                    : "Review your report before submitting"
         }
       >
+        <button
+          type="button"
+          disabled={
+            aiReviewLoading || (courses.length === 0 && notes.trim().length === 0)
+          }
+          onClick={() => void runAiReview(true)}
+          className={actionBtn.ghost}
+        >
+          {aiReviewLoading ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Checking…
+            </>
+          ) : (
+            <>
+              <Sparkles className="h-4 w-4" />
+              Check with AI
+            </>
+          )}
+        </button>
         <button
           type="button"
           disabled={isExporting || fieldsLoading}
