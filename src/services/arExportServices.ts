@@ -497,6 +497,18 @@ function applyExportFilenamePreferences(filename: string): string {
   return `${filename.slice(0, dotIdx)}_${stamp}${filename.slice(dotIdx)}`;
 }
 
+export const EXPORT_COMPLETE_EVENT = "aris:export-complete";
+
+function notifyExportComplete(filename: string, savedPath?: string) {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent(EXPORT_COMPLETE_EVENT, {
+        detail: { filename, savedPath },
+      }),
+    );
+  }
+}
+
 export async function saveFile(
   bytes: Uint8Array,
   filename: string,
@@ -540,6 +552,7 @@ export async function saveFile(
       savedPath = path;
     }
 
+    notifyExportComplete(finalFilename, savedPath);
     void sendWindowsNotification({
       title: "Export Complete",
       body: `Saved ${finalFilename}`,
@@ -556,6 +569,7 @@ export async function saveFile(
     return;
   }
   downloadBlob(new Blob([bytes as BlobPart], { type: mime }), finalFilename);
+  notifyExportComplete(finalFilename);
 }
 
 export async function exportDocx(bytes: Uint8Array, baseName: string) {

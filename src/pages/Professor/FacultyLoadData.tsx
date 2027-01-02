@@ -3,6 +3,7 @@ import {
   AlertCircle,
   BookOpen,
   CheckCircle2,
+  Download,
   FileText,
   Plus,
   RefreshCw,
@@ -11,6 +12,8 @@ import {
   X,
 } from "lucide-react";
 import { BRAND_DARK } from "@/config/navigation";
+import { loadAppPreferences } from "@/services/appPreferences";
+import { saveFile } from "@/services/arExportServices";
 import {
   compareLoads,
   deleteAllocation,
@@ -44,6 +47,83 @@ const MAX: Partial<Record<Field, number>> = {
 };
 
 const SEMESTERS: ("1st" | "2nd" | "Summer")[] = ["1st", "2nd", "Summer"];
+
+type ExportFormat = "csv" | "xlsx" | "pdf";
+
+async function exportFacultyLoad(
+  format: ExportFormat,
+  rows: LoadRow[],
+  academicYear: string,
+  semester: string,
+) {
+  const headers = COLUMNS.map((c) => c.label);
+  const body = rows.map((r) => COLUMNS.map((c) => String(r[c.field] || "—")));
+  const stamp = new Date().toISOString().slice(0, 10);
+  const termSlug = `${academicYear || "term"}-${semester}`
+    .replace(/[^a-z0-9-]+/gi, "-")
+    .toLowerCase();
+  const base = `faculty-load-${termSlug}-${stamp}`;
+
+  if (format === "csv") {
+    const esc = (v: string) => `"${String(v).replace(/"/g, '""')}"`;
+    const csv = [headers, ...body]
+      .map((row) => row.map(esc).join(","))
+      .join("\r\n");
+    await saveFile(
+      new TextEncoder().encode("\uFEFF" + csv),
+      `${base}.csv`,
+      "CSV",
+      "text/csv;charset=utf-8",
+    );
+    return;
+  }
+
+  if (format === "xlsx") {
+    const XLSX = await import("xlsx");
+    const ws = XLSX.utils.aoa_to_sheet([headers, ...body]);
+    ws["!cols"] = headers.map((h, i) => ({
+      wch: Math.max(h.length, ...body.map((r) => String(r[i]).length)) + 2,
+    }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Faculty Load");
+    const out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+    await saveFile(
+      new Uint8Array(out),
+      `${base}.xlsx`,
+      "Excel Workbook",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+    return;
+  }
+
+  const { jsPDF } = await import("jspdf");
+  const autoTable = (await import("jspdf-autotable")).default;
+  const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
+  doc.setFontSize(16);
+  doc.text("Faculty Load & Allocations", 40, 40);
+  doc.setFontSize(10);
+  doc.setTextColor(120);
+  doc.text(
+    `SY ${academicYear || "—"} · ${semester} Semester · ${rows.length} subject${rows.length === 1 ? "" : "s"} · ${sumUnits(rows)} units · Generated ${stamp}`,
+    40,
+    58,
+  );
+  autoTable(doc, {
+    startY: 72,
+    head: [headers],
+    body,
+    styles: { fontSize: 8.5, cellPadding: 5 },
+    headStyles: { fillColor: [47, 112, 67] },
+    alternateRowStyles: { fillColor: [250, 251, 250] },
+    margin: { left: 40, right: 40 },
+  });
+  await saveFile(
+    new Uint8Array(doc.output("arraybuffer")),
+    `${base}.pdf`,
+    "PDF",
+    "application/pdf",
+  );
+}
 
 const sumUnits = (rows: LoadRow[]) =>
   rows.reduce((sum, r) => sum + (Number(r.units) || 0), 0);
@@ -135,11 +215,25 @@ export default function FacultyLoad() {
   const [loadError, setLoadError] = useState("");
   const [fileName, setFileName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [message, setMessage] = useState<{
     text: string;
     error: boolean;
   } | null>(null);
+
+  const schoolYearOptions = useMemo(() => {
+    const baseYear = new Date().getFullYear();
+    const list = new Set<string>();
+    for (let y = baseYear - 3; y <= baseYear + 2; y++) {
+      list.add(`${y}-${y + 1}`);
+    }
+    if (academicYear && /^\d{4}-\d{4}$/.test(academicYear)) {
+      list.add(academicYear);
+    }
+    return [...list].sort((a, b) => b.localeCompare(a));
+  }, [academicYear]);
 
   const liveIssues = useMemo(
     () => validateRowsLive(rows, current ?? []),
@@ -259,6 +353,23 @@ export default function FacultyLoad() {
     }
   }
 
+  async function handleExport(format: ExportFormat) {
+    setExportOpen(false);
+    if (!current?.length || exporting) return;
+    setExporting(true);
+    setMessage(null);
+    try {
+      await exportFacultyLoad(format, current, academicYear.trim(), semester);
+    } catch (e) {
+      setMessage({
+        text: `Could not export ${format.toUpperCase()}: ${(e as Error).message}`,
+        error: true,
+      });
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <div className="flex min-h-full w-full flex-col gap-4 pb-6">
       <section
@@ -293,13 +404,22 @@ export default function FacultyLoad() {
 
           <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-white/5 p-2 backdrop-blur-xs">
             <label className="flex items-center gap-1.5 px-2 text-xs font-medium text-[#c5d9cb]">
-              <span>AY</span>
-              <input
+              <span>SY</span>
+              <select
                 value={academicYear}
-                onChange={(e) => setAcademicYear(e.target.value)}
-                placeholder="2026-2027"
-                className="w-24 rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-xs font-semibold text-white placeholder:text-white/50 focus:border-[#4a9d62] focus:outline-none"
-              />
+                onChange={(e) => {
+                  const nextYear = e.target.value;
+                  setAcademicYear(nextYear);
+                  void loadCurrent(nextYear, semester);
+                }}
+                className="rounded-lg border border-white/15 bg-[#193020] px-2.5 py-1 text-xs font-semibold text-white focus:border-[#4a9d62] focus:outline-none"
+              >
+                {schoolYearOptions.map((sy) => (
+                  <option key={sy} value={sy}>
+                    {sy}
+                  </option>
+                ))}
+              </select>
             </label>
             <label className="flex items-center gap-1.5 px-2 text-xs font-medium text-[#c5d9cb]">
               <span>Sem</span>
@@ -331,6 +451,62 @@ export default function FacultyLoad() {
               />
               Refresh
             </button>
+            <div className="relative">
+              <button
+                type="button"
+                disabled={busy || exporting || !current?.length}
+                onClick={() => {
+                  const tableFmt =
+                    loadAppPreferences().defaultTableExportFormat;
+                  if (tableFmt === "ask") {
+                    setExportOpen((o) => !o);
+                  } else {
+                    void handleExport(tableFmt);
+                  }
+                }}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                {exporting ? "Exporting…" : "Export"}
+              </button>
+              {exportOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-20"
+                    onClick={() => setExportOpen(false)}
+                  />
+                  <div
+                    className="absolute right-0 z-30 mt-1.5 w-44 overflow-hidden rounded-xl border bg-white shadow-lg"
+                    style={{ borderColor: "#eef1ef" }}
+                  >
+                    <p
+                      className="px-3 pb-1 pt-2.5 text-[10.5px] font-semibold uppercase tracking-wide"
+                      style={{ color: "#8fa394" }}
+                    >
+                      {current?.length ?? 0} subject
+                      {(current?.length ?? 0) === 1 ? "" : "s"}
+                    </p>
+                    {(
+                      [
+                        ["csv", "CSV (.csv)"],
+                        ["xlsx", "Excel (.xlsx)"],
+                        ["pdf", "PDF (.pdf)"],
+                      ] as [ExportFormat, string][]
+                    ).map(([fmt, label]) => (
+                      <button
+                        key={fmt}
+                        type="button"
+                        onClick={() => void handleExport(fmt)}
+                        className="w-full cursor-pointer px-3 py-2 text-left text-[12.5px] hover:bg-[#fafbfa]"
+                        style={{ color: "#3d4a41" }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
             <button
               type="button"
               onClick={() => {

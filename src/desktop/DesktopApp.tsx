@@ -9,6 +9,7 @@ import { apiClient, clearDesktopSessionStorage } from "@/services/apiClient";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { UpdateBadge } from "@/components/UpdateBadge";
 import CustomTitleBar from "@/components/CustomTitleBar";
+import ExportToastHost from "@/components/ExportToastHost";
 import MeetSessionHost from "@/components/MeetSessionHost";
 import AuthenticatorConnectionHost from "@/components/AuthenticatorConnectionHost";
 import NotificationWatcherHost from "@/components/NotificationWatcherHost";
@@ -250,6 +251,7 @@ export default function DesktopApp() {
       <CustomTitleBar />
       <div className="relative min-h-0 flex-1">
         {appPrefs.showUpdateNotification && <UpdateBadge />}
+        <ExportToastHost />
         <MeetSessionHost />
         <AuthenticatorConnectionHost />
         <NotificationWatcherHost userEmail={user.email} />

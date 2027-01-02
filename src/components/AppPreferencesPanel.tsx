@@ -203,10 +203,7 @@ export default function AppPreferencesPanel() {
   const { user } = useAuth();
   const { preferences, updatePreferences, resetPreferences } =
     useAppPreferences();
-  const {
-    currentVersion,
-    lastCheckedAt,
-  } = useUpdater();
+  const { currentVersion, lastCheckedAt } = useUpdater();
 
   const [activeCategory, setActiveCategory] =
     useState<CategoryId>("appearance");
@@ -259,7 +256,8 @@ export default function AppPreferencesPanel() {
     const next = !preferences.launchOnStartup;
     if (isTauri()) {
       try {
-        const { enable, disable } = await import("@tauri-apps/plugin-autostart");
+        const { enable, disable } =
+          await import("@tauri-apps/plugin-autostart");
         if (next) await enable();
         else await disable();
       } catch {
@@ -517,9 +515,7 @@ export default function AppPreferencesPanel() {
                         style={{
                           borderColor: selected ? "#2f7043" : "#e7ece9",
                           background: selected ? "#f4faf6" : "#ffffff",
-                          boxShadow: selected
-                            ? "0 0 0 1px #2f7043"
-                            : "none",
+                          boxShadow: selected ? "0 0 0 1px #2f7043" : "none",
                         }}
                       >
                         <div
@@ -642,8 +638,7 @@ export default function AppPreferencesPanel() {
                     on={preferences.windowsNotifications}
                     onChange={() =>
                       updatePreferences({
-                        windowsNotifications:
-                          !preferences.windowsNotifications,
+                        windowsNotifications: !preferences.windowsNotifications,
                       })
                     }
                   />
@@ -881,9 +876,7 @@ export default function AppPreferencesPanel() {
                         style={{
                           borderColor: selected ? "#2f7043" : "#e7ece9",
                           background: selected ? "#f4faf6" : "#ffffff",
-                          boxShadow: selected
-                            ? "0 0 0 1px #2f7043"
-                            : "none",
+                          boxShadow: selected ? "0 0 0 1px #2f7043" : "none",
                         }}
                       >
                         <span
@@ -906,8 +899,8 @@ export default function AppPreferencesPanel() {
                   Default datasheet / table export format
                 </p>
                 <p className="mt-0.5 text-[12px]" style={{ color: MUTED }}>
-                  Preferred format when exporting DTR logs, history, and
-                  meeting tables.
+                  Preferred format when exporting DTR logs, history, and meeting
+                  tables.
                 </p>
                 <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                   {TABLE_EXPORT_FORMAT_OPTIONS.map((opt) => {
@@ -926,9 +919,7 @@ export default function AppPreferencesPanel() {
                         style={{
                           borderColor: selected ? "#2f7043" : "#e7ece9",
                           background: selected ? "#f4faf6" : "#ffffff",
-                          boxShadow: selected
-                            ? "0 0 0 1px #2f7043"
-                            : "none",
+                          boxShadow: selected ? "0 0 0 1px #2f7043" : "none",
                         }}
                       >
                         <span
@@ -1276,10 +1267,7 @@ export default function AppPreferencesPanel() {
                     >
                       Custom ignored words &amp; acronyms
                     </p>
-                    <p
-                      className="mt-0.5 text-[12px]"
-                      style={{ color: MUTED }}
-                    >
+                    <p className="mt-0.5 text-[12px]" style={{ color: MUTED }}>
                       Comma-separated terms (e.g. lab codes, local terms) that
                       AI should never flag as typos.
                     </p>
@@ -1358,7 +1346,9 @@ export default function AppPreferencesPanel() {
                             key={opt.value}
                             type="button"
                             onClick={() =>
-                              updatePreferences({ aiSummaryLanguage: opt.value })
+                              updatePreferences({
+                                aiSummaryLanguage: opt.value,
+                              })
                             }
                             className="cursor-pointer rounded-lg px-2.5 py-1 text-[12px] font-semibold transition-colors"
                             style={{

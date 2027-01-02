@@ -2,6 +2,7 @@
 import { useState, useMemo, useEffect, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { loadAppPreferences } from "@/services/appPreferences";
+import { saveFile } from "@/services/arExportServices";
 import { useAuth } from "@/app/authContext";
 import { BRAND, BRAND_DARK } from "@/config/navigation";
 import { useResource } from "@/hooks/useResource";
@@ -79,38 +80,6 @@ const toExportRow = (r: HistoryRecord): string[] => [
   r.status,
   r.record?.reference || r.id || "",
 ];
-
-// Tauri's webview ignores <a download>, so use the native save dialog there
-// and fall back to a normal browser download everywhere else.
-async function saveFile(
-  bytes: Uint8Array,
-  filename: string,
-  filterName: string,
-  mime: string,
-) {
-  if ("__TAURI_INTERNALS__" in window) {
-    const { save } = await import("@tauri-apps/plugin-dialog");
-    const { writeFile } = await import("@tauri-apps/plugin-fs");
-    const ext = filename.split(".").pop() as string;
-    const path = await save({
-      defaultPath: filename,
-      filters: [{ name: filterName, extensions: [ext] }],
-    });
-    if (!path) return; // user cancelled
-    await writeFile(path, bytes);
-    return;
-  }
-  const url = URL.createObjectURL(
-    new Blob([bytes as BlobPart], { type: mime }),
-  );
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 async function exportRecords(
   format: ExportFormat,

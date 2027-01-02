@@ -159,22 +159,12 @@ export const profMainNav: NavItem[] = [
   },
 ];
 
-export const profAuthenticatorNav: NavItem[] = [
-  // {
-  //   path: "/prof/dtr",
-  //   label: "DTR",
-  //   icon: icon(
-  //     <>
-  //       <circle cx="12" cy="12" r="9" />
-  //       <path d="M12 7v5l3 2" />
-  //       <path d="M5 4 3 6" />
-  //       <path d="M19 4l2 2" />
-  //     </>,
-  //   ),
-  // },
+export const profAuthenticatorNav: NavItem[] = [];
+
+export const profMeetNav: NavItem[] = [
   {
     path: "/prof/transactions",
-    label: "Punch Logs",
+    label: "Attendance",
     icon: icon(
       <>
         <path d="M4 2v20l2-1.5L8 22l2-1.5 2 1.5 2-1.5 2 1.5 2-1.5 2 1.5V2l-2 1.5L16 2l-2 1.5L12 2l-2 1.5L8 2 6 3.5 4 2Z" />
@@ -184,9 +174,6 @@ export const profAuthenticatorNav: NavItem[] = [
       </>,
     ),
   },
-];
-
-export const profMeetNav: NavItem[] = [
   {
     path: "/prof/meet",
     label: "Google Meet",

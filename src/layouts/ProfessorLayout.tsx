@@ -330,7 +330,7 @@ export default function ProfRoot({
           )}
           {meetNav.length > 0 && (
             <>
-              {sectionLabel("Meet")}
+              {sectionLabel("Class")}
               {meetNav.map((item) => (
                 <NavButton key={item.path} item={item} />
               ))}

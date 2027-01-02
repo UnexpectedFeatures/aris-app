@@ -3,6 +3,7 @@ import {
   Bell,
   Check,
   CheckCheck,
+  Inbox,
   Megaphone,
   MoreVertical,
   Pin,
@@ -13,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { BRAND, BRAND_DARK } from "@/config/navigation";
-import { GhostButton } from "@/components/ui";
+import { Badge, Card, GhostButton } from "@/components/ui";
 import { useResource } from "@/hooks/useResource";
 import { saveResource } from "@/services/dataSource";
 import {
@@ -63,11 +64,12 @@ type RawNotification = {
   pinned?: boolean;
 };
 
-type TabId = "all" | "unread" | "inapp" | "system";
+type TabId = "all" | "inapp" | "system" | "unread";
 
 const STORAGE_KEY = "aris_app_read_notifications";
 const UNREAD_STORAGE_KEY = "aris_app_unread_overrides";
 const PINNED_STORAGE_KEY = "aris_app_pinned_overrides";
+const NOTIF_PAGE_SIZE = 10;
 
 const formatRelativeDate = (val?: string): string => {
   if (!val) return "Recent";
@@ -146,7 +148,7 @@ const persistPinOverrides = (overrides: Record<string, boolean>) => {
   }
 };
 
-function NotificationCard({
+function NotificationRow({
   item,
   isRead,
   menuOpen,
@@ -169,18 +171,24 @@ function NotificationCard({
   return (
     <div
       onClick={() => !isRead && onMarkRead()}
-      className={`announcement-card group relative flex items-start gap-3.5 rounded-2xl border px-4 py-3.5 cursor-pointer transition-all ${
-        isRead
-          ? "border-[#e7ece8] bg-white hover:border-[#d5e0d8]"
-          : "border-[#c7e2cf] bg-[#fbfefc] shadow-2xs hover:border-[#b3d8bf]"
+      className={`announcement-card group relative flex items-start gap-3.5 px-5 py-4 cursor-pointer transition-colors ${
+        isRead ? "bg-white hover:bg-[#fafbfa]" : "bg-[#fafbfa] hover:bg-white"
       }`}
     >
-      {/* Left Icon */}
+      {/* Left Unread Bar */}
+      {!isRead && (
+        <span
+          aria-hidden="true"
+          className="absolute left-0 top-3 bottom-3 w-1 rounded-r-full bg-[#3a7d4e]"
+        />
+      )}
+
+      {/* Icon */}
       <div
         className={`announcement-avatar mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
           isSystem
-            ? "bg-amber-50 text-amber-600"
-            : "bg-[#ebf5ee] text-[#2f7043]"
+            ? "bg-[#fef4e1] text-[#b54708]"
+            : "bg-[#eaf4ee] text-[#2f7043]"
         }`}
       >
         {isSystem ? (
@@ -192,28 +200,36 @@ function NotificationCard({
 
       {/* Content */}
       <div className="min-w-0 flex-1">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <p className="announcement-title text-[14px] leading-snug text-[#111c14]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <p className="announcement-title truncate text-[14px] text-[#111c14]">
               <span className={isRead ? "font-medium" : "font-semibold"}>
                 {item.title}
               </span>
-              {!isRead && (
-                <span
-                  className="ml-2 inline-block h-2 w-2 rounded-full bg-[#3a7d4e] align-middle"
-                  title="Unread"
-                />
-              )}
             </p>
-            {item.body && (
-              <p className="mt-0.5 text-[13px] leading-relaxed text-[#526356] line-clamp-2">
-                {item.body}
-              </p>
+            {!isRead && (
+              <span
+                className="h-2 w-2 shrink-0 rounded-full bg-[#3a7d4e]"
+                title="Unread"
+              />
+            )}
+            <Badge tone={isSystem ? "amber" : "green"} dot>
+              {isSystem ? "System" : "In-App"}
+            </Badge>
+            {showCategoryChip && <Badge tone="gray">{item.tag}</Badge>}
+            {item.pinned && (
+              <Badge tone="green">
+                <Pin className="h-3 w-3" />
+                Pinned
+              </Badge>
             )}
           </div>
 
-          {/* Right Action Controls */}
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span className="mr-1 text-[11.5px] font-medium text-[#8fa394]">
+              {item.date}
+            </span>
+
             <button
               type="button"
               onClick={(e) => {
@@ -224,8 +240,8 @@ function NotificationCard({
               aria-label={item.pinned ? "Unpin notice" : "Pin notice"}
               className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg border transition-colors ${
                 item.pinned
-                  ? "border-[#b9d8c1] bg-[#eaf4ee] text-[#2f7043] hover:bg-[#dceee2]"
-                  : "border-transparent text-[#8fa394] opacity-70 hover:border-[#e2e8e4] hover:bg-[#f4f7f5] hover:text-[#3d4a41] group-hover:opacity-100"
+                  ? "border-[#b9d8c1] bg-[#eaf4ee] text-[#2f7043]"
+                  : "border-transparent text-[#8fa394] opacity-70 hover:border-[#e2e8e4] hover:bg-white hover:text-[#3d4a41] group-hover:opacity-100"
               }`}
             >
               {item.pinned ? (
@@ -235,7 +251,7 @@ function NotificationCard({
               )}
             </button>
 
-            {!isRead && (
+            {!isRead ? (
               <button
                 type="button"
                 onClick={(e) => {
@@ -244,14 +260,12 @@ function NotificationCard({
                 }}
                 title="Mark as read"
                 aria-label="Mark as read"
-                className="announcement-read-toggle inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-[#3a7d4e] bg-[#3a7d4e] px-2 text-[11.5px] font-medium text-white transition-colors hover:bg-[#2f7043]"
+                className="announcement-read-toggle inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg border border-[#3a7d4e] bg-[#3a7d4e] px-2.5 text-[11.5px] font-medium text-white transition-colors hover:bg-[#2f7043]"
               >
                 <Check className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Mark read</span>
               </button>
-            )}
-
-            {isRead && (
+            ) : (
               <div className="relative" data-read-menu>
                 <button
                   type="button"
@@ -263,14 +277,14 @@ function NotificationCard({
                   aria-label="More options"
                   aria-haspopup="menu"
                   aria-expanded={menuOpen}
-                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[#8fa394] opacity-70 transition-colors hover:bg-[#f2f5f3] hover:text-[#3d4a41] group-hover:opacity-100"
+                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-[#8fa394] opacity-70 transition-colors hover:bg-[#eef1ef] hover:text-[#3d4a41] group-hover:opacity-100"
                 >
                   <MoreVertical className="h-3.5 w-3.5" />
                 </button>
                 {menuOpen && (
                   <div
                     role="menu"
-                    className="absolute right-0 top-full z-20 mt-1 min-w-[150px] overflow-hidden rounded-xl border border-[#dbe7de] bg-white py-1 shadow-lg"
+                    className="absolute right-0 top-full z-20 mt-1 min-w-[150px] overflow-hidden rounded-xl border border-[#e2e8e4] bg-white py-1 shadow-lg"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <button
@@ -280,7 +294,7 @@ function NotificationCard({
                         e.stopPropagation();
                         onMarkUnread();
                       }}
-                      className="block w-full px-3 py-2 text-left text-[12.5px] font-medium text-[#3d4a41] hover:bg-[#f2f7f3]"
+                      className="block w-full px-3 py-2 text-left text-[12.5px] font-medium text-[#3d4a41] hover:bg-[#fafbfa]"
                     >
                       Mark as unread
                     </button>
@@ -291,7 +305,7 @@ function NotificationCard({
                         e.stopPropagation();
                         onTogglePin();
                       }}
-                      className="block w-full px-3 py-2 text-left text-[12.5px] font-medium text-[#3d4a41] hover:bg-[#f2f7f3]"
+                      className="block w-full px-3 py-2 text-left text-[12.5px] font-medium text-[#3d4a41] hover:bg-[#fafbfa]"
                     >
                       {item.pinned ? "Unpin notice" : "Pin notice"}
                     </button>
@@ -302,38 +316,11 @@ function NotificationCard({
           </div>
         </div>
 
-        {/* Context Chips + Timestamp */}
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11.5px] font-medium ${
-              isSystem
-                ? "bg-amber-50 text-amber-800 border border-amber-200/70"
-                : "bg-[#f1f5f2] text-[#2f4535] border border-[#e0e8e2]"
-            }`}
-          >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                isSystem ? "bg-amber-500" : "bg-[#3a7d4e]"
-              }`}
-            />
-            {isSystem ? "System" : "In-App"}
-          </span>
-
-          {showCategoryChip && (
-            <span className="inline-flex items-center rounded-md border border-[#e7ece8] bg-[#f8faf9] px-2 py-0.5 text-[11.5px] font-medium text-[#526356]">
-              {item.tag}
-            </span>
-          )}
-
-          {item.pinned && (
-            <span className="inline-flex items-center gap-1 rounded-md bg-[#eaf4ee] px-2 py-0.5 text-[11.5px] font-medium text-[#2f7043]">
-              <Pin className="h-3 w-3" />
-              Pinned
-            </span>
-          )}
-
-          <span className="text-[12px] text-[#8fa394]">{item.date}</span>
-        </div>
+        {item.body && (
+          <p className="mt-1 text-[13px] leading-relaxed text-[#5a6b5e] line-clamp-2">
+            {item.body}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -342,7 +329,12 @@ function NotificationCard({
 export default function ProfAnnouncements() {
   const [tab, setTab] = useState<TabId>("all");
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPage(1);
+  }, [tab, query]);
   const {
     data: rawPosts,
     loading: loadingPosts,
@@ -602,8 +594,13 @@ export default function ProfAnnouncements() {
   const loading = loadingPosts || loadingNotifs;
   const error = errorPosts || errorNotifs;
 
+  const totalPages = Math.max(1, Math.ceil(visible.length / NOTIF_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const startIdx = (safePage - 1) * NOTIF_PAGE_SIZE;
+  const pageItems = visible.slice(startIdx, startIdx + NOTIF_PAGE_SIZE);
+
   return (
-    <div className="w-full space-y-4 pb-6">
+    <div className="flex min-h-full w-full flex-col gap-4 pb-4">
       {/* Green ARIS Header */}
       <section
         className="relative overflow-hidden rounded-3xl p-5 sm:p-6"
@@ -674,136 +671,177 @@ export default function ProfAnnouncements() {
         </div>
       </section>
 
-      {/* Segmented Filter Bar + Search */}
-      <div className="announcement-filter-card flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="announcement-filter-tabs inline-flex w-full items-center gap-1 overflow-x-auto rounded-xl bg-[#eef2ef] p-1 sm:w-auto">
-          {tabOptions.map((t) => {
-            const active = tab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setTab(t.id)}
-                className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-medium transition-all ${
-                  active
-                    ? "bg-white text-[#111c14] shadow-2xs"
-                    : "text-[#5a6b5e] hover:text-[#111c14]"
-                }`}
-              >
-                <span>{t.label}</span>
-                <span
-                  className={`rounded-md px-1.5 py-0.2 text-[11px] font-semibold ${
+      {/* Main Cohesive Inbox Card */}
+      <Card className="flex flex-1 flex-col overflow-hidden p-0">
+        {/* Toolbar */}
+        <div className="announcement-filter-card flex flex-col gap-3 border-b border-[#eef1ef] px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="announcement-filter-tabs inline-flex w-full items-center gap-1 overflow-x-auto rounded-xl bg-[#eef1ef] p-1 sm:w-auto">
+            {tabOptions.map((t) => {
+              const active = tab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setTab(t.id)}
+                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-medium transition-all ${
                     active
-                      ? "bg-[#eef2ef] text-[#111c14]"
-                      : "bg-[#e3e9e5] text-[#526356]"
+                      ? "bg-white text-[#111c14] shadow-2xs"
+                      : "text-[#5a6b5e] hover:text-[#111c14]"
                   }`}
                 >
-                  {t.count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="relative w-full shrink-0 sm:w-64">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8fa394]" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search notifications..."
-            className="h-9 w-full rounded-xl border border-[#e2e8e4] bg-white pl-8 pr-8 text-[12.5px] text-[#111c14] placeholder-[#8fa394] outline-none transition-colors focus:border-[#3a7d4e]"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              aria-label="Clear search"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8fa394] hover:text-[#3d4a41]"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Compact Pinned Bar (only visible when items are pinned) */}
-      {pinnedItems.length > 0 && (
-        <div className="announcement-pinned-card rounded-2xl border border-[#dce8df] bg-[#f7fbf8] p-3">
-          <div className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-[#2f7043]">
-            <Pin className="h-3.5 w-3.5" />
-            <span>Pinned ({pinnedItems.length})</span>
-          </div>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {pinnedItems.map((p) => (
-              <div
-                key={p.id}
-                className="announcement-pinned-item flex items-center justify-between gap-2 rounded-xl border border-[#e3ece5] bg-white px-3 py-2"
-              >
-                <div className="flex min-w-0 items-center gap-2">
+                  <span>{t.label}</span>
                   <span
-                    className="h-1.5 w-1.5 shrink-0 rounded-full"
-                    style={{ background: BRAND }}
-                  />
-                  <div className="min-w-0">
-                    <p
-                      className="truncate text-[12.5px] font-medium text-[#111c14]"
-                      title={p.title}
-                    >
-                      {p.title}
-                    </p>
-                    <p className="truncate text-[11px] text-[#7f9384]">
-                      {p.source === "system" ? "System" : "In-App"} • {p.date}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => togglePin(p)}
-                  title="Unpin notice"
-                  aria-label={`Unpin ${p.title}`}
-                  className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#7f9384] transition-colors hover:bg-[#eaf4ee] hover:text-[#2f7043]"
-                >
-                  <PinOff className="h-3.5 w-3.5" />
+                    className={`rounded-md px-1.5 py-0.2 text-[11px] font-semibold ${
+                      active
+                        ? "bg-[#eef1ef] text-[#111c14]"
+                        : "bg-[#fafbfa] text-[#5a6b5e]"
+                    }`}
+                  >
+                    {t.count}
+                  </span>
                 </button>
-              </div>
-            ))}
+              );
+            })}
+          </div>
+
+          <div className="relative w-full shrink-0 sm:w-64">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8fa394]" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search notifications..."
+              className="h-9 w-full rounded-xl border border-[#e2e8e4] bg-white pl-8 pr-8 text-[12.5px] text-[#111c14] placeholder-[#8fa394] outline-none transition-colors focus:border-[#3a7d4e]"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                aria-label="Clear search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8fa394] hover:text-[#3d4a41]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
         </div>
-      )}
 
-      {error && <p className="text-[12px] text-red-600">{error}</p>}
+        {/* Pinned Strip (only visible when items are pinned) */}
+        {pinnedItems.length > 0 && (
+          <div className="announcement-pinned-card border-b border-[#eef1ef] bg-[#fafbfa] px-5 py-3">
+            <div className="mb-2 flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-wide text-[#2f7043]">
+              <Pin className="h-3.5 w-3.5" />
+              <span>Pinned ({pinnedItems.length})</span>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {pinnedItems.map((p) => (
+                <div
+                  key={p.id}
+                  className="announcement-pinned-item flex items-center justify-between gap-2 rounded-xl border border-[#e7ece9] bg-white px-3 py-2"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span
+                      className="h-1.5 w-1.5 shrink-0 rounded-full"
+                      style={{ background: BRAND }}
+                    />
+                    <div className="min-w-0">
+                      <p
+                        className="truncate text-[12.5px] font-medium text-[#111c14]"
+                        title={p.title}
+                      >
+                        {p.title}
+                      </p>
+                      <p className="truncate text-[11px] text-[#8fa394]">
+                        {p.source === "system" ? "System" : "In-App"} • {p.date}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => togglePin(p)}
+                    title="Unpin notice"
+                    aria-label={`Unpin ${p.title}`}
+                    className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#8fa394] transition-colors hover:bg-[#eef1ef] hover:text-[#2f7043]"
+                  >
+                    <PinOff className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
-      {/* Full-Page Notification Card List */}
-      <div className="space-y-2.5">
+        {error && (
+          <p className="px-5 pt-3 text-[12px] text-red-600">{error}</p>
+        )}
+
+        {/* Notification Feed */}
         {!loading && visible.length === 0 ? (
-          <div className="rounded-2xl border border-[#e7ece8] bg-white py-12 text-center">
-            <p className="text-[13.5px] font-medium text-[#3d4a41]">
+          <div className="flex flex-1 flex-col items-center justify-center px-6 py-16 text-center">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#eef1ef] text-[#5a6b5e]">
+              <Inbox className="h-5 w-5" />
+            </span>
+            <p className="mt-3 text-[14px] font-semibold text-[#111c14]">
               No notifications found
             </p>
-            <p className="mt-1 text-[12px] text-[#8fa394]">
+            <p className="mt-1 max-w-xs text-[12.5px] text-[#8fa394]">
               {query
-                ? "Try clearing your search or switching tabs."
-                : "New in-app and system alerts will appear here."}
+                ? "Try clearing your search or switching filter tabs."
+                : "New in-app announcements and desktop alerts will appear here."}
             </p>
           </div>
         ) : (
-          visible.map((item) => (
-            <NotificationCard
-              key={item.id}
-              item={item}
-              isRead={isItemRead(item)}
-              menuOpen={openMenuId === item.id}
-              onToggleMenu={() =>
-                setOpenMenuId(openMenuId === item.id ? null : item.id)
-              }
-              onMarkRead={() => void markAsRead(item.id)}
-              onMarkUnread={() => void markAsUnread(item.id)}
-              onTogglePin={() => togglePin(item)}
-            />
-          ))
+          <>
+            <div className="divide-y divide-[#eef1ef]">
+              {pageItems.map((item) => (
+                <NotificationRow
+                  key={item.id}
+                  item={item}
+                  isRead={isItemRead(item)}
+                  menuOpen={openMenuId === item.id}
+                  onToggleMenu={() =>
+                    setOpenMenuId(openMenuId === item.id ? null : item.id)
+                  }
+                  onMarkRead={() => void markAsRead(item.id)}
+                  onMarkUnread={() => void markAsUnread(item.id)}
+                  onTogglePin={() => togglePin(item)}
+                />
+              ))}
+            </div>
+
+            {visible.length > 0 && (
+              <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-[#eef1ef] bg-[#fafbfa] px-5 py-3 text-[12px] text-[#5a6b5e]">
+                <span>
+                  Showing {startIdx + 1}–
+                  {Math.min(startIdx + NOTIF_PAGE_SIZE, visible.length)} of{" "}
+                  {visible.length}
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={safePage <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    className="inline-flex h-8 cursor-pointer items-center rounded-xl border border-[#e2e8e4] bg-white px-3 text-[12px] font-medium text-[#3d4a41] transition-colors hover:bg-[#fafbfa] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Previous
+                  </button>
+                  <span className="px-2 text-[12px] font-medium text-[#111c14]">
+                    Page {safePage} of {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={safePage >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    className="inline-flex h-8 cursor-pointer items-center rounded-xl border border-[#e2e8e4] bg-white px-3 text-[12px] font-medium text-[#3d4a41] transition-colors hover:bg-[#fafbfa] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
         )}
-      </div>
+      </Card>
     </div>
   );
 }
